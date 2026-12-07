@@ -14,7 +14,7 @@ Last updated: 2 December 2026.
 ## 0. Known bugs
 The owner's bug list (proctoring accuracy, flag times, lockdown, research gaps) is in **`docs/ISSUES.md`**.
 
-**⚠️ Top risk before deployment: `docs/ISSUES.md` M0.** The one-attempt-per-exam rule is only checked in the browser, so a student can retake an exam. Also turn off the tester accounts (`users.is_tester`) before going live.
+**`docs/ISSUES.md` M0 (was the top risk) — fixed and pushed on 5 Dec 2026.** Migration `20261212000100_one_attempt_per_exam.sql` makes the database refuse a second attempt (admins, tester accounts and a retake an admin allowed are the only exceptions). Still to do before going live: turn off the tester accounts (`users.is_tester`), because they can retake any exam.
 
 ---
 
@@ -30,6 +30,8 @@ The owner's bug list (proctoring accuracy, flag times, lockdown, research gaps) 
 | 6 | **Merge into `main`** | Owner | Only when 1–5 are done. Netlify then redeploys the live site. |
 | 7 | **Check the live site after deploy** | Owner | Run the smoke tests in `DEPLOYMENT.md` |
 | 8 | **Decide about the demo data** | Owner | See "Data in the database" below |
+| 9 | **Identity checks (Phase 8a)**, only if you want them for real exams | Owner | Its migration `20261213000100_identity_checks.sql` is pushed (5 Dec 2026). 1. Host `face-service/` behind HTTPS (`face-service/README.md` → Deploy) with the service-role key and the two secrets in `face-service/.env`. 2. Set `VITE_FACE_SERVICE_URL` on Netlify. 3. Test once with a real camera. Without these, exams simply run without the identity check. |
+| 10 | **Push the Review queue risk score (Phase 9 step 1)** | Owner says yes, Claude pushes | `supabase/migrations/20261214000100_review_risk.sql` (read-only, admins only; the trial passes). Until then the queue scores from flags alone and the case's "Why" box says so. Then test the Review queue. |
 
 ### Test checklist (Phase 11 + pop-ups)
 1. `/admin` opens the new admin. `/v2/admin/students` and `/create-exam` redirect to the new pages.
