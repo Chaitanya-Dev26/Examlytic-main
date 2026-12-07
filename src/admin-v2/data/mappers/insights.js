@@ -3,13 +3,20 @@
  * paste logs -> what the "Attempt insights" panel shows:
  *
  *   { available, stats[5], signals[], pastes[], device: { rows[], cameras[],
- *     mics[] }, links[], consent }
+ *     mics[] }, links[], flaggedLinks, consent }
  *
  * Pure (no React, no Supabase) so tests/admin-v2-insights-mappers.test.js can
  * run it in Node. Severity words match utils/alerts: danger | warning | neutral.
  */
 
 const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+/**
+ * The snapshot fields come from the student's browser and can have any shape.
+ * Only text and numbers are shown; anything else is left out, so a crafted
+ * value can never break the panel.
+ */
+export const text = (v) => (typeof v === 'string' ? v : typeof v === 'number' && Number.isFinite(v) ? String(v) : '');
+const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const RANK = { danger: 0, warning: 1, neutral: 2 };
 
 /** 12.5 -> "12.5 s", 95 -> "1 min 35 s", 3720 -> "1 h 2 min". */
@@ -41,11 +48,11 @@ export function flagName(type) {
 export function browserLabel(snapshot) {
   const brands = snapshot?.client_hints?.fullVersionList;
   if (Array.isArray(brands)) {
-    const real = brands.find((b) => b?.brand && !/not.?a.?brand|chromium/i.test(b.brand))
-      || brands.find((b) => /chromium/i.test(b?.brand || ''));
-    if (real) return `${real.brand} ${String(real.version || '').split('.')[0]}`.trim();
+    const real = brands.find((b) => text(b?.brand) && !/not.?a.?brand|chromium/i.test(text(b.brand)))
+      || brands.find((b) => /chromium/i.test(text(b?.brand)));
+    if (real) return `${text(real.brand)} ${text(real.version).split('.')[0]}`.trim();
   }
-  const ua = String(snapshot?.user_agent || '');
+  const ua = text(snapshot?.user_agent);
   const m = ua.match(/Edg\/(\d+)/) ? ['Microsoft Edge', ua.match(/Edg\/(\d+)/)[1]]
     : ua.match(/OPR\/(\d+)/) ? ['Opera', ua.match(/OPR\/(\d+)/)[1]]
     : ua.match(/Firefox\/(\d+)/) ? ['Firefox', ua.match(/Firefox\/(\d+)/)[1]]
@@ -57,31 +64,31 @@ export function browserLabel(snapshot) {
 
 /** "Windows 11", "macOS 15", "Linux" from client hints, else from the user agent. */
 export function osLabel(snapshot) {
-  const ch = snapshot?.client_hints;
-  if (ch?.platform) {
-    const major = num(String(ch.platformVersion || '').split('.')[0]);
-    if (/windows/i.test(ch.platform)) return major >= 13 ? 'Windows 11' : major > 0 ? 'Windows 10' : 'Windows';
-    if (/mac/i.test(ch.platform)) return major > 0 ? `macOS ${major}` : 'macOS';
-    return ch.platform;
+  const platform = text(snapshot?.client_hints?.platform);
+  if (platform) {
+    const major = num(text(snapshot.client_hints.platformVersion).split('.')[0]);
+    if (/windows/i.test(platform)) return major >= 13 ? 'Windows 11' : major > 0 ? 'Windows 10' : 'Windows';
+    if (/mac/i.test(platform)) return major > 0 ? `macOS ${major}` : 'macOS';
+    return platform;
   }
-  const ua = String(snapshot?.user_agent || '');
+  const ua = text(snapshot?.user_agent);
   if (/Windows/.test(ua)) return 'Windows';
   if (/Mac OS X/.test(ua)) return 'macOS';
   if (/CrOS/.test(ua)) return 'ChromeOS';
   if (/Android/.test(ua)) return 'Android';
   if (/Linux/.test(ua)) return 'Linux';
-  return snapshot?.platform || '—';
+  return text(snapshot?.platform) || '—';
 }
 
 const WORKER_FIELD = { ua: 'browser name', cores: 'CPU cores', lang: 'language', tz: 'timezone', platform: 'platform' };
 
 function deviceRows(snap, device) {
   if (!snap) return [];
-  const scr = snap.screen || {};
+  const scr = isObject(snap.screen) ? snap.screen : {};
   const screens = scr.is_extended === true ? 'more than one screen' : scr.is_extended === false ? 'one screen' : null;
   const ips = Array.isArray(device?.ips) ? device.ips : [];
   const ids = Array.isArray(device?.device_ids) ? device.device_ids : [];
-  const hw = [snap.cpu_cores ? `${snap.cpu_cores} cores` : null, snap.memory_gb ? `${snap.memory_gb} GB+ memory` : null]
+  const hw = [num(snap.cpu_cores) ? `${num(snap.cpu_cores)} cores` : null, num(snap.memory_gb) ? `${num(snap.memory_gb)} GB+ memory` : null]
     .filter(Boolean)
     .join(' · ');
   return [
@@ -89,12 +96,12 @@ function deviceRows(snap, device) {
     { label: 'System', value: osLabel(snap) },
     {
       label: 'Screen',
-      value: [scr.width && scr.height ? `${scr.width} × ${scr.height}` : null, screens].filter(Boolean).join(' · ') || '—',
+      value: [num(scr.width) && num(scr.height) ? `${num(scr.width)} × ${num(scr.height)}` : null, screens].filter(Boolean).join(' · ') || '—',
       tone: scr.is_extended === true ? 'warning' : undefined,
     },
-    { label: 'Graphics', value: snap.gpu ? String(snap.gpu).replace(/^ANGLE \((.*)\)$/, '$1') : '—' },
+    { label: 'Graphics', value: text(snap.gpu).replace(/^ANGLE \((.*)\)$/, '$1') || '—' },
     { label: 'Hardware', value: hw || '—' },
-    { label: 'Time zone', value: [snap.timezone, (snap.languages || [])[0]].filter(Boolean).join(' · ') || '—' },
+    { label: 'Time zone', value: [text(snap.timezone), Array.isArray(snap.languages) ? text(snap.languages[0]) : ''].filter(Boolean).join(' · ') || '—' },
     { label: ips.length > 1 ? 'IP addresses' : 'IP address', value: ips.join(', ') || '—', mono: true },
     {
       label: 'Device ID',
@@ -105,25 +112,101 @@ function deviceRows(snap, device) {
   ];
 }
 
-/** Other students on the same device / network, one entry per student. */
-function mapLinks(list) {
-  const byStudent = new Map();
-  for (const l of Array.isArray(list) ? list : []) {
-    if (!l?.student_id) continue;
-    const cur = byStudent.get(l.student_id) || { student_id: l.student_id, name: l.user_name || 'Student', device: false, ip: false, same_exam: false };
-    if (l.via === 'device') cur.device = true;
-    if (l.via === 'ip') cur.ip = true;
-    if (l.same_exam) cur.same_exam = true;
-    byStudent.set(l.student_id, cur);
+/** Up to this many students on one IP are named (a hotspot); more is a campus network. */
+export const SMALL_NETWORK = 5;
+
+const listNames = (names) =>
+  names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+
+/**
+ * Other students on the same browser or network, by the fairness rule
+ * (docs/proctoring/ANTI-CHEATING-PLAN.md, rule 6):
+ *   - same browser, same exam, at the same time  -> danger (two accounts
+ *     used from one browser during the exam)
+ *   - same browser at another time, or in another exam (a shared lab
+ *     computer)                                   -> neutral context
+ *   - same network (campus Wi-Fi, a hotspot)      -> always neutral context
+ * Neutral rows never count as a concern.
+ *
+ * Reads shared_devices / network (migration 20261209000100). An older summary
+ * only has `links` without times, so its device links stay neutral too.
+ * -> [{ key, severity, title, detail, student_id? }], danger first.
+ */
+export function mapConnections(summary) {
+  const s = summary || {};
+  const rows = [];
+
+  if (Array.isArray(s.shared_devices) || s.network) {
+    const byStudent = new Map();
+    for (const d of Array.isArray(s.shared_devices) ? s.shared_devices : []) {
+      if (!d?.student_id) continue;
+      const cur = byStudent.get(d.student_id) || { name: d.user_name || 'Student', live: false, sameExam: null, other: null };
+      if (d.same_exam && d.same_time) cur.live = true;
+      else if (d.same_exam) cur.sameExam = cur.sameExam || d;
+      else cur.other = cur.other || d;
+      byStudent.set(d.student_id, cur);
+    }
+    for (const [id, c] of byStudent) {
+      if (c.live) {
+        rows.push({
+          key: `dev-${id}`, student_id: id, severity: 'danger',
+          title: `Same browser at the same time as ${c.name}`,
+          detail: 'Both accounts were used in this browser during this exam.',
+        });
+      } else if (c.sameExam) {
+        const when = [clockTime(c.sameExam.from), clockTime(c.sameExam.to)].filter(Boolean).join('–');
+        rows.push({
+          key: `dev-${id}`, student_id: id, severity: 'neutral',
+          title: `Same browser as ${c.name}, at another time`,
+          detail: `${c.name} used it in this exam${when ? ` (${when})` : ''}, not at the same time. Usually a shared or lab computer.`,
+        });
+      } else if (c.other) {
+        rows.push({
+          key: `dev-${id}`, student_id: id, severity: 'neutral',
+          title: `Same browser as ${c.name}`,
+          detail: `Used in ${c.other.exam_title ? `“${c.other.exam_title}”` : 'another exam'}. Usually a shared or lab computer.`,
+        });
+      }
+    }
+    const extra = num(s.shared_devices_total) - byStudent.size;
+    if (extra > 0) {
+      rows.push({ key: 'dev-more', severity: 'neutral', title: `${plural(extra, 'more student')} used this browser`, detail: 'In other exams or at other times.' });
+    }
+
+    for (const n of Array.isArray(s.network?.ips) ? s.network.ips : []) {
+      const others = num(n?.others);
+      if (!others) continue;
+      const names = (Array.isArray(n.students) ? n.students : []).map((x) => x?.user_name || 'Student');
+      rows.push({
+        key: `ip-${n.ip}`, severity: 'neutral',
+        title: others <= SMALL_NETWORK && names.length
+          ? `Same network as ${listNames(names)}`
+          : `Shared network with ${plural(others, 'other student')} in this exam`,
+        detail: 'Campus Wi-Fi and hotspots are shared, so this is not a concern on its own.',
+      });
+    }
+  } else {
+    // Older summary (before migration 20261209000100): no times, so nothing is red.
+    const byStudent = new Map();
+    for (const l of Array.isArray(s.links) ? s.links : []) {
+      if (!l?.student_id) continue;
+      const cur = byStudent.get(l.student_id) || { name: l.user_name || 'Student', device: false, ip: false, same_exam: false };
+      if (l.via === 'device') cur.device = true;
+      if (l.via === 'ip') cur.ip = true;
+      if (l.same_exam) cur.same_exam = true;
+      byStudent.set(l.student_id, cur);
+    }
+    for (const [id, c] of byStudent) {
+      rows.push({
+        key: `old-${id}`, student_id: id, severity: 'neutral',
+        title: c.device ? `Same browser as ${c.name}` : `Same network as ${c.name}`,
+        detail: c.device
+          ? `In ${c.same_exam ? 'this exam' : 'another exam'}; times weren't recorded.`
+          : 'Campus Wi-Fi and hotspots are shared, so this is not a concern on its own.',
+      });
+    }
   }
-  return [...byStudent.values()]
-    .map((l) => ({
-      ...l,
-      severity: l.device ? 'danger' : 'warning',
-      reason: l.device && l.ip ? 'Same device and network' : l.device ? 'Same device' : 'Same network',
-      scope: l.same_exam ? 'this exam' : 'another exam',
-    }))
-    .sort((a, b) => RANK[a.severity] - RANK[b.severity] || a.name.localeCompare(b.name));
+  return rows.sort((a, b) => RANK[a.severity] - RANK[b.severity]);
 }
 
 /** Paste logs (exam_logs rows) -> [{ id, at, length, text }]. */
@@ -152,7 +235,7 @@ export function mapAttemptInsights(summary, pasteRows = []) {
   const mismatch = Array.isArray(tamper.worker_mismatch) ? tamper.worker_mismatch : [];
   const robotic = Array.isArray(typing.robotic_questions) ? typing.robotic_questions : [];
   const pastes = mapPastes(pasteRows);
-  const links = mapLinks(s.links);
+  const links = mapConnections(s);
 
   const episodes = Object.values(s.episodes || {});
   const webcamSeconds = episodes.reduce((n, e) => n + num(e?.total_seconds), 0);
@@ -210,8 +293,8 @@ export function mapAttemptInsights(summary, pasteRows = []) {
   for (const g of blocked) {
     add('danger', `Checks went silent for ${formatSpan(g.seconds)}`, `From ${clockTime(g.from)}: the page kept sending events, but the integrity checks stopped.`);
   }
-  for (const l of links.filter((x) => x.device)) {
-    add('danger', `Same device as ${l.name}`, `This browser was also used by ${l.name} in ${l.scope}.`);
+  for (const l of links.filter((x) => x.severity === 'danger')) {
+    add('danger', l.title, `${l.detail} One person may be taking the exam for two accounts.`);
   }
   if (robotic.length) {
     add('danger', 'Machine-like typing', `Evenly timed keystrokes in ${plural(robotic.length, 'answer')}, typical of auto-typing tools.`);
@@ -227,12 +310,9 @@ export function mapAttemptInsights(summary, pasteRows = []) {
     add(away >= 60 ? 'danger' : 'warning', away > 0 ? `Away from the exam for ${formatSpan(away)}` : 'Left the exam tab',
       `${plural(switches, 'tab or window switch', 'tab or window switches')}.`);
   }
-  for (const l of links.filter((x) => !x.device)) {
-    add('warning', `Same network as ${l.name}`, `Both took ${l.scope} from the same IP address.`);
-  }
   if (device.device_changed) add('warning', 'Changed device mid-exam', 'The exam was reopened in a different browser or computer.');
   if (mismatch.length) {
-    add('warning', 'Browser hides its real settings', `A background check saw a different ${mismatch.map((k) => WORKER_FIELD[k] || k).join(', ')} than the page.`);
+    add('warning', 'Browser hides its real settings', `A background check saw a different ${mismatch.map((k) => (Object.hasOwn(WORKER_FIELD, k) ? WORKER_FIELD[k] : text(k))).filter(Boolean).join(', ')} than the page.`);
   }
   if (num(typing.dumps_after_pause)) {
     add('warning', 'Long answer right after a long pause', `${plural(num(typing.dumps_after_pause), 'time')}: a minute or more of nothing, then 150+ characters within 30 s.`);
@@ -248,7 +328,7 @@ export function mapAttemptInsights(summary, pasteRows = []) {
   signals.sort((a, b) => RANK[a.severity] - RANK[b.severity]);
 
   const devices = Array.isArray(device.media_devices) ? device.media_devices : [];
-  const names = (kind) => [...new Set(devices.filter((d) => d?.kind === kind).map((d) => d.label).filter(Boolean))];
+  const names = (kind) => [...new Set(devices.filter((d) => d?.kind === kind).map((d) => text(d.label)).filter(Boolean))];
 
   return {
     available: Boolean(snap) || num(tamper.ticks) > 0,
@@ -258,6 +338,7 @@ export function mapAttemptInsights(summary, pasteRows = []) {
     pastes,
     device: { rows: deviceRows(snap, device), cameras: names('videoinput'), mics: names('audioinput') },
     links,
+    flaggedLinks: links.filter((l) => l.severity === 'danger').length,
     consent: s.consent?.version ? { version: s.consent.version, at: s.consent.accepted_at } : null,
   };
 }

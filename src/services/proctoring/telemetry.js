@@ -7,6 +7,8 @@
  *                           permissions, a persistent device id
  *   - createTypingTracker() per question: keys, inserted / deleted chars, time
  *                           on the question, fast bursts, machine-like typing
+ *   - describeSelection()   what a blocked copy would have taken (Phase 7)
+ *   - createAnswerTimeline() when each answer was picked or changed (Phase 7)
  *   - tamperSignals()       browser functions the exam relies on that were
  *                           replaced (an extension or a console script turning
  *                           the checks off)
@@ -20,11 +22,11 @@
  */
 
 /** Shown on the intro page; saved with the consent. Bump when the list changes. */
-export const CONSENT_VERSION = '2026-12-04';
+export const CONSENT_VERSION = '2026-12-04.3';
 export const CONSENT_ITEMS = [
   'Your camera, microphone and screen are watched and recorded during the exam.',
   'Your device is checked: browser, screens, camera and microphone names, and your IP address.',
-  'How you answer is recorded: typing speed and pauses, text you try to paste, and time per question.',
+  'How you answer is recorded: when you pick or change each answer, typing speed and pauses, text you try to copy or paste, and time per question.',
   'Leaving the exam (other tabs, apps, DevTools) and attempts to switch these checks off are recorded.',
   'A proctor reviews this information; nothing is decided automatically.',
 ];
@@ -60,19 +62,31 @@ export function hashText(text) {
 
 /* ---------------------------------------------------------------- typing */
 
+/**
+ * 2 (4 Dec 2026): a pause is time ON the question with no typing (from
+ * arriving at it, so staring at a new question for minutes counts, but
+ * skipping one and coming back later does not); a held-down key is not fast
+ * or machine-like typing; peak_5s and the details of each dump are kept.
+ */
+export const TYPING_VERSION = 2;
 const BURST_WINDOW_MS = 5000;
 const BURST_CHARS = 40; // > 8 characters a second for 5 s: faster than composing
 const ROBOTIC_MIN_INTERVALS = 30;
 const ROBOTIC_MAX_CV = 0.15; // people type unevenly (CV ~0.5+); auto-typers don't
 const PAUSE_MS = 60000;
+const DUMP_WINDOW_MS = 30000;
 const DUMP_AFTER_PAUSE_CHARS = 150; // a long pause, then a lot of text at once
+const MAX_DUMPS_KEPT = 5;
 
 /**
  * Per-question typing statistics.
- *   question(id, now)   the student moved to a question (time on question)
- *   input({ questionId, inputType, length, at })   one InputEvent
- *   summary(now)  -> { [questionId]: { keys, inserted, deleted, pasted_blocked,
- *                     time_ms, longest_pause_ms, bursts, dumps_after_pause,
+ *   question(id, now)   the student moved to a question (time on question;
+ *                       the pause clock starts)
+ *   input({ questionId, inputType, length, at, repeat })   one InputEvent;
+ *                       repeat = auto-repeat of a held-down key
+ *   summary(now)  -> { [questionId]: { v, keys, inserted, deleted,
+ *                     pasted_blocked, time_ms, longest_pause_ms, bursts,
+ *                     peak_5s, dumps_after_pause, dumps: [{ pause_ms, chars }],
  *                     robotic } }
  */
 export function createTypingTracker() {
@@ -89,60 +103,86 @@ export function createTypingTracker() {
         time_ms: 0,
         longest_pause_ms: 0,
         bursts: 0,
+        peak_5s: 0,
         dumps_after_pause: 0,
         robotic: false,
         // internal
-        lastAt: null,
+        idleFrom: null, // start of the current stretch on this question with no typing
+        lastAt: null, // last input in this visit (gaps between keys)
         recent: [], // [at, chars] inside BURST_WINDOW_MS
         inBurst: false,
         intervals: [],
-        pauseEndedAt: null,
-        sincePause: 0,
-        dumpCounted: false,
+        dump: null, // { at, pause_ms, chars, counted } during the 30 s after a long pause
+        dumps: [], // the dumps counted
       });
     }
     return qs.get(id);
   };
 
+  const totals = (q, timeMs) => ({
+    v: TYPING_VERSION,
+    keys: q.keys,
+    inserted: q.inserted,
+    deleted: q.deleted,
+    pasted_blocked: q.pasted_blocked,
+    time_ms: timeMs,
+    longest_pause_ms: q.longest_pause_ms,
+    bursts: q.bursts,
+    peak_5s: q.peak_5s,
+    dumps_after_pause: q.dumps_after_pause,
+    dumps: q.dumps.map((d) => ({ pause_ms: Math.round(d.pause_ms), chars: d.chars })),
+    robotic: q.robotic,
+  });
+
   return {
     question(id, now) {
       if (current && current.id !== id) get(current.id).time_ms += Math.max(0, now - current.since);
-      if (!current || current.id !== id) current = { id, since: now };
+      if (!current || current.id !== id) {
+        current = { id, since: now };
+        // A new visit: the pause clock starts now, and the time since the
+        // last visit is not a gap between keys.
+        const q = get(id);
+        q.idleFrom = now;
+        q.lastAt = null;
+      }
     },
 
-    input({ questionId, inputType = 'insertText', length = 0, at }) {
+    input({ questionId, inputType = 'insertText', length = 0, at, repeat = false }) {
       if (!questionId) return;
       const q = get(questionId);
+      const isDelete = /^delete/.test(inputType);
       q.keys += 1;
-      if (/^delete/.test(inputType)) {
-        q.deleted += Math.max(1, length);
-      } else if (inputType === 'insertFromPaste' || inputType === 'insertFromDrop') {
+      if (inputType === 'insertFromPaste' || inputType === 'insertFromDrop') {
         q.pasted_blocked += 1;
         return;
-      } else {
-        q.inserted += length;
       }
+      if (isDelete) q.deleted += Math.max(1, length);
+      else q.inserted += length;
 
-      if (q.lastAt !== null) {
+      // Pause: time on this question with no typing.
+      if (q.idleFrom !== null) {
+        const idle = at - q.idleFrom;
+        if (idle > q.longest_pause_ms) q.longest_pause_ms = idle;
+        if (idle >= PAUSE_MS) q.dump = { at, pause_ms: idle, chars: 0, counted: false };
+      }
+      q.idleFrom = at;
+
+      // Gaps between real key presses in this visit.
+      if (q.lastAt !== null && !isDelete && !repeat) {
         const gap = at - q.lastAt;
-        if (gap > q.longest_pause_ms) q.longest_pause_ms = gap;
-        if (gap >= PAUSE_MS) {
-          q.pauseEndedAt = at;
-          q.sincePause = 0;
-          q.dumpCounted = false;
-        }
-        if (gap > 0 && gap < 2000 && !/^delete/.test(inputType)) {
+        if (gap > 0 && gap < 2000) {
           q.intervals.push(gap);
           if (q.intervals.length > 200) q.intervals.shift();
         }
       }
       q.lastAt = at;
 
-      if (!/^delete/.test(inputType)) {
+      if (!isDelete && !repeat) {
         // Fast bursts: chars in the last 5 s.
         q.recent.push([at, length]);
         while (q.recent.length && at - q.recent[0][0] > BURST_WINDOW_MS) q.recent.shift();
         const inWindow = q.recent.reduce((n, [, c]) => n + c, 0);
+        if (inWindow > q.peak_5s) q.peak_5s = inWindow;
         if (inWindow >= BURST_CHARS && !q.inBurst) {
           q.inBurst = true;
           q.bursts += 1;
@@ -150,11 +190,12 @@ export function createTypingTracker() {
           q.inBurst = false;
         }
         // A lot of text in the 30 s after a long pause.
-        if (q.pauseEndedAt !== null && at - q.pauseEndedAt <= 30000) {
-          q.sincePause += length;
-          if (q.sincePause >= DUMP_AFTER_PAUSE_CHARS && !q.dumpCounted) {
+        if (q.dump && at - q.dump.at <= DUMP_WINDOW_MS) {
+          q.dump.chars += length;
+          if (q.dump.chars >= DUMP_AFTER_PAUSE_CHARS && !q.dump.counted) {
+            q.dump.counted = true;
             q.dumps_after_pause += 1;
-            q.dumpCounted = true;
+            if (q.dumps.length < MAX_DUMPS_KEPT) q.dumps.push(q.dump); // keeps counting to the end of its 30 s
           }
         }
       }
@@ -171,25 +212,90 @@ export function createTypingTracker() {
     summary(now) {
       const out = {};
       for (const [id, q] of qs) {
-        out[id] = {
-          keys: q.keys,
-          inserted: q.inserted,
-          deleted: q.deleted,
-          pasted_blocked: q.pasted_blocked,
-          time_ms: q.time_ms + (current?.id === id ? Math.max(0, now - current.since) : 0),
-          longest_pause_ms: q.longest_pause_ms,
-          bursts: q.bursts,
-          dumps_after_pause: q.dumps_after_pause,
-          robotic: q.robotic,
-        };
-      }
-      if (current && !out[current.id]) {
-        out[current.id] = {
-          keys: 0, inserted: 0, deleted: 0, pasted_blocked: 0, time_ms: Math.max(0, now - current.since),
-          longest_pause_ms: 0, bursts: 0, dumps_after_pause: 0, robotic: false,
-        };
+        out[id] = totals(q, q.time_ms + (current?.id === id ? Math.max(0, now - current.since) : 0));
       }
       return out;
+    },
+  };
+}
+
+/**
+ * What a blocked copy / cut would have taken (Phase 7 step 5): the selected
+ * text and where it was. 'answer' = the student's answer box, 'field' = another
+ * box they type in (notes), 'page' = the exam's own text (question, options).
+ * Plain values in, so it runs in Node.
+ */
+export function describeSelection(active, pageSelection = '') {
+  let from = 'page';
+  let text = String(pageSelection || '');
+  if (active && typeof active.selectionStart === 'number' && typeof active.value === 'string') {
+    from = active.dataset?.answerBox ? 'answer' : 'field';
+    text = active.value.slice(active.selectionStart, active.selectionEnd ?? active.selectionStart);
+  }
+  return { selected_from: from, selected_length: text.length, selected_text: text.slice(0, 500) };
+}
+
+/* ------------------------------------------------------- answer timing */
+
+const WRITE_SPELL_GAP_MS = 30000; // typing again after 30 s quiet = a new spell
+const MAX_PENDING = 400;
+
+/**
+ * When each answer was picked or changed (build plan Phase 7, step 2), for
+ * the group-cheating check: two students answering the same questions within
+ * seconds of each other, again and again, even though their question orders
+ * differ.
+ *
+ *   choose(questionId, value, at)   an MCQ option was picked (the option's own
+ *                                   letter, so shuffling doesn't matter)
+ *   write(questionId, length, at)   a written answer changed; only the start of
+ *                                   each typing spell is kept (no text)
+ *   pending(now) -> { upTo, events: [{ q, kind, value?, length?, ago_ms }] }
+ *   ack(upTo)    the tick with these events was saved; drop them
+ *
+ * Events stay until a tick carrying them is saved, so a failed tick resends
+ * them with the next one. ago_ms is measured on this computer at send time;
+ * the server turns it into a time with the tick's received_at, so a wrong
+ * clock on the student's computer doesn't matter.
+ */
+export function createAnswerTimeline() {
+  let events = []; // { id, q, kind, value?, length?, at }
+  let nextId = 1;
+  const lastWrite = new Map(); // questionId -> at
+
+  const push = (e) => {
+    events.push({ id: nextId++, ...e });
+    if (events.length > MAX_PENDING) events = events.slice(-MAX_PENDING);
+  };
+
+  return {
+    choose(questionId, value, at) {
+      if (!questionId) return;
+      push({ q: String(questionId), kind: 'choose', value: value == null ? null : String(value).slice(0, 8), at });
+    },
+
+    write(questionId, length, at) {
+      if (!questionId) return;
+      const last = lastWrite.get(questionId);
+      lastWrite.set(questionId, at);
+      if (last !== undefined && at - last < WRITE_SPELL_GAP_MS) return;
+      push({ q: String(questionId), kind: 'write', length: Math.max(0, Number(length) || 0), at });
+    },
+
+    pending(now) {
+      return {
+        upTo: events.length ? events[events.length - 1].id : 0,
+        events: events.map(({ q, kind, value, length, at }) => ({
+          q,
+          kind,
+          ...(kind === 'choose' ? { value } : { length }),
+          ago_ms: Math.max(0, Math.round(now - at)),
+        })),
+      };
+    },
+
+    ack(upTo) {
+      if (upTo > 0) events = events.filter((e) => e.id > upTo);
     },
   };
 }

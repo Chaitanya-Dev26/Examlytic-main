@@ -13,6 +13,7 @@ import { currentTimezone } from '../../data/settings';
 import { rosterLabel } from '../../utils/roster';
 import { ADMIN_V2_BASE } from '../../layout/navItems';
 import { RESULT_META } from '../student-profile/summary';
+import SimilarAnswers from './SimilarAnswers';
 
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 const fmtDate = (iso) => (iso ? new Date(iso).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
@@ -30,7 +31,7 @@ const VISIBILITY_TEXT = {
   hidden: 'Results are hidden from students.',
 };
 
-/** One exam's results: summary, score spread, hardest questions, students, release + export. */
+/** One exam's results: summary, score spread, similar answers, hardest questions, students, release + export. */
 export default function ExamResultsDrawer({ open, examId, onClose, onSelectExam }) {
   const toast = useToast();
   const navigate = useNavigate();
@@ -139,6 +140,8 @@ export default function ExamResultsDrawer({ open, examId, onClose, onSelectExam 
             ))}
           </div>
         </section>
+
+        <SimilarAnswers key={exam.id} examId={exam.id} />
 
         <section>
           <h3 className="v2-side-title">Questions, hardest first</h3>

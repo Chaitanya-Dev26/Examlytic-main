@@ -17,11 +17,12 @@ import {
   flushQueuedExamEvents,
 } from "../services/examActivity";
 import { useWebcamProctoring } from "../services/proctoring/useWebcamProctoring";
+import { useIdentityChecks } from "../services/proctoring/useIdentityChecks";
 import { useExamLockdown } from "../services/proctoring/useExamLockdown";
 import { DEVICE_CHECKS, resolveDeviceChecks, wholeScreenShared } from "../services/proctoring/checks";
 import LockOverlay from "../Components/exam/LockOverlay";
 import QuestionWatermark from "../Components/exam/QuestionWatermark";
-import { createTypingTracker, deviceSnapshot, tamperSignals } from "../services/proctoring/telemetry";
+import { createAnswerTimeline, createTypingTracker, describeSelection, deviceSnapshot, tamperSignals } from "../services/proctoring/telemetry";
 import { webglRenderer } from "../services/proctoring/checks";
 import { parseExamConfig, resolveExamConfigFlag } from "../utils/examConfig";
 
@@ -63,6 +64,9 @@ export default function ExamAttempt() {
   // Webcam checks run in useWebcamProctoring (src/services/proctoring); this
   // only mirrors the exam's webcam_proctoring setting for rendering.
   const [webcamChecksOn, setWebcamChecksOn] = useState(true);
+  // Phase 8a: quiet face checks every few minutes when the exam has the
+  // identity check on (useIdentityChecks; never blocks).
+  const [identityChecksOn, setIdentityChecksOn] = useState(false);
   // Phase 4 lockdown: the exam's Block / Flag choice per device check, strict
   // tab mode (fullscreen + keyboard lock + DevTools block), and the share state:
   // pending (not asked yet) | whole | partial (a window / tab) | none (declined
@@ -74,6 +78,10 @@ export default function ExamAttempt() {
   const [watermarkWho, setWatermarkWho] = useState('');
   // Phase 6: typing statistics per question (sent with each telemetry tick).
   const typingRef = useRef(createTypingTracker());
+  // A held-down key auto-repeats: not fast or machine-like typing.
+  const keyRepeatRef = useRef(false);
+  // Phase 7: when each answer was picked or changed (sent with each tick).
+  const answerTimelineRef = useRef(createAnswerTimeline());
   const currentQuestionIdRef = useRef(null);
   const activeQuestionId = questions[currentQuestionIndex]?.id || null;
   useEffect(() => {
@@ -170,6 +178,7 @@ export default function ExamAttempt() {
     strictTabsRef.current = resolveExamConfigFlag(exam, 'strict_tabs')
     webcamProctoringRef.current = resolveExamConfigFlag(exam, 'webcam_proctoring')
     setWebcamChecksOn(webcamProctoringRef.current)
+    setIdentityChecksOn(resolveExamConfigFlag(exam, 'identity_check', false))
     setStrictTabsOn(strictTabsRef.current)
     setDevicePolicy(resolveDeviceChecks(parseExamConfig(exam?.instructions)))
   }, [exam])
@@ -278,6 +287,13 @@ export default function ExamAttempt() {
     enabled: webcamChecksOn && isExamLoaded,
     onEpisodeStart: handleEpisodeStart,
     onEpisodeEnd: handleEpisodeEnd,
+  });
+
+  useIdentityChecks({
+    enabled: identityChecksOn && isExamLoaded && webcamReady && !isSubmitting,
+    examId,
+    attemptId: examAttemptId,
+    videoRef,
   });
 
   // Phase 4: device checks, DevTools, extensions, keyboard lock (during the exam).
@@ -802,10 +818,23 @@ export default function ExamAttempt() {
         const durationMinutes = Number(examMeta.duration_minutes) || 90;
         const durationSeconds = durationMinutes * 60;
 
-        // 3. Check if student already submitted or completed this exam
-        // NOTE: this one-attempt rule is only enforced here in the browser;
-        // the server still allows a new attempt (docs/ISSUES.md M0).
-        const { data: completedAttempt } = await supabase
+        // 3. One attempt per exam. The server decides (get_my_attempt_access_v1,
+        // migration 20261212000100) and enforces it again when the attempt is
+        // created; this only shows the right page. Admins, tester accounts and
+        // a retake an admin allowed may start again. Without that function
+        // (older database) the old browser check below runs.
+        const { data: accessData, error: accessError } = await supabase.rpc('get_my_attempt_access_v1', { p_exam_id: examId });
+        const serverAccess = !accessError && accessData ? accessData : null;
+        const mayStartAgain = serverAccess ? ['admin', 'tester', 'retake'].includes(serverAccess.reason) : canRetake;
+        if (serverAccess && !serverAccess.can_start) {
+          isInitializingAttempt.current = false;
+          navigate(`/exam/${examId}/done`, {
+            replace: true,
+            state: { examId, attemptId: serverAccess.attempt?.id, alreadySubmitted: true, attemptStatus: serverAccess.attempt?.status },
+          });
+          return false;
+        }
+        const { data: completedAttempt } = serverAccess ? { data: null } : await supabase
           .from('exam_attempts')
           .select('id, submitted_at, completed_at, status')
           .eq('exam_id', examId)
@@ -846,8 +875,8 @@ export default function ExamAttempt() {
           const elapsedSeconds = Math.max(0, Math.floor((Date.now() - startTime) / 1000));
           const remainingSeconds = durationSeconds - elapsedSeconds;
 
-          // If attempt is actively in progress within its duration, resume it!
-          if (remainingSeconds > 0 && existingAttempt.status === 'in_progress') {
+          // Time left: resume it (also after a lost connection, 'interrupted').
+          if (remainingSeconds > 0 && ['in_progress', 'interrupted'].includes(existingAttempt.status)) {
             console.log('Resuming active in-flight attempt:', existingAttempt.id);
             _activeAttemptId = existingAttempt.id;
             currentAttemptIdRef.current = existingAttempt.id;
@@ -860,8 +889,22 @@ export default function ExamAttempt() {
               loadedAnswers = existingAttempt.answers;
               setAnswers(existingAttempt.answers);
             }
+          } else if (!mayStartAgain) {
+            // One attempt per exam: the time ran out, or the proctor ended it.
+            // Never a fresh start (that used to give a full timer again).
+            isInitializingAttempt.current = false;
+            navigate(`/exam/${examId}/done`, {
+              replace: true,
+              state: {
+                examId,
+                attemptId: existingAttempt.id,
+                alreadySubmitted: true,
+                attemptStatus: existingAttempt.status === 'terminated' ? 'terminated' : 'expired',
+              },
+            });
+            return false;
           } else {
-            // Attempt is stale/expired from hours or days ago. Close it and start fresh!
+            // Admins, testers and allowed retakes: close the stale attempt and start fresh.
             console.log('[Exam Lifecycle] Closing stale attempt and provisioning fresh attempt:', existingAttempt.id);
             await supabase
               .from('exam_attempts')
@@ -914,7 +957,7 @@ export default function ExamAttempt() {
             const elapsedSeconds = Math.max(0, Math.floor((Date.now() - startTime) / 1000));
             const remainingSeconds = durationSeconds - elapsedSeconds;
 
-            if (remainingSeconds > 0 && doubleCheckAttempt.status === 'in_progress') {
+            if (remainingSeconds > 0 && ['in_progress', 'interrupted'].includes(doubleCheckAttempt.status)) {
               console.log('Race condition prevented, resuming verified attempt:', doubleCheckAttempt.id);
               _activeAttemptId = doubleCheckAttempt.id;
               currentAttemptIdRef.current = doubleCheckAttempt.id;
@@ -927,6 +970,19 @@ export default function ExamAttempt() {
                 loadedAnswers = doubleCheckAttempt.answers;
                 setAnswers(doubleCheckAttempt.answers);
               }
+            } else if (!mayStartAgain) {
+              // One attempt per exam (see above): no fresh start.
+              isInitializingAttempt.current = false;
+              navigate(`/exam/${examId}/done`, {
+                replace: true,
+                state: {
+                  examId,
+                  attemptId: doubleCheckAttempt.id,
+                  alreadySubmitted: true,
+                  attemptStatus: doubleCheckAttempt.status === 'terminated' ? 'terminated' : 'expired',
+                },
+              });
+              return false;
             } else {
               await supabase
                 .from('exam_attempts')
@@ -982,8 +1038,9 @@ export default function ExamAttempt() {
               .single();
 
             if (insertError) {
-              // The exam closed / isn't open (database rule): don't retry.
-              if (String(insertError.message || '').includes('EXAM_NOT_AVAILABLE')) throw insertError;
+              // Refused by a database rule (exam not open, one attempt per
+              // exam): don't retry with the older columns.
+              if (/EXAM_NOT_AVAILABLE|ALREADY_ATTEMPTED|ATTEMPT_IN_PROGRESS/.test(String(insertError.message || ''))) throw insertError;
               // Backward-compatibility fallback if started_at/status columns are not yet applied to DB
               console.warn('Initial insert with extended schema failed, retrying with core columns:', insertError.message);
               const { data: fallbackAttempt, error: fallbackError } = await supabase
@@ -1077,6 +1134,16 @@ export default function ExamAttempt() {
         const notAvailable = String(err?.message || '').match(/EXAM_NOT_AVAILABLE:(\w+)/);
         if (notAvailable) {
           navigate(`/exam/${examId}/blocked`, { replace: true, state: { reason: notAvailable[1] } });
+          return false;
+        }
+        // One attempt per exam (database rule, migration 20261212000100).
+        const taken = String(err?.message || '').match(/ALREADY_ATTEMPTED:(\w+)/);
+        if (taken) {
+          navigate(`/exam/${examId}/done`, { replace: true, state: { examId, alreadySubmitted: true, attemptStatus: taken[1] } });
+          return false;
+        }
+        if (String(err?.message || '').includes('ATTEMPT_IN_PROGRESS')) {
+          setError('This exam is already open in another tab or window. Close the other one, then reload this page.');
           return false;
         }
         setError(err.message || 'Failed to load exam.');
@@ -1207,19 +1274,26 @@ export default function ExamAttempt() {
       });
       // Older database without the function: stop trying.
       if (error && (error.code === 'PGRST202' || error.code === '42883')) stopped = true;
+      return !error;
     };
     const tick = () => {
       try {
         seq += 1;
         const blockers = lockdownBlockersRef.current || [];
+        const timeline = answerTimelineRef.current;
+        const answerEvents = timeline.pending(Date.now());
         send('tick', seq, {
           tamper: tamperSignals(window),
           typing: typingRef.current.summary(Date.now()),
+          answers: answerEvents.events,
           hidden: document.hidden,
           focused: document.hasFocus(),
           fullscreen: Boolean(document.fullscreenElement),
           blockers: blockers.map((b) => b.key),
-        }).catch(() => {});
+        })
+          // Saved: drop those answer events. Failed: they go with the next tick.
+          .then((ok) => { if (ok) timeline.ack(answerEvents.upTo); })
+          .catch(() => {});
       } catch (err) {
         console.warn('[Telemetry] tick skipped:', err);
       }
@@ -1397,18 +1471,26 @@ export default function ExamAttempt() {
 
     const handleCopyCutPaste = (e) => {
       e.preventDefault();
-      // For a paste, keep what they tried to paste (for the reviewer).
-      let pasted = null;
+      // For the reviewer: which question, and what they tried to paste or
+      // had selected to copy (their own answer, or the question's text).
+      const questionId = currentQuestionIdRef.current || null;
+      let extra = { question_id: questionId };
       if (e.type === 'paste') {
         try {
           const text = e.clipboardData?.getData('text') || '';
-          pasted = { pasted_length: text.length, pasted_text: text.slice(0, 2000) };
+          extra = { ...extra, pasted_length: text.length, pasted_text: text.slice(0, 2000) };
         } catch {
-          pasted = null;
+          // clipboard unreadable: the attempt is still logged
         }
-        typingRef.current.input({ questionId: currentQuestionIdRef.current, inputType: 'insertFromPaste', length: pasted?.pasted_length || 0, at: Date.now() });
+        typingRef.current.input({ questionId, inputType: 'insertFromPaste', length: extra.pasted_length || 0, at: Date.now() });
+      } else {
+        try {
+          extra = { ...extra, ...describeSelection(document.activeElement, window.getSelection?.()?.toString() || '') };
+        } catch {
+          // selection unreadable: the attempt is still logged
+        }
       }
-      emit('COPY_CUT_PASTE', { type: e.type, message: `Clipboard action: ${e.type}`, ...(pasted || {}) }, 1000);
+      emit('COPY_CUT_PASTE', { type: e.type, message: `Clipboard action: ${e.type}`, ...extra }, 1000);
     };
 
     const handleKeyDown = (e) => {
@@ -3114,7 +3196,10 @@ export default function ExamAttempt() {
                   <div 
                     key={opt.key} 
                     className={`custom-option-card ${selected ? 'selected' : ''}`}
-                    onClick={() => handleOptionChange(currentQuestion.id, opt.key)}
+                    onClick={() => {
+                      if (!selected) answerTimelineRef.current.choose(currentQuestion.id, opt.key, Date.now());
+                      handleOptionChange(currentQuestion.id, opt.key);
+                    }}
                   >
                     <div className="option-letter-badge">{label}</div>
                     <span className="option-text-display">{opt.text}</span>
@@ -3128,8 +3213,12 @@ export default function ExamAttempt() {
           ) : (
             <textarea
               className="custom-textarea-answer"
+              data-answer-box="true"
               placeholder="Type your notes or response details here..."
               value={answers[currentQuestion.id] || ''}
+              onKeyDown={e => {
+                keyRepeatRef.current = e.repeat === true;
+              }}
               onChange={e => {
                 const before = (answers[currentQuestion.id] || '').length;
                 const after = e.target.value.length;
@@ -3139,7 +3228,10 @@ export default function ExamAttempt() {
                   inputType,
                   length: Math.abs(after - before),
                   at: Date.now(),
+                  repeat: keyRepeatRef.current,
                 });
+                keyRepeatRef.current = false;
+                answerTimelineRef.current.write(currentQuestion.id, after, Date.now());
                 handleOptionChange(currentQuestion.id, e.target.value);
               }}
             />

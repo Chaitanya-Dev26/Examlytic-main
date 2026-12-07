@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { createTypingTracker, getDeviceId, hashText, tamperSignals, workerMismatch } from '../src/services/proctoring/telemetry.js';
+import { TYPING_VERSION, createAnswerTimeline, createTypingTracker, describeSelection, getDeviceId, hashText, tamperSignals, workerMismatch } from '../src/services/proctoring/telemetry.js';
 
 // Type `text` into a question, one char every `gapMs` (with optional jitter).
 function type(t, questionId, chars, start, gapMs, jitter = () => 0) {
@@ -61,6 +61,68 @@ describe('typing tracker', () => {
     assert.equal(s.q2.pasted_blocked, 1);
     assert.equal(s.q2.inserted, 0);
     assert.deepEqual([s.q1.time_ms, s.q2.time_ms], [6000, 4000]);
+  });
+
+  it('staring at a new question, then typing it out fast, is a dump (version 2: the first keystroke counts)', () => {
+    const t = createTypingTracker();
+    t.question('w1', 0);
+    type(t, 'w1', 170, 120000, 120, quick); // 2 min of nothing on the question, then ~8 chars/s
+    const s = t.summary(150000).w1;
+    assert.equal(s.v, TYPING_VERSION);
+    assert.equal(s.dumps_after_pause, 1);
+    assert.equal(s.dumps.length, 1);
+    assert.equal(s.dumps[0].pause_ms, 120000);
+    assert.ok(s.dumps[0].chars >= 150 && s.dumps[0].chars <= 170, 'chars typed in the 30 s after the pause');
+  });
+
+  it('skipping a question and coming back later is not a pause', () => {
+    const t = createTypingTracker();
+    t.question('w1', 0);
+    let at = type(t, 'w1', 20, 2000, 300, human);
+    t.question('w2', at);
+    t.question('w1', at + 300000); // 5 min on another question
+    at = type(t, 'w1', 170, at + 302000, 120, quick); // types fast 2 s after coming back
+    const s = t.summary(at).w1;
+    assert.equal(s.dumps_after_pause, 0);
+    assert.ok(s.longest_pause_ms < 60000, `longest pause ${s.longest_pause_ms}`);
+  });
+
+  it('a held-down key is not a fast burst or machine-like typing', () => {
+    const t = createTypingTracker();
+    t.question('w1', 0);
+    let at = 1000;
+    t.input({ questionId: 'w1', inputType: 'insertText', length: 1, at });
+    for (let i = 0; i < 80; i++) {
+      at += 33; // key repeat, perfectly even
+      t.input({ questionId: 'w1', inputType: 'insertText', length: 1, at, repeat: true });
+    }
+    const s = t.summary(at).w1;
+    assert.deepEqual([s.inserted, s.bursts, s.peak_5s, s.robotic], [81, 0, 1, false]);
+  });
+
+  it('peak_5s is the most characters typed within 5 seconds', () => {
+    const t = createTypingTracker();
+    type(t, 'w1', 30, 0, 100); // 30 chars in 3 s
+    assert.equal(t.summary(0).w1.peak_5s, 30);
+  });
+});
+
+describe('describeSelection (what a blocked copy would have taken)', () => {
+  const box = (value, start, end, answer) => ({ value, selectionStart: start, selectionEnd: end, dataset: answer ? { answerBox: 'true' } : {} });
+
+  it('text selected in the answer box is their own answer', () => {
+    assert.deepEqual(describeSelection(box('TCP is reliable', 0, 3, true), 'ignored'), { selected_from: 'answer', selected_length: 3, selected_text: 'TCP' });
+  });
+
+  it('another text box (notes) is "field"; the page selection is the exam text', () => {
+    assert.equal(describeSelection(box('my notes', 0, 2, false)).selected_from, 'field');
+    assert.deepEqual(describeSelection({ tagName: 'BUTTON' }, 'What is TCP?'), { selected_from: 'page', selected_length: 12, selected_text: 'What is TCP?' });
+    assert.deepEqual(describeSelection(null, ''), { selected_from: 'page', selected_length: 0, selected_text: '' });
+  });
+
+  it('keeps at most 500 characters', () => {
+    const r = describeSelection(null, 'x'.repeat(900));
+    assert.deepEqual([r.selected_length, r.selected_text.length], [900, 500]);
   });
 });
 
@@ -131,5 +193,57 @@ describe('small helpers', () => {
     const a = getDeviceId(storage);
     assert.ok(a);
     assert.equal(getDeviceId(storage), a);
+  });
+});
+
+describe('answer timeline (Phase 7 step 2)', () => {
+  it('keeps picks with the option letter and how long ago they happened', () => {
+    const t = createAnswerTimeline();
+    t.choose('q1', 'B', 1000);
+    t.choose('q1', 'C', 4000);
+    const p = t.pending(10000);
+    assert.deepEqual(p.events, [
+      { q: 'q1', kind: 'choose', value: 'B', ago_ms: 9000 },
+      { q: 'q1', kind: 'choose', value: 'C', ago_ms: 6000 },
+    ]);
+  });
+
+  it('written answers: one event per typing spell, no text', () => {
+    const t = createAnswerTimeline();
+    t.write('w1', 1, 0);
+    t.write('w1', 40, 10000); // same spell
+    t.write('w1', 41, 25000); // still the same spell (quiet < 30 s)
+    t.write('w1', 90, 70000); // came back after 45 s: a new spell
+    t.write('w2', 3, 71000);
+    assert.deepEqual(t.pending(80000).events.map((e) => [e.q, e.kind, e.length]), [
+      ['w1', 'write', 1],
+      ['w1', 'write', 90],
+      ['w2', 'write', 3],
+    ]);
+  });
+
+  it('events stay until a saved tick acknowledges them', () => {
+    const t = createAnswerTimeline();
+    t.choose('q1', 'A', 0);
+    const first = t.pending(100);
+    t.choose('q2', 'D', 150); // arrives while the tick is on its way
+    t.ack(first.upTo);
+    assert.deepEqual(t.pending(200).events.map((e) => e.q), ['q2']);
+    // A failed tick is not acknowledged: the next one resends it.
+    const failed = t.pending(300);
+    assert.equal(t.pending(15300).events.length, failed.events.length);
+    assert.equal(t.pending(15300).events[0].ago_ms, 15150);
+  });
+
+  it('caps what waits to be sent; nothing on an empty timeline', () => {
+    const t = createAnswerTimeline();
+    assert.deepEqual(t.pending(0), { upTo: 0, events: [] });
+    for (let i = 0; i < 450; i++) t.choose(`q${i}`, 'A', i);
+    const p = t.pending(1000);
+    assert.equal(p.events.length, 400);
+    assert.equal(p.events[0].q, 'q50', 'the oldest are dropped first');
+    t.choose(null, 'A', 1); // ignored
+    t.write('', 3, 1);
+    assert.equal(t.pending(1000).events.length, 400);
   });
 });

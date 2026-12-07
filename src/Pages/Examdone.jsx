@@ -780,7 +780,7 @@ function ExamDone() {
           </div>
 
           {/* Heading */}
-          <h1 className="exam-done-title">Exam Completed</h1>
+          <h1 className="exam-done-title">{location.state?.attemptStatus === 'expired' ? 'Exam Closed' : 'Exam Completed'}</h1>
           {location.state?.endedByProctor && (
             <p style={{ margin: '8px auto 0', maxWidth: 560, padding: '10px 14px', borderRadius: 10, background: '#fef2f2', border: '1px solid #fecaca', color: '#991b1b', fontSize: 14 }}>
               {location.state.endedByProctor} Your saved answers were submitted.
@@ -788,12 +788,18 @@ function ExamDone() {
           )}
           {location.state?.alreadySubmitted && (
             <p style={{ margin: '8px auto 0', maxWidth: 560, padding: '10px 14px', borderRadius: 10, background: '#fffbeb', border: '1px solid #fde68a', color: '#92400e', fontSize: 14 }}>
-              You have already submitted this exam. Each student gets one attempt, so it can't be started again.
+              {location.state.attemptStatus === 'expired'
+                ? "Your time for this exam ran out before it was submitted. Each student gets one attempt, so it can't be started again. If something went wrong (a power cut, a crash), ask your teacher: they can allow a retake."
+                : location.state.attemptStatus === 'terminated'
+                  ? "Your proctor ended this exam. Each student gets one attempt, so it can't be started again."
+                  : "You have already submitted this exam. Each student gets one attempt, so it can't be started again."}
             </p>
           )}
-          <p className="exam-done-subtitle">
-            Your assessment has been successfully captured and encrypted. Your session integrity was verified by our proctoring engine.
-          </p>
+          {location.state?.attemptStatus !== 'expired' && (
+            <p className="exam-done-subtitle">
+              Your assessment has been successfully captured and encrypted. Your session integrity was verified by our proctoring engine.
+            </p>
+          )}
 
           <ExamResultCard examId={examId} />
 

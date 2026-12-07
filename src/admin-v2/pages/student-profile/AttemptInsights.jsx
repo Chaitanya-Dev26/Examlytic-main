@@ -137,7 +137,7 @@ export default function AttemptInsights({ attemptId }) {
         >
           <LuMonitorSmartphone aria-hidden="true" />
           Device &amp; network
-          {data.links.length > 0 && <span className="v2-insights__count v2-insights__count--danger">{data.links.length}</span>}
+          {data.flaggedLinks > 0 && <span className="v2-insights__count v2-insights__count--danger">{data.flaggedLinks}</span>}
           <LuChevronDown className="v2-insights__chevron" aria-hidden="true" />
         </button>
         <button
@@ -160,13 +160,16 @@ export default function AttemptInsights({ attemptId }) {
           {data.links.length > 0 && (
             <ul className="v2-insights__links">
               {data.links.map((l) => (
-                <li key={l.student_id} className={`v2-insights__link v2-insights__link--${l.severity}`}>
-                  <span>
-                    <strong>{l.reason}</strong> as {l.name} <span className="v2-insights__muted">· {l.scope}</span>
+                <li key={l.key} className={`v2-insights__link v2-insights__link--${l.severity}`}>
+                  <span className="v2-insights__link-text">
+                    <strong>{l.title}</strong>
+                    <span className="v2-insights__link-detail">{l.detail}</span>
                   </span>
-                  <Link to={`${ADMIN_V2_BASE}/students/${l.student_id}`} className="v2-insights__open">
-                    Profile <LuArrowUpRight aria-hidden="true" />
-                  </Link>
+                  {l.student_id && (
+                    <Link to={`${ADMIN_V2_BASE}/students/${l.student_id}`} className="v2-insights__open">
+                      Profile <LuArrowUpRight aria-hidden="true" />
+                    </Link>
+                  )}
                 </li>
               ))}
             </ul>

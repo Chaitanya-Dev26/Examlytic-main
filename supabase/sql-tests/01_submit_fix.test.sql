@@ -46,6 +46,11 @@ from public.exams e, jsonb_array_elements(e.questions) with ordinality as t(q, i
 where e.id = :'exam_id' \gset
 \echo 'expected score:' :expected_score
 
+-- One attempt per exam (20261212000100) refuses repeated starts. This trial
+-- starts the same exam several times on purpose (it tests an older start
+-- trigger), so its student may retake here, like a tester account.
+update public.users set is_tester = true where id = :'student_id';
+
 ---------------------------------------------------------------- BEFORE the fix
 \echo '--- BEFORE fix (current live behaviour)'
 select pg_temp.act_as(:'student_id');

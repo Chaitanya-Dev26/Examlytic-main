@@ -14,6 +14,10 @@ export const ALERT_TYPES = {
   SCREEN_SHARE_PAUSED: { label: 'Screen share paused', category: 'browser', severity: 'warning' },
   // The webcam checks couldn't run (camera off or frozen, models not loaded).
   DETECTION_STALLED: { label: 'Camera checks paused', category: 'ai', severity: 'warning' },
+  // Identity check (Phase 8a, face-service): the face didn't match the start or
+  // reference photo twice in a row. A hint, never serious on its own, but one is
+  // enough to put the attempt in the Review queue (reviewAlone) for a human look.
+  IDENTITY_MISMATCH: { label: "Face didn't match", category: 'ai', severity: 'warning', reviewAlone: true },
   COPY_CUT_PASTE: { label: 'Copy / paste attempt', category: 'browser', severity: 'warning' },
   // Device checks / lockdown (src/services/proctoring/checks.js, useExamLockdown.js)
   SECOND_MONITOR: { label: 'Second monitor connected', category: 'browser', severity: 'danger' },

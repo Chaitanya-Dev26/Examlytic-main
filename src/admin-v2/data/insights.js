@@ -3,9 +3,10 @@
  *
  * Reads:
  *   - RPC admin_attempt_summary_v1(p_attempt_id): counts, time away, typing,
- *     tamper signals and gaps, device / network, linked students, consent.
- *     Migration 20261208000100_exam_telemetry.sql (tables attempt_telemetry,
- *     attempt_consents).
+ *     tamper signals and gaps, device / network, consent. Migration
+ *     20261208000100_exam_telemetry.sql (tables attempt_telemetry,
+ *     attempt_consents); shared browsers and network by the fairness rule
+ *     since 20261209000100_fair_network_device.sql.
  *   - exam_logs (COPY_CUT_PASTE, type paste): the text the student tried to
  *     paste (event_details.pasted_text, first 2,000 chars). Admins can read
  *     all logs (RLS "Allow users to read own logs or admins to read all").

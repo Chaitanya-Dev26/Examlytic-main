@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { LuDownload, LuFileUp, LuUserPlus } from 'react-icons/lu';
+import { LuDownload, LuFileUp, LuScanFace, LuUserPlus } from 'react-icons/lu';
 import './students/Students.css';
 import PageHeader from '../components/PageHeader';
 import { Button } from '../components/ui';
@@ -11,6 +11,7 @@ import IntegrityOverview from './students/IntegrityOverview';
 import TopViolations from './students/TopViolations';
 import TopPerformers from './students/TopPerformers';
 import RosterImportModal from './students/RosterImportModal';
+import FacePhotosModal from './students/FacePhotosModal';
 import { listExams } from '../data/exams';
 import { listStudents } from '../data/students';
 import { fetchCached, useData } from '../data/useData';
@@ -20,7 +21,7 @@ import NotificationBell from '../components/notifications/NotificationBell';
 export default function Students() {
   const toast = useToast();
   const [search, setSearch] = useState('');
-  const [modal, setModal] = useState(null); // 'invite' | 'import' | null
+  const [modal, setModal] = useState(null); // 'invite' | 'import' | 'faces' | null
   const students = useData(listStudents).data || [];
   const exams = useData(listExams).data || [];
 
@@ -44,6 +45,9 @@ export default function Students() {
         searchPlaceholder="Search by name, email or roll no..."
       >
         <NotificationBell />
+        <Button variant="outline" onClick={() => setModal('faces')} className="v2-students-page__export">
+          <LuScanFace aria-hidden="true" /> Face photos
+        </Button>
         <Button variant="outline" onClick={() => setModal('import')} className="v2-students-page__export">
           <LuFileUp aria-hidden="true" /> Import CSV
         </Button>
@@ -68,6 +72,7 @@ export default function Students() {
 
       <InviteStudentsModal open={modal === 'invite'} onClose={closeModal} exams={exams} />
       <RosterImportModal open={modal === 'import'} onClose={closeModal} students={students} />
+      <FacePhotosModal open={modal === 'faces'} onClose={closeModal} students={students} />
     </div>
   );
 }

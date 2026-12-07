@@ -1,10 +1,9 @@
 import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { LuArrowRight, LuRotateCcw } from 'react-icons/lu';
+import { LuArrowRight, LuRotateCcw, LuScrollText } from 'react-icons/lu';
 import Avatar from '../../components/Avatar';
 import { formatDuration } from '../../components/useNow';
 import { ADMIN_V2_BASE } from '../../layout/navItems';
-import { PRIORITY, flagBreakdown } from '../../data/reviews';
 import { alertInfo } from '../../utils/alerts';
 import { eventExtra } from '../../data/mappers/reviews';
 import { relativeTime } from '../../utils/time';
@@ -12,6 +11,10 @@ import { rosterLabel } from '../../utils/roster';
 import RecordingPlayer from '../student-profile/RecordingPlayer';
 import AdminReports from '../student-profile/AdminReports';
 import AttemptInsights from '../student-profile/AttemptInsights';
+import IdentityPanel from '../student-profile/IdentityPanel';
+import AttemptLogs from './AttemptLogs';
+import RiskWhy from './RiskWhy';
+import SectionBoundary from '../../components/SectionBoundary';
 import { REVIEW_LABEL, REVIEW_OPTIONS, integrityTone } from '../student-profile/summary';
 
 const fmtDate = (iso) => new Date(iso).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
@@ -23,15 +26,14 @@ export default function CaseDetail({ item, onDecide, onReopen, position }) {
   const [time, setTime] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(4);
+  const [logsOpen, setLogsOpen] = useState(false);
 
   const onTime = useCallback((t) => setTime(t), []);
   const onPlaying = useCallback((p) => setPlaying(p), []);
 
   const events = [...attempt.events].sort((a, b) => a.offset_seconds - b.offset_seconds);
-  const breakdown = flagBreakdown(events);
   const activeId = [...events].reverse().find((e) => e.offset_seconds <= time)?.id;
   const hasRecording = Boolean(attempt.recording_duration || attempt.recording_url);
-  const priority = PRIORITY[item.priority];
   const decided = review && REVIEW_OPTIONS.find((o) => o.value === review.status);
 
   return (
@@ -47,12 +49,19 @@ export default function CaseDetail({ item, onDecide, onReopen, position }) {
           </div>
         </div>
         <div className="v2-case__head-right">
+          <button type="button" className="v2-btn v2-btn--outline v2-btn--sm" onClick={() => setLogsOpen(true)}>
+            <LuScrollText aria-hidden="true" /> Logs
+          </button>
           <span className="v2-case__pos">{position}</span>
           <Link to={`${ADMIN_V2_BASE}/students/${student.id}`} className="v2-btn v2-btn--outline v2-btn--sm">
             View profile <LuArrowRight aria-hidden="true" />
           </Link>
         </div>
       </header>
+
+      <SectionBoundary label="Logs">
+        <AttemptLogs open={logsOpen} attemptId={attempt.id} studentName={student.user_name} onClose={() => setLogsOpen(false)} />
+      </SectionBoundary>
 
       <p className="v2-case__exam">
         <strong>{attempt.exam_title}</strong>
@@ -64,23 +73,11 @@ export default function CaseDetail({ item, onDecide, onReopen, position }) {
         <span>
           Integrity <span className={`v2-pill v2-pill--${integrityTone(attempt.integrity_score)}`}>{attempt.integrity_score}</span>
         </span>
-        <span>
-          Priority <span className={`v2-pill v2-pill--${priority.tone}`}>{priority.label}</span>
-        </span>
       </p>
 
-      <section className="v2-case__why">
-        <h3 className="v2-side-title">Why it was flagged</h3>
-        <ul className="v2-case__chips">
-          {breakdown.map((b) => (
-            <li key={b.type} className="v2-case__chip">
-              <span className={`v2-alert__dot v2-alert__dot--${b.severity}`} aria-hidden="true" />
-              {b.label}
-              <span className="v2-case__chip-count">×{b.count}</span>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <SectionBoundary label="Why this risk" style={{ margin: 'var(--space-4) var(--space-6) 0' }}>
+        <RiskWhy item={item} />
+      </SectionBoundary>
 
       <AdminReports
         events={events}
@@ -88,7 +85,12 @@ export default function CaseDetail({ item, onDecide, onReopen, position }) {
         onJump={hasRecording ? (s) => setTime(Math.max(0, s - 3)) : undefined}
       />
 
-      <AttemptInsights attemptId={attempt.id} />
+      <SectionBoundary label="Attempt insights" style={{ margin: 'var(--space-4) var(--space-6) 0' }}>
+        <AttemptInsights attemptId={attempt.id} />
+      </SectionBoundary>
+      <SectionBoundary label="Identity" style={{ margin: 'var(--space-4) var(--space-6) 0' }}>
+        <IdentityPanel attemptId={attempt.id} />
+      </SectionBoundary>
 
       <section className="v2-case__evidence">
         <RecordingPlayer

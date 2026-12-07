@@ -43,7 +43,7 @@ export const EXAM_DEFAULTS = {
   // device_checks: per check 'block' | 'flag' (src/services/proctoring/checks.js)
   // shuffle_questions: each student gets their own question + option order
   // (server side, migration 20261207000100). On for new exams.
-  settings: { webcam_proctoring: true, strict_tabs: true, shuffle_questions: true, device_checks: resolveDeviceChecks(null) },
+  settings: { webcam_proctoring: true, strict_tabs: true, shuffle_questions: true, identity_check: false, device_checks: resolveDeviceChecks(null) },
   schedule: { mode: 'anytime', start_at: '', end_at: '' },
   pass_percentage: '', // '' = no pass mark
   results_visibility: 'immediate', // immediate | after_release | hidden
@@ -78,6 +78,8 @@ function toBuilderExam(row) {
       strict_tabs: config.strict_tabs ?? EXAM_DEFAULTS.settings.strict_tabs,
       // Older exams without the key stay unshuffled.
       shuffle_questions: config.shuffle_questions === true,
+      // Phase 8a identity check (face-service): off unless switched on.
+      identity_check: config.identity_check === true,
       device_checks: resolveDeviceChecks(config),
     },
     // Old-admin config keys we don't edit here, preserved on save.
@@ -106,7 +108,7 @@ export function newExam() {
     ...EXAM_DEFAULTS,
     duration_minutes: d.duration_minutes,
     support_email: currentSupportEmail(),
-    settings: { webcam_proctoring: d.webcam_proctoring, strict_tabs: d.strict_tabs, shuffle_questions: true, device_checks: resolveDeviceChecks(null) },
+    settings: { webcam_proctoring: d.webcam_proctoring, strict_tabs: d.strict_tabs, shuffle_questions: true, identity_check: false, device_checks: resolveDeviceChecks(null) },
     schedule: { ...EXAM_DEFAULTS.schedule, mode: d.availability },
     questions: [],
   };
@@ -132,6 +134,7 @@ export async function saveExam(exam) {
     webcam_proctoring: Boolean(exam.settings?.webcam_proctoring),
     strict_tabs: Boolean(exam.settings?.strict_tabs),
     shuffle_questions: Boolean(exam.settings?.shuffle_questions),
+    identity_check: Boolean(exam.settings?.identity_check),
     device_checks: resolveDeviceChecks({ device_checks: exam.settings?.device_checks }),
   };
 

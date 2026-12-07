@@ -221,7 +221,11 @@
 .admin-v2 .v2-insights__link--danger { background: var(--color-danger-10); }
 .admin-v2 .v2-insights__link--danger strong { color: var(--color-danger); }
 .admin-v2 .v2-insights__link--warning { background: var(--color-warning-15); }
+/* Context only (shared network, a lab computer at another time): no tint. */
+.admin-v2 .v2-insights__link--neutral { background: var(--bg-surface); border: 1px solid var(--border); }
 .admin-v2 .v2-insights__link strong { font-weight: var(--fw-semibold); }
+.admin-v2 .v2-insights__link-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.admin-v2 .v2-insights__link-detail { color: var(--text-secondary); line-height: var(--lh-normal); }
 .admin-v2 .v2-insights__open {
   flex: none;
   display: inline-flex;

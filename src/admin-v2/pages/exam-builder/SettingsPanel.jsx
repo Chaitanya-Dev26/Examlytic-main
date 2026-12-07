@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { LuCheck, LuCopy } from 'react-icons/lu';
 import Toggle from '../../components/Toggle';
 import { CHECK_KEYS, CHECK_MODES, DEVICE_CHECKS } from '../../../services/proctoring/checks.js';
+import { faceClient } from '../../../services/identityService';
 import { useData } from '../../data/useData';
 import { listStudents } from '../../data/students';
 import { classesOf } from '../../data/mappers/students';
@@ -138,6 +139,18 @@ export default function SettingsPanel({ exam, onChange, showIssues }) {
           checked={Boolean(exam.settings.shuffle_questions)}
           onChange={(v) => set({ settings: { ...exam.settings, shuffle_questions: v } })}
         />
+        <Toggle
+          label="Identity check"
+          description="Before starting, students take a photo holding their college ID card and do a short head turn; a quiet face check repeats every few minutes. A face that doesn't match is a hint for review, never a block."
+          checked={Boolean(exam.settings.identity_check)}
+          onChange={(v) => set({ settings: { ...exam.settings, identity_check: v } })}
+        />
+        {exam.settings.identity_check && !faceClient.configured && (
+          <p className="v2-settings__note">
+            This site has no face service yet (VITE_FACE_SERVICE_URL), so students won&apos;t see the identity check.
+            See face-service/README.md.
+          </p>
+        )}
       </Section>
 
       <Section title="Device checks">
