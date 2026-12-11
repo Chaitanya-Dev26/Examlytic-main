@@ -8,7 +8,7 @@
  *  - students   getStudentStats     (Students page stat cards)
  *  - results    listResultRows      (admin_result_rows_v1)
  *  - questions  listQuestionStats   (admin_question_stats_v1)
- *  - reviews    listReviewCases     (admin_review_cases_v1)
+ *  - reviews    listReviewCases     (admin_review_cases_v2, v1 on an older database)
  *  - access     getExamAccess       (assigned exams' candidates)
  */
 import { listExams } from './exams';

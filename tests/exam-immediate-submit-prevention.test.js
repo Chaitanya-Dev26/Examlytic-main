@@ -112,41 +112,38 @@ describe('Exam Immediate Auto-Submit Prevention Tests', () => {
     assert.strictEqual(autoResult.isAutoSubmit, true);
   });
 
-  it('6. Stale expired attempt is replaced with fresh attempt having full duration upon starting active exam', () => {
-    const examDurationMinutes = 60;
-    const durationSeconds = examDurationMinutes * 60; // 3600s
-    // Attempt started yesterday
-    const yesterday = Date.now() - (24 * 3600 * 1000);
-    const staleAttempt = {
-      id: 'stale-attempt-1',
-      started_at: new Date(yesterday).toISOString(),
-      status: 'in_progress',
-    };
+  // The exam page's decision for an unsubmitted attempt it finds (ExamAttempt.jsx).
+  // One attempt per exam (migration 20261212000100, docs/ISSUES.md M0): only
+  // admins, tester accounts and a retake an admin allowed get a fresh attempt.
+  function decide(attempt, durationSeconds, mayStartAgain) {
+    const elapsed = Math.max(0, Math.floor((Date.now() - new Date(attempt.started_at).getTime()) / 1000));
+    const remaining = durationSeconds - elapsed;
+    if (remaining > 0 && ['in_progress', 'interrupted'].includes(attempt.status)) return { action: 'resume', remaining };
+    if (!mayStartAgain) return { action: 'done', attemptStatus: attempt.status === 'terminated' ? 'terminated' : 'expired' };
+    return { action: 'fresh', remaining: durationSeconds };
+  }
+  const yesterday = () => new Date(Date.now() - 24 * 3600 * 1000).toISOString();
 
-    const startTime = new Date(staleAttempt.started_at).getTime();
-    const elapsedSeconds = Math.max(0, Math.floor((Date.now() - startTime) / 1000));
-    const remainingSeconds = durationSeconds - elapsedSeconds;
+  it('6. A student whose time ran out is sent to the done page, not given a fresh attempt', () => {
+    const result = decide({ id: 'stale-attempt-1', started_at: yesterday(), status: 'in_progress' }, 3600, false);
+    assert.deepStrictEqual(result, { action: 'done', attemptStatus: 'expired' });
+  });
 
-    let activeAttemptId = null;
-    let initialTimeLeft = null;
+  it('7. Admins, tester accounts and an allowed retake get a fresh attempt with the full time', () => {
+    const result = decide({ id: 'stale-attempt-1', started_at: yesterday(), status: 'in_progress' }, 3600, true);
+    assert.deepStrictEqual(result, { action: 'fresh', remaining: 3600 });
+  });
 
-    if (remainingSeconds <= 0) {
-      // Close stale attempt
-      staleAttempt.status = 'expired';
+  it('8. An interrupted attempt with time left resumes (it used to be thrown away)', () => {
+    const tenMinutesAgo = new Date(Date.now() - 600 * 1000).toISOString();
+    const result = decide({ id: 'a', started_at: tenMinutesAgo, status: 'interrupted' }, 3600, false);
+    assert.strictEqual(result.action, 'resume');
+    assert(result.remaining > 2900 && result.remaining <= 3000, `remaining ${result.remaining} should be ~3000s`);
+  });
 
-      // Start fresh attempt
-      const freshAttempt = {
-        id: 'fresh-attempt-2',
-        started_at: new Date().toISOString(),
-        status: 'in_progress',
-      };
-      activeAttemptId = freshAttempt.id;
-      initialTimeLeft = durationSeconds;
-    }
-
-    assert.strictEqual(staleAttempt.status, 'expired');
-    assert.strictEqual(activeAttemptId, 'fresh-attempt-2');
-    assert.strictEqual(initialTimeLeft, 3600, 'Student should receive full 3600s (60 min) on fresh attempt');
+  it('9. An attempt the proctor ended is neither resumed nor replaced', () => {
+    const tenMinutesAgo = new Date(Date.now() - 600 * 1000).toISOString();
+    assert.deepStrictEqual(decide({ id: 'a', started_at: tenMinutesAgo, status: 'terminated' }, 3600, false), { action: 'done', attemptStatus: 'terminated' });
   });
 });
 

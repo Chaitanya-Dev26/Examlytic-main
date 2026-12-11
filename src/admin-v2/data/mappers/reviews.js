@@ -1,31 +1,21 @@
 /**
  * Pure mappers for the Review Queue (no Supabase imports; unit-tested).
- * Rules match the page's original behaviour:
- *  - a case needs review with 3+ events or any danger-severity event
- *  - weight: danger events x3, others x1; >=12 high, >=6 medium, else low
+ *  - a case needs review with 3+ events, any danger-severity event, or one
+ *    reviewAlone event (a hint a human should see, e.g. IDENTITY_MISMATCH).
+ *    admin_review_cases_v2 also lists attempts whose telemetry alone needs a
+ *    look (migration 20261214000100).
+ *  - priority = the risk level (./risk.js, anti-cheating plan Phase 9): kinds of
+ *    evidence, weak / strong / near-proof, not a count of events
  *  - integrity = max(60, 100 - 1.5 x events) (same as the old dashboard)
  */
 import { alertInfo } from '../../utils/alerts.js';
+import { RISK_LEVELS, mapSignals, scoreRisk } from './risk.js';
 
-export const PRIORITY = {
-  high: { label: 'High', tone: 'danger', rank: 0 },
-  medium: { label: 'Medium', tone: 'warning', rank: 1 },
-  low: { label: 'Low', tone: 'neutral', rank: 2 },
-};
+/** High / Medium / Low, as the pages show them (the risk levels). */
+export const PRIORITY = RISK_LEVELS;
 
-/** High-severity events count 3x. Same severities as the Live Monitor alerts. */
-export function weigh(events) {
-  return events.reduce((sum, e) => sum + (alertInfo(e.type).severity === 'danger' ? 3 : 1), 0);
-}
-
-export const needsReview = (events) => events.length >= 3 || events.some((e) => alertInfo(e.type).severity === 'danger');
-
-export function priorityOf(events) {
-  const w = weigh(events);
-  if (w >= 12) return 'high';
-  if (w >= 6) return 'medium';
-  return 'low';
-}
+export const needsReview = (events) =>
+  events.length >= 3 || events.some((e) => alertInfo(e.type).severity === 'danger' || alertInfo(e.type).reviewAlone === true);
 
 /** Flag types with counts, danger first, then most frequent. */
 export function flagBreakdown(events) {
@@ -58,6 +48,10 @@ function previousReview(p) {
 
 /**
  * examlytic_attempt_events JSON -> [{ id, type, offset_seconds, created_at }].
+ * offset_seconds is measured from the recording start (when the attempt has a
+ * RECORDING_STARTED log; migration 20261206000100), else from the attempt start.
+ * duration_seconds: how long a webcam episode / tab switch lasted (or null).
+ * before_recording: it happened before the recording started (shown at 0:00).
  * Admin reports (PROCTOR_FLAGGED) also carry { note, reported_by, previous_review }.
  */
 export function mapEvents(list) {
@@ -65,11 +59,30 @@ export function mapEvents(list) {
     id: e.id,
     type: e.type,
     offset_seconds: Math.max(0, Number(e.offset_seconds) || 0),
+    duration_seconds: Number(e.duration_seconds) > 0 ? Number(e.duration_seconds) : null,
+    before_recording: e.before_recording === true,
     created_at: e.created_at,
     note: e.note || '',
     reported_by: e.reported_by || null,
     previous_review: previousReview(e.previous_review),
   }));
+}
+
+/** 4.2 -> "4.2 s", 95 -> "1:35". */
+export function formatLasted(seconds) {
+  const s = Number(seconds);
+  if (!Number.isFinite(s) || s <= 0) return '';
+  if (s < 60) return `${Math.round(s * 10) / 10} s`;
+  const r = Math.round(s);
+  return `${Math.floor(r / 60)}:${String(r % 60).padStart(2, '0')}`;
+}
+
+/** Short extra text for an event in the lists: "lasted 4.2 s", "before recording". */
+export function eventExtra(e) {
+  const parts = [];
+  if (e?.duration_seconds) parts.push(`lasted ${formatLasted(e.duration_seconds)}`);
+  if (e?.before_recording) parts.push('before recording');
+  return parts.join(' · ');
 }
 
 /** Admin reports of an attempt, oldest first. */
@@ -86,11 +99,15 @@ export function toDuration(v) {
 }
 
 /**
- * admin_review_cases_v1 row -> the case shape the Review Queue components use.
+ * admin_review_cases_v2 (or v1) row -> the case shape the Review Queue components use.
  * `roster` ({ class_name, roll_no } of the student) wins over the exam's class.
+ * `similarity`: this attempt's pairs in Similar answers (risk.js similarityByAttempt).
+ * `signals` is null on a v1 row (an older database): the risk then counts the events only.
  */
-export function mapCase(row, roster = null) {
+export function mapCase(row, roster = null, similarity = null) {
   const events = mapEvents(row.events);
+  const signals = mapSignals(row.signals);
+  const risk = scoreRisk({ events, signals, similarity });
   return {
     id: row.attempt_id,
     student: {
@@ -116,10 +133,19 @@ export function mapCase(row, roster = null) {
       integrity_score: integrityFrom(events.length),
       events,
     },
-    priority: priorityOf(events),
+    signals,
+    similarity,
+    risk,
+    priority: risk.level,
     flagged_at: row.submitted_at || row.started_at,
     review: reviewFromRow(row),
   };
+}
+
+/** The case scored again with its Similar answers pairs (risk.js similarityByAttempt entry). */
+export function withSimilarity(c, similarity) {
+  const risk = scoreRisk({ events: c.attempt.events, signals: c.signals, similarity });
+  return { ...c, similarity, risk, priority: risk.level };
 }
 
 /** Cloudinary: force a download instead of opening the video in the browser. */

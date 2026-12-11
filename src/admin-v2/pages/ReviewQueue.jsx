@@ -29,7 +29,7 @@ const isTypingTarget = (el) =>
   el instanceof HTMLElement && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName) || el.closest('.v2-player'));
 
 export default function ReviewQueue() {
-  const { cases, loading, error, refetch } = useReviewCases();
+  const { cases, loading, error, refetch } = useReviewCases({ similarity: true });
   const toast = useToast();
 
   // A verdict that couldn't be saved is rolled back by the store; tell the reviewer.
@@ -200,10 +200,13 @@ export default function ReviewQueue() {
                           <span className="v2-case-item__name">{c.student.user_name}</span>
                           <span className="v2-case-item__time">{relativeTime(c.review?.at || c.flagged_at)}</span>
                         </span>
-                        <span className="v2-case-item__exam">{c.attempt.exam_title}</span>
+                        <span className="v2-case-item__exam">
+                          {c.attempt.exam_title}
+                          {c.student.class_name ? ` · ${c.student.class_name}` : ''}
+                        </span>
                         <span className="v2-case-item__row">
-                          <span className="v2-case-item__flags">
-                            {c.attempt.events.length} flags{c.student.class_name ? ` · ${c.student.class_name}` : ''}
+                          <span className="v2-case-item__why" title={c.risk.summary ? `${c.risk.summary} (${c.attempt.events.length} flags)` : undefined}>
+                            {c.risk.summary || `${c.attempt.events.length} flags`}
                           </span>
                           {c.review ? (
                             <span className={`v2-pill v2-pill--${REVIEW_OPTIONS.find((o) => o.value === c.review.status).tone}`}>

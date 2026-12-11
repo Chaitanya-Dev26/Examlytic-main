@@ -3,9 +3,14 @@ import { LuCheck, LuFileDown, LuX } from 'react-icons/lu';
 import { Button, IconButton } from '../../components/ui';
 import { formatDuration } from '../../components/useNow';
 import { alertInfo } from '../../utils/alerts';
+import { eventExtra } from '../../data/mappers/reviews';
 import RecordingPlayer from './RecordingPlayer';
 import AnswersPanel from './AnswersPanel';
 import AdminReports from './AdminReports';
+import AttemptInsights from './AttemptInsights';
+import IdentityPanel from './IdentityPanel';
+import RetakePanel from './RetakePanel';
+import SectionBoundary from '../../components/SectionBoundary';
 import { RESULT_META, REVIEW_LABEL, REVIEW_OPTIONS, integrityTone } from './summary';
 
 const FILTERS = [
@@ -16,7 +21,7 @@ const FILTERS = [
 
 const fmtDate = (iso) => new Date(iso).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
 
-export default function AttemptReview({ attempt, onClose, onSaveReview, onDownload, downloading }) {
+export default function AttemptReview({ attempt, studentId, onClose, onSaveReview, onDownload, downloading }) {
   const [time, setTime] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState(4);
@@ -78,6 +83,13 @@ export default function AttemptReview({ attempt, onClose, onSaveReview, onDownlo
             onJump={hasRecording ? (s) => setTime(Math.max(0, s - 3)) : undefined}
           />
 
+          <SectionBoundary key={`insights-${attempt.id}`} label="Attempt insights">
+            <AttemptInsights attemptId={attempt.id} />
+          </SectionBoundary>
+          <SectionBoundary key={`identity-${attempt.id}`} label="Identity">
+            <IdentityPanel attemptId={attempt.id} />
+          </SectionBoundary>
+
           <div className="v2-review__answers">
             <div className="v2-review__answer-stats">
               <span>
@@ -101,7 +113,9 @@ export default function AttemptReview({ attempt, onClose, onSaveReview, onDownlo
             </Button>
           </div>
 
-          <AnswersPanel attempt={attempt} />
+          <SectionBoundary key={`answers-${attempt.id}`} label="Answers">
+            <AnswersPanel attempt={attempt} />
+          </SectionBoundary>
 
           <div className="v2-review__verdict">
             <h3 className="v2-side-title">Reviewer verdict</h3>
@@ -145,6 +159,8 @@ export default function AttemptReview({ attempt, onClose, onSaveReview, onDownlo
               </Button>
             </div>
           </div>
+
+          {studentId && <RetakePanel studentId={studentId} attempt={attempt} />}
         </section>
 
         <aside className="v2-review__events">
@@ -178,7 +194,10 @@ export default function AttemptReview({ attempt, onClose, onSaveReview, onDownlo
                     title={hasRecording ? 'Jump to this moment' : undefined}
                   >
                     <span className={`v2-alert__dot v2-alert__dot--${info.severity}`} aria-hidden="true" />
-                    <span className="v2-review__event-label">{info.label}</span>
+                    <span className="v2-review__event-label">
+                      {info.label}
+                      {eventExtra(e) && <small> · {eventExtra(e)}</small>}
+                    </span>
                     <span className="v2-review__event-time">{formatDuration(e.offset_seconds)}</span>
                   </button>
                 </li>

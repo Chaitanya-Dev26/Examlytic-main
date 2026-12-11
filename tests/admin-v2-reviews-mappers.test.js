@@ -8,8 +8,9 @@ import {
   mapCase,
   mapEvents,
   needsReview,
-  priorityOf,
+  withSimilarity,
 } from '../src/admin-v2/data/mappers/reviews.js';
+import { scoreRisk } from '../src/admin-v2/data/mappers/risk.js';
 import { parseClock } from '../src/admin-v2/utils/time.js';
 
 const ev = (type, offset = 0, id = `${type}-${offset}`) => ({ id, type, offset_seconds: offset, created_at: '2026-11-29T10:00:00Z' });
@@ -22,10 +23,16 @@ describe('Review Queue rules (kept from the original page)', () => {
     assert.equal(needsReview([ev('PROCTOR_FLAGGED')]), true);
   });
 
-  it('priority: danger x3, others x1; >=12 high, >=6 medium', () => {
-    assert.equal(priorityOf([ev('TAB_SWITCH')]), 'low');
-    assert.equal(priorityOf([ev('NO_FACE_DETECTED'), ev('TAB_SWITCH', 1), ev('TAB_SWITCH', 2), ev('TAB_SWITCH', 3)]), 'medium');
-    assert.equal(priorityOf(Array.from({ length: 4 }, (_, i) => ev('MULTIPLE_FACES_DETECTED', i))), 'high');
+  it('one face mismatch (identity check) is enough for a look, but stays a low-priority hint', () => {
+    assert.equal(needsReview([ev('IDENTITY_MISMATCH')]), true);
+    assert.equal(scoreRisk({ events: [ev('IDENTITY_MISMATCH')] }).level, 'low');
+    assert.equal(flagBreakdown([ev('IDENTITY_MISMATCH')])[0].severity, 'warning');
+  });
+
+  it('priority is the risk level: kinds of evidence, not a count of events (Phase 9)', () => {
+    assert.equal(scoreRisk({ events: [ev('TAB_SWITCH')] }).level, 'low');
+    // Four times another person: strong, but one kind of evidence. The old count (x3 each) made it High.
+    assert.equal(scoreRisk({ events: Array.from({ length: 4 }, (_, i) => ev('MULTIPLE_FACES_DETECTED', i)) }).level, 'medium');
   });
 
   it('flag breakdown groups by type, danger first', () => {
@@ -61,9 +68,24 @@ describe('admin_review_cases_v1 row -> case', () => {
     assert.equal(c.attempt.recording_duration, 67);
     assert.equal(c.attempt.score, 46.7);
     assert.equal(c.attempt.integrity_score, 99);
-    assert.equal(c.priority, 'low');
+    assert.equal(c.priority, 'medium', 'a report by a person is strong evidence');
+    assert.equal(c.risk.kinds[0].key, 'proctor');
+    assert.equal(c.signals, null, 'a v1 row has no facts');
     assert.equal(c.flagged_at, row.submitted_at);
     assert.deepEqual(c.review, { status: 'suspicious', note: 'phone', by: 'Chaitanya', reviewer_id: 'r1', at: row.decided_at });
+  });
+
+  it('a v2 row brings the facts, and Similar answers can add to them', () => {
+    const c = mapCase({ ...row, review_status: null, signals: { available: true, typing: { robotic: 1 } } });
+    assert.equal(c.signals.typing.robotic, 1);
+    assert.equal(c.priority, 'high', 'a report and machine-like typing: two strong kinds');
+    assert.equal(c.risk.summary, 'Reported for review · Machine-like typing in 1 answer');
+    const s = mapCase({ ...row, events: [] }, null, { level: 'red', partners: [{ name: 'Ravi' }] });
+    assert.equal(s.priority, 'high');
+    assert.equal(s.similarity.level, 'red');
+    const later = withSimilarity(mapCase({ ...row, events: [] }), { level: 'yellow', partners: [{ name: 'Ravi' }] });
+    assert.equal(later.priority, 'medium', 'the queue page adds Similar answers after loading');
+    assert.equal(later.risk.summary, 'Similar answers with Ravi');
   });
 
   it("the student's own class and roll number win over the exam's class", () => {
@@ -111,5 +133,19 @@ describe('admin reports', () => {
     assert.equal(parseClock('  '), null);
     assert.ok(Number.isNaN(parseClock('12:75')));
     assert.ok(Number.isNaN(parseClock('abc')));
+  });
+});
+
+describe('recording-aligned events (Phase 2)', () => {
+  it('maps duration and before_recording, and words them for the lists', async () => {
+    const { eventExtra, formatLasted } = await import('../src/admin-v2/data/mappers/reviews.js');
+    const [a, b, c] = mapEvents([
+      { id: 'a', type: 'TAB_SWITCH', offset_seconds: 30, duration_seconds: 4.2 },
+      { id: 'b', type: 'TAB_SWITCH', offset_seconds: 0, before_recording: true },
+      { id: 'c', type: 'LOOKING_AWAY', offset_seconds: 60, duration_seconds: 95 },
+    ]);
+    assert.deepEqual([a.duration_seconds, a.before_recording, b.duration_seconds, b.before_recording], [4.2, false, null, true]);
+    assert.deepEqual([eventExtra(a), eventExtra(b), eventExtra(c)], ['lasted 4.2 s', 'before recording', 'lasted 1:35']);
+    assert.equal(formatLasted(0), '');
   });
 });

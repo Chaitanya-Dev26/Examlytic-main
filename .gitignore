@@ -35,3 +35,10 @@ dist-ssr
 .env.production
 # Supabase CLI local state (project ref, pooler url)
 supabase/.temp/
+
+# Face service (Python, Phase 8a): local env, downloaded models, caches
+face-service/.venv/
+face-service/models/*.onnx
+**/__pycache__/
+.pytest_cache/
+face-service/.pytest_cache/

@@ -124,6 +124,7 @@ export default function StudentProfile() {
         <AttemptReview
           key={reviewId}
           attempt={reviewing}
+          studentId={id}
           onClose={() => setReviewId(null)}
           downloading={downloading === reviewId}
           onDownload={downloadSheet}

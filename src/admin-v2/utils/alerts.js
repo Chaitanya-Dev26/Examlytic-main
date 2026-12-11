@@ -10,7 +10,24 @@ export const ALERT_TYPES = {
   TAB_SWITCH: { label: 'Switched tab', category: 'browser', severity: 'warning' },
   FULLSCREEN_EXIT: { label: 'Exited fullscreen', category: 'browser', severity: 'warning' },
   SCREEN_SHARE_STOPPED: { label: 'Stopped screen share', category: 'browser', severity: 'danger' },
+  SCREEN_SHARE_DECLINED: { label: 'Refused screen share', category: 'browser', severity: 'danger' },
+  SCREEN_SHARE_PAUSED: { label: 'Screen share paused', category: 'browser', severity: 'warning' },
+  // The webcam checks couldn't run (camera off or frozen, models not loaded).
+  DETECTION_STALLED: { label: 'Camera checks paused', category: 'ai', severity: 'warning' },
+  // Identity check (Phase 8a, face-service): the face didn't match the start or
+  // reference photo twice in a row. A hint, never serious on its own, but one is
+  // enough to put the attempt in the Review queue (reviewAlone) for a human look.
+  IDENTITY_MISMATCH: { label: "Face didn't match", category: 'ai', severity: 'warning', reviewAlone: true },
   COPY_CUT_PASTE: { label: 'Copy / paste attempt', category: 'browser', severity: 'warning' },
+  // Device checks / lockdown (src/services/proctoring/checks.js, useExamLockdown.js)
+  SECOND_MONITOR: { label: 'Second monitor connected', category: 'browser', severity: 'danger' },
+  SCREEN_SHARE_NOT_FULL: { label: 'Shared only part of the screen', category: 'browser', severity: 'danger' },
+  VIRTUAL_DEVICE: { label: 'Virtual camera or audio', category: 'browser', severity: 'danger' },
+  AUTOMATION_DETECTED: { label: 'Automation tool detected', category: 'browser', severity: 'danger' },
+  DEVTOOLS_OPEN: { label: 'DevTools or side panel opened', category: 'browser', severity: 'danger' },
+  VIRTUAL_MACHINE: { label: 'Virtual machine', category: 'browser', severity: 'warning' },
+  UNSUPPORTED_BROWSER: { label: 'Unsupported browser', category: 'browser', severity: 'warning' },
+  EXTENSION_ACTIVITY: { label: 'Browser extension activity', category: 'browser', severity: 'warning' },
   // Written by the proctor from Live Monitor (admin RPCs)
   PROCTOR_FLAGGED: { label: 'Flagged by proctor', category: 'proctor', severity: 'danger' },
   PROCTOR_WARNING: { label: 'Warning sent', category: 'proctor', severity: 'warning' },

@@ -22,8 +22,11 @@ import physicsAnim from "../assets/physics.json";
 import defaultAnim from "../assets/default.json";
 import "../ExamIntro.css";
 import Loader from "../Components/common/Loader";
-import { getDisplayInstructions } from "../utils/examConfig";
+import { getDisplayInstructions, resolveExamConfigFlag } from "../utils/examConfig";
 import Navbar from "../Components/common/Navbar";
+import { consentFor } from "../services/proctoring/identity";
+import { faceClient } from "../services/identityService";
+import IdentityCheck from "../Components/identity/IdentityCheck";
 
 export default function ExamIntro() {
   const { id } = useParams();
@@ -32,9 +35,16 @@ export default function ExamIntro() {
   const [startingExam, setStartingExam] = useState(false);
   const [_userProfile, setUserProfile] = useState(null);
   const [showTechModal, setShowTechModal] = useState(false);
-  // Each student gets one attempt. If it's already submitted, say so here
+  // Consent (Phase 6): shown before entering; saved with its version and time.
+  const [showConsent, setShowConsent] = useState(false);
+  const [consentChecked, setConsentChecked] = useState(false);
+  const [consentError, setConsentError] = useState('');
+  // Identity check (Phase 8a): after consent, before entering. Only when the
+  // exam has the setting on and this site has a face service.
+  const [showIdentity, setShowIdentity] = useState(false);
+  // Each student gets one attempt. If it's already taken, say so here
   // instead of letting "Enter Exam Room" silently bounce to the done page.
-  const [submittedAt, setSubmittedAt] = useState(null);
+  const [taken, setTaken] = useState(null); // { at, status }
 
   useEffect(() => {
     const fetchUserProfile = async () => {
@@ -52,7 +62,19 @@ export default function ExamIntro() {
             email: user.email
           });
 
-          if (id && userData?.role !== 'admin') {
+          // One attempt per exam: the server decides (get_my_attempt_access_v1,
+          // migration 20261212000100; admins, tester accounts and a retake an
+          // admin allowed may start again). The browser check below is the
+          // fallback for a database without that function.
+          const { data: access, error: accessError } = id
+            ? await supabase.rpc('get_my_attempt_access_v1', { p_exam_id: id })
+            : { data: null, error: null };
+          if (id && !accessError && access) {
+            if (!access.can_start) {
+              const last = access.attempt || {};
+              setTaken({ at: last.submitted_at || last.completed_at || last.started_at || new Date().toISOString(), status: last.status || 'completed' });
+            }
+          } else if (id && userData?.role !== 'admin' && userData?.is_tester !== true) {
             const { data: done } = await supabase
               .from('exam_attempts')
               .select('submitted_at, completed_at')
@@ -62,7 +84,7 @@ export default function ExamIntro() {
               .order('created_at', { ascending: false })
               .limit(1)
               .maybeSingle();
-            if (done) setSubmittedAt(done.submitted_at || done.completed_at || new Date().toISOString());
+            if (done) setTaken({ at: done.submitted_at || done.completed_at || new Date().toISOString(), status: 'completed' });
           }
         }
       } catch (err) {
@@ -73,10 +95,34 @@ export default function ExamIntro() {
   }, [id]);
 
   const handleStart = () => {
+    setConsentChecked(false);
+    setConsentError('');
+    setShowConsent(true);
+  };
+
+  const identityOn = Boolean(exam) && faceClient.configured && resolveExamConfigFlag(exam, 'identity_check', false);
+  const consent = consentFor(identityOn);
+
+  const enterRoom = () => {
+    setShowIdentity(false);
     setStartingExam(true);
     setTimeout(() => {
       if (id) navigate(`/exam/${id}/attempt`);
     }, 2000); // delay to show launch anim
+  };
+
+  const acceptAndStart = async () => {
+    setConsentError('');
+    const { error } = await supabase.rpc('record_exam_consent_v1', { p_exam_id: id, p_version: consent.version });
+    // A database without migration 20261208000100 has no such function:
+    // let the student in rather than blocking the exam.
+    if (error && error.code !== 'PGRST202' && error.code !== '42883') {
+      setConsentError('Could not save your agreement. Check your connection and try again.');
+      return;
+    }
+    setShowConsent(false);
+    if (identityOn) setShowIdentity(true);
+    else enterRoom();
   };
 
   const subjectLotties = {
@@ -258,16 +304,20 @@ export default function ExamIntro() {
             View Technical Requirements
           </button>
           
-          {submittedAt ? (
+          {taken ? (
             <>
               <span style={{ fontSize: 14, color: '#475569', alignSelf: 'center' }}>
-                You already submitted this exam on {new Date(submittedAt).toLocaleString()}.
+                {taken.status === 'expired'
+                  ? `You started this exam on ${new Date(taken.at).toLocaleString()}, and the time ran out before it was submitted.`
+                  : taken.status === 'terminated'
+                    ? `Your proctor ended this exam on ${new Date(taken.at).toLocaleString()}.`
+                    : `You already submitted this exam on ${new Date(taken.at).toLocaleString()}.`}
               </span>
               <button
                 className="btn-enter-room active"
-                onClick={() => navigate(`/exam/${id}/done`, { state: { examId: id, alreadySubmitted: true } })}
+                onClick={() => navigate(`/exam/${id}/done`, { state: { examId: id, alreadySubmitted: true, attemptStatus: taken.status } })}
               >
-                View submission
+                {taken.status === 'completed' ? 'View submission' : 'View details'}
                 <FaArrowRight className="arrow-icon" />
               </button>
             </>
@@ -284,6 +334,49 @@ export default function ExamIntro() {
           )}
         </div>
       </footer>
+
+      {/* Consent before the exam */}
+      {showConsent && (
+        <div className="tech-modal-overlay" onClick={() => setShowConsent(false)}>
+          <div className="tech-modal-content" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="consent-title">
+            <div className="tech-modal-header">
+              <h3 id="consent-title">Before you start</h3>
+              <button className="close-modal-btn" onClick={() => setShowConsent(false)} aria-label="Close">&times;</button>
+            </div>
+            <div className="tech-modal-body">
+              <div className="req-section">
+                <h4>What this exam records</h4>
+                <ul>
+                  {consent.items.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+              <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', cursor: 'pointer', fontSize: 14, color: '#1e293b' }}>
+                <input
+                  type="checkbox"
+                  checked={consentChecked}
+                  onChange={(e) => setConsentChecked(e.target.checked)}
+                  style={{ marginTop: 3 }}
+                />
+                <span>I understand and agree to be monitored this way during this exam.</span>
+              </label>
+              {consentError && <p style={{ color: '#dc2626', fontSize: 13, marginTop: 10 }}>{consentError}</p>}
+            </div>
+            <div className="tech-modal-footer">
+              <button className="btn-close-modal-footer" onClick={() => setShowConsent(false)}>Cancel</button>
+              <button className="btn-enter-room active" disabled={!consentChecked} style={{ opacity: consentChecked ? 1 : 0.5 }} onClick={acceptAndStart}>
+                Agree and enter
+                <FaArrowRight className="arrow-icon" />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showIdentity && (
+        <IdentityCheck examId={id} onFinish={enterRoom} onCancel={() => setShowIdentity(false)} />
+      )}
 
       {/* Technical Requirements Modal */}
       {showTechModal && (
