@@ -80,7 +80,7 @@ function ExamStatusCheck() {
   }, [id]);
 
   if (isLoading) {
-    return <Loader fullPage message="Loading exam..." />;
+    return <Loader fullPage message="Opening the exam" />;
   }
 
   if (error) {

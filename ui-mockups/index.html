@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Student UI mockups · Examlytic</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css">
+<style>
+  .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; margin-top: 28px; }
+  .tile { display: flex; flex-direction: column; gap: 10px; text-decoration: none; color: inherit; transition: transform 0.2s var(--ease), box-shadow 0.2s var(--ease), border-color 0.2s; }
+  .tile:hover { transform: translateY(-3px); box-shadow: var(--shadow-md); border-color: var(--color-gray-200); }
+  .tile ul { margin: 0; padding-left: 18px; font-size: 13px; color: var(--color-gray-500); }
+  .tile li { margin: 3px 0; }
+  .flow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 18px; font-size: 14px; }
+  .flow span.arrow { color: var(--color-gray-400); }
+</style>
+</head>
+<body>
+<main class="page">
+  <div class="page-head rise">
+    <span class="pill pill-primary" style="align-self: flex-start">Phase 2 mockups · not real pages</span>
+    <h1 class="h1">Examlytic student UI: proposed screens</h1>
+    <p class="muted" style="margin: 0; max-width: 720px">Static, clickable mockups with demo data. Each screen has a <b>Mockup state</b> switcher in the bottom-right corner so you can see its error, empty and edge states. Nothing here talks to Supabase.</p>
+    <div class="flow"><b>Student flow:</b> Sign in <span class="arrow">→</span> Exam code <span class="arrow">→</span> Device check <span class="arrow">→</span> Exam details, consent and identity check <span class="arrow">→</span> Exam screen (Phase 3)</div>
+  </div>
+
+  <div class="list">
+    <a class="card tile rise d1" href="login.html">
+      <span class="pill pill-success" style="align-self: flex-start">2a · approved, now in the app</span><b class="h3">Sign in</b>
+      <ul><li>Teal brand panel with gentle orbit animation</li><li>Google sign-in card</li><li>States: signing in, sign-in error</li></ul>
+    </a>
+    <a class="card tile rise d2" href="exam-code.html">
+      <span class="pill pill-success" style="align-self: flex-start">2b · already-taken card built</span><b class="h3">Exam code</b>
+      <ul><li><b>New:</b> a code for an exam you already took shows “See your result” right here, with no device check</li><li>Try MTH-8R3D (results out), CHM-5T9X (results later), BIO-2K7W (time ran out)</li><li>PHY-7K2Q still goes on to the device check</li></ul>
+    </a>
+    <a class="card tile rise d3" href="device-check.html">
+      <span class="pill pill-success" style="align-self: flex-start">2c · v4 approved and built</span><b class="h3">Device check</b>
+      <ul><li><b>Removed:</b> the “Set by your teacher for this exam” section</li><li><b>New layout:</b> camera (left) and check tiles (right) on one grid, same height, with a full-width progress bar and Continue underneath</li><li>Animations: tiles slide in, a shimmer while checking, a tick that pops on pass, the overall ring fills, Continue glows when ready</li><li>A teacher-required check shows up only if it fails (try “Second screen”)</li></ul>
+    </a>
+    <a class="card tile rise d4" href="exam-details.html">
+      <span class="pill pill-warning" style="align-self: flex-start">2d · updated, please review</span><b class="h3">Exam details and start</b>
+      <ul><li><b>New:</b> live “left to start” ring and a question and marks chart</li><li>Identity check now goes <b>face check first, then ID card</b>, both compared with the saved photo</li><li>States: identity check off, already submitted, time ran out</li></ul>
+    </a>
+    <a class="card tile rise d5" href="blocked.html">
+      <span class="pill pill-neutral" style="align-self: flex-start">2e</span><b class="h3">Can’t start yet</b>
+      <ul><li>One clear screen per reason</li><li>Live countdown when the exam isn’t open yet</li><li>Not assigned, locked, ended, closed</li></ul>
+    </a>
+    <a class="card tile rise d5" href="exam.html">
+      <span class="pill pill-warning" style="align-self: flex-start">Phase 3 · please review</span><b class="h3">Taking the exam</b>
+      <ul><li>Same 3 columns, restyled. Questions now have a legend, “Mark for review”, and keyboard keys</li><li><b>New:</b> “All answers saved” / offline indicator, a submit check that lists unanswered questions</li><li>Paused screen shows <b>one clear reason</b> at a time; honest camera and screen status</li></ul>
+    </a>
+    <a class="card tile rise d6" href="done.html">
+      <span class="pill pill-warning" style="align-self: flex-start">Phase 4 · please review</span><b class="h3">Exam submitted</b>
+      <ul><li>One clear message per outcome: passed, not passed, being graded, results later, ended by proctor, time ran out</li><li>Animated score ring with pass mark</li><li><b>New:</b> your answers on screen (not only in the PDF), when your teacher shows results</li></ul>
+    </a>
+    <a class="card tile rise d4" href="loader.html">
+      <span class="pill pill-success" style="align-self: flex-start">Loader · J approved and built</span><b class="h3">Loader</b>
+      <ul><li>15 designs (A–O). <b>New, branded (J–O):</b> logo assembles, logo bars as progress, teal brand screen, wordmark sweep, logo draws itself, college + Examlytic</li><li>Real messages for each place it shows (signing in, loading the exam, submitting, results)</li><li>Plus matching button, inline and “still loading” pieces</li></ul>
+    </a>
+    <a class="card tile rise d6" href="home.html">
+      <span class="pill pill-warning" style="align-self: flex-start">Phase 5 · optional</span><b class="h3">Student home</b>
+      <ul><li>Happening now: resume an exam you left, or start one that’s open</li><li>Upcoming exams and recent results</li><li>“Upcoming” needs one new database function (your approval)</li></ul>
+    </a>
+  </div>
+</main>
+</body>
+</html>

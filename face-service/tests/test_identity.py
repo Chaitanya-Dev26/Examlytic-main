@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from conftest import requires_models, side_by_side, webcam_frame
+from conftest import holding_card, requires_models, side_by_side, webcam_frame
 from app.config import Settings
 from app.crypto import decrypt_embedding, encrypt_embedding
 from app.identity import (
@@ -131,12 +131,24 @@ def test_a_still_photo_at_the_start_is_unclear_and_never_compared(models):
 
 
 @requires_models
-def test_id_card_photo_finds_holder_and_card(models):
+def test_id_card_face_is_compared_with_the_reference_only(models):
     det, rec = models
-    holder = analyze_frame(webcam_frame("collins.jpg"), det, rec, CFG)
-    info = analyze_id_card(side_by_side("collins.jpg", "hopper.jpg"), holder.embedding, det, rec)
-    assert info["faces"] == 2
-    assert "card_vs_holder" in info and "holder_vs_check" in info
+    hopper = analyze_frame(webcam_frame("hopper.jpg"), det, rec, CFG).embedding
+    collins = analyze_frame(webcam_frame("collins.jpg"), det, rec, CFG).embedding
+    photo = holding_card("collins.jpg", "hopper.jpg")  # Collins holds a card with Hopper's photo
+    same = analyze_id_card(photo, hopper, det, rec)
+    other = analyze_id_card(photo, collins, det, rec)
+    assert same["faces"] == 2 and same["has_reference"] is True
+    assert "card_vs_holder" not in same and "holder_vs_check" not in same
+    assert same["card_vs_reference"] > other["card_vs_reference"]
+
+
+@requires_models
+def test_id_card_without_a_reference_records_no_score(models):
+    det, rec = models
+    info = analyze_id_card(holding_card("collins.jpg", "hopper.jpg"), None, det, rec)
+    assert info["faces"] == 2 and info["has_reference"] is False
+    assert "card_vs_reference" not in info
 
 
 def test_a_start_check_redone_on_resume_must_match_the_first_start_photo():

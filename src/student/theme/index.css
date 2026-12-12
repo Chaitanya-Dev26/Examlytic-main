@@ -1,0 +1,3 @@
+/* Student theme entry. Scoped under .student: no effect on pages that don't use it. */
+@import './tokens.css';
+@import './base.css';

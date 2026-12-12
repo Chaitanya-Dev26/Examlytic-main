@@ -736,7 +736,7 @@ function ExamDone() {
   };
 
   if (loading) {
-    return <Loader fullPage message="Processing your exam results..." />;
+    return <Loader fullPage message="Getting your result" detail="Loading your submission." />;
   }
 
   if (error) {
@@ -797,7 +797,12 @@ function ExamDone() {
           )}
           {location.state?.attemptStatus !== 'expired' && (
             <p className="exam-done-subtitle">
-              Your assessment has been successfully captured and encrypted. Your session integrity was verified by our proctoring engine.
+              Your answers have been submitted and saved. Your teacher may review the exam session before results are final.
+            </p>
+          )}
+          {location.state?.warning && (
+            <p role="alert" style={{ margin: '8px auto 0', maxWidth: 560, padding: '10px 14px', borderRadius: 10, background: '#fffbeb', border: '1px solid #fde68a', color: '#92400e', fontSize: 14 }}>
+              {location.state.warning}
             </p>
           )}
 
@@ -834,7 +839,7 @@ function ExamDone() {
                 <span className="info-card-label">ASSESSMENT DETAIL</span>
                 <h2 className="info-card-value">{examInfo?.title || 'Exam'}</h2>
                 <span className="info-card-subvalue">
-                  {examInfo?.subject || 'Midterm Assessment'}
+                  {examInfo?.subject || ''}
                 </span>
               </div>
             </div>
@@ -847,13 +852,9 @@ function ExamDone() {
                 <FaCheck className="status-check-icon" />
               </div>
               <div className="status-text-container">
-                <span className="status-title-text">Status: Secured & Logged</span>
+                <span className="status-title-text">Status: Submitted</span>
                 <span className="status-subtitle-text">{formatSubmissionDate(submittedAt)}</span>
               </div>
-            </div>
-            <div className="status-row-right">
-              <span className="latency-dot"></span>
-              <span className="latency-text">System Latency: 12ms</span>
             </div>
           </div>
 

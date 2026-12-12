@@ -1,14 +1,26 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
+import { FcGoogle } from "react-icons/fc";
+import { LuLock } from "react-icons/lu";
 import supabase from "../SupabaseClient";
-import Loader from "../Components/common/Loader";
-import BrandMark from "../Components/common/BrandMark";
 import { useAuth } from "../hooks/useAuth";
+import { Banner, Spinner } from "../student/ui";
+import "../student/theme/index.css";
+import { PanelBrand, PanelRings } from "../student/pages/BrandPanel";
+import "../student/pages/login.css";
+
+const STEPS = [
+    "Enter the exam code from your teacher",
+    "Check your camera, microphone and screen",
+    "Read the rules, agree, and begin",
+];
 
 function Login() {
     const navigate = useNavigate();
     const location = useLocation();
     const { user, role, loading: authLoading } = useAuth();
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState("");
 
     useEffect(() => {
         if (!authLoading && user && role) {
@@ -18,8 +30,10 @@ function Login() {
     }, [user, role, authLoading, location.state, navigate]);
 
     const handleLogin = async () => {
+        setError("");
+        setBusy(true);
         try {
-            const { error } = await supabase.auth.signInWithOAuth({
+            const { error: authError } = await supabase.auth.signInWithOAuth({
                 provider: "google",
                 options: {
                     redirectTo: window.location.origin,
@@ -31,76 +45,69 @@ function Login() {
                     },
                 },
             });
-
-            if (error) {
-                console.error("Login error:", error);
-                alert("Login failed. Please try again.");
-            }
+            if (authError) throw authError;
+            // On success the browser leaves for Google, so the button stays busy.
         } catch (err) {
-            alert(`Login error: ${err.message}`);
+            console.error("Login error:", err);
+            setError("We couldn't reach Google. Check your connection and try again.");
+            setBusy(false);
         }
     };
 
+    const year = new Date().getFullYear();
+
     return (
-        <div className="login-page">
-            {/* Top Navigation Bar matching Diagnostics.jsx */}
-            <header className="diagnostics-nav">
-                <div className="nav-container">
-                    <BrandMark fallback="SECURE PORTAL" />
+        <div className="student st-login">
+            <section className="st-panel st-login__art">
+                <PanelRings />
+                <PanelBrand className="st-in" />
+
+                <div className="st-login__pitch">
+                    <h1 className="st-in d1">Sign in to start your exam.</h1>
+                    <p className="st-in d2">It takes about three minutes to get from here to your first question.</p>
+                    <ol className="st-login__steps">
+                        {STEPS.map((text, i) => (
+                            <li key={text} className={`st-in d${i + 3}`}>
+                                <span className="st-login__num">{i + 1}</span>
+                                {text}
+                            </li>
+                        ))}
+                    </ol>
                 </div>
-            </header>
 
-            <div className="cont1">
-                {authLoading ? (
-                    <Loader message="Checking session..." />
-                ) : (
-                    <>
-                        <div className="login-card">
-                            {/* ISO Badge */}
-                            <div className="secure-badge">
-                                <span className="secure-badge-check">✓</span> ISO 27001 Certified Secure
-                            </div>
+                <div className="st-login__copy st-in d6">© {year} Examlytic</div>
+            </section>
 
-                            <h2>Secure Institutional Access</h2>
+            <section className="st-login__side">
+                <div className="st-login__card st-in d2">
+                    <div>
+                        <h2>Welcome</h2>
+                        <p>Use the Google account your college gave you. Your teacher sees this name on your exam.</p>
+                    </div>
 
-                            <p className="description">
-                                Please authenticate using your university-managed workspace account to continue.
-                            </p>
+                    {error && (
+                        <Banner tone="danger" title="Sign-in didn't start.">
+                            {error}
+                        </Banner>
+                    )}
 
-                            {/* Google Sign-in Button */}
-                            <button className="google-signin-btn" onClick={handleLogin}>
-                                <img
-                                    src="https://cdn-icons-png.flaticon.com/128/300/300221.png"
-                                    alt="Google Logo"
-                                />
-                                Continue with Google Workspace
-                            </button>
-
-                            {/* Encrypted Session Note */}
-                            <div className="encrypted-note">
-                                <span>🔒</span> End-to-end encrypted session
-                            </div>
+                    {authLoading ? (
+                        <div className="st-login__checking" role="status">
+                            <Spinner /> Checking your session…
                         </div>
+                    ) : (
+                        <button type="button" className="st-login__google" onClick={handleLogin} disabled={busy} aria-busy={busy}>
+                            {busy ? <Spinner /> : <FcGoogle aria-hidden="true" />}
+                            {busy ? "Opening Google…" : "Continue with Google"}
+                        </button>
+                    )}
 
-                        {/* Guardian note below the card */}
-                        <div className="guardian-subtext">
-                            Protected by Examlytic AI Guardian
-                        </div>
-                    </>
-                )}
-            </div>
-
-            {/* Login Page Footer */}
-            <footer className="login-footer">
-                <div className="login-footer-left">
-                    © 2026 Examlytic. Single Sign-On Security v2.4.0
+                    <div className="st-login__note">
+                        <LuLock size={16} aria-hidden="true" />
+                        Google handles your password. Examlytic never sees it.
+                    </div>
                 </div>
-                <div className="login-footer-right">
-                    <a href="#privacy">Privacy Shield</a>
-                    <a href="#terms">Institutional Terms</a>
-                    <a href="#support">Support</a>
-                </div>
-            </footer>
+            </section>
         </div>
     );
 }

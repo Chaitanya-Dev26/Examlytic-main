@@ -29,5 +29,5 @@ export default function ExamRedirect() {
     }
   }, [id, navigate]);
 
-  return <Loader fullPage message="Redirecting to exam..." />;
+  return <Loader fullPage message="Opening the exam" />;
 }

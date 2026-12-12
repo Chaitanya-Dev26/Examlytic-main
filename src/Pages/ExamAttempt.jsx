@@ -2129,15 +2129,16 @@ export default function ExamAttempt() {
   const currentQuestion = questions[currentQuestionIndex] || {}
   currentQuestionIdRef.current = currentQuestion.id || null;
 
-  if (isLoading) return <Loader fullPage message="Loading exam content..." />;
+  if (isLoading) return <Loader fullPage message="Loading your exam" detail="Getting your questions ready. This takes a few seconds." />;
   if (isSubmitting) {
     return (
-      <Loader 
-        fullPage 
-        message={isUploading 
-          ? `Uploading your proctor recording... ${uploadProgress}%` 
-          : "Submitting your exam responses securely..."
-        } 
+      <Loader
+        fullPage
+        message={isUploading ? 'Uploading the recording' : 'Submitting your exam'}
+        detail={isUploading
+          ? `Your answers are already in. ${uploadProgress}% uploaded. Please keep this page open.`
+          : 'Please keep this page open.'}
+        progress={isUploading ? uploadProgress : null}
       />
     );
   }
@@ -3178,13 +3179,6 @@ export default function ExamAttempt() {
             {currentQuestion.question_text}
           </div>
 
-          {/* Dynamically Injected SVG Neural Network diagram for ANN questions */}
-          {(currentQuestion.question_text?.toLowerCase().includes('gradient') || 
-            currentQuestion.question_text?.toLowerCase().includes('neural') ||
-            (exam && exam.title?.toLowerCase().includes('neural'))) && (
-            <NeuralNetworkDiagram />
-          )}
-
           {/* Question Input Selection */}
           {currentQuestion.type === 'mcq' ? (
             <div className="options-stack">
@@ -3497,56 +3491,3 @@ export default function ExamAttempt() {
     </div>
   );
 }
-
-// -------------------------------------------------------------
-// Helper sub-components placed below for clarity and organization
-// -------------------------------------------------------------
-
-const NeuralNetworkDiagram = () => (
-  <div className="neural-diagram-container" style={{ margin: '20px 0', padding: '15px', background: '#f8fafc', borderRadius: '12px', border: '1px solid #e2e8f0', display: 'flex', justifyContent: 'center' }}>
-    <svg width="100%" height="200" viewBox="0 0 600 200" style={{ maxWidth: '500px' }}>
-      {/* Connection Lines (Weights) */}
-      {[40, 80, 120, 160].map(y1 => 
-        [20, 60, 100, 140, 180].map(y2 => 
-          <line key={`l1-${y1}-${y2}`} x1="80" y1={y1} x2="220" y2={y2} stroke="#cbd5e1" strokeWidth="1" />
-        )
-      )}
-      {[20, 60, 100, 140, 180].map(y1 => 
-        [20, 60, 100, 140, 180].map(y2 => 
-          <line key={`l2-${y1}-${y2}`} x1="220" y1={y1} x2="360" y2={y2} stroke="#94a3b8" strokeWidth="1" />
-        )
-      )}
-      {[20, 60, 100, 140, 180].map(y1 => 
-        [70, 130].map(y2 => 
-          <line key={`l3-${y1}-${y2}`} x1="360" y1={y1} x2="500" y2={y2} stroke="#cbd5e1" strokeWidth="1" />
-        )
-      )}
-
-      {/* Nodes - Input Layer */}
-      {[40, 80, 120, 160].map((y, i) => (
-        <circle key={`n1-${i}`} cx="80" cy={y} r="10" fill="#fff" stroke="#3b82f6" strokeWidth="2.5" />
-      ))}
-      {/* Nodes - Hidden Layer 1 */}
-      {[20, 60, 100, 140, 180].map((y, i) => (
-        <circle key={`n2-${i}`} cx="220" cy={y} r="10" fill="#fff" stroke="#8b5cf6" strokeWidth="2.5" />
-      ))}
-      {/* Nodes - Hidden Layer 2 */}
-      {[20, 60, 100, 140, 180].map((y, i) => (
-        <circle key={`n3-${i}`} cx="360" cy={y} r="10" fill="#fff" stroke="#8b5cf6" strokeWidth="2.5" />
-      ))}
-      {/* Nodes - Output Layer */}
-      {[70, 130].map((y, i) => (
-        <circle key={`n4-${i}`} cx="500" cy={y} r="10" fill="#fff" stroke="#3b82f6" strokeWidth="2.5" />
-      ))}
-
-      {/* Labels */}
-      <text x="80" y="195" fill="#64748b" fontSize="9" textAnchor="middle" fontWeight="bold">Input Layer (X)</text>
-      <text x="290" y="195" fill="#64748b" fontSize="9" textAnchor="middle" fontWeight="bold">Hidden Layers (H1, H2)</text>
-      <text x="500" y="195" fill="#64748b" fontSize="9" textAnchor="middle" fontWeight="bold">Output Layer (Y)</text>
-
-      {/* Curves representing Backprop */}
-      <path d="M 230 30 Q 290 5 350 30" fill="none" stroke="#8b5cf6" strokeWidth="1" strokeDasharray="3,3" />
-      <text x="290" y="15" fill="#7e22ce" fontSize="8" textAnchor="middle" fontStyle="italic">Backpropagated Error</text>
-    </svg>
-  </div>
-);

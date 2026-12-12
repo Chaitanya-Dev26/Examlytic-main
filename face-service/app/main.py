@@ -2,7 +2,8 @@
 
 Students (Supabase access token):
 - POST /v1/identity/challenge   a head turn chosen and signed by the server
-- POST /v1/identity/start       ID card photo + 3-8 frames of the head turn, before the exam
+- POST /v1/identity/start       3-8 frames of the head turn (face check), before the exam
+- POST /v1/identity/id-card     then the ID card photo, attached to that start check
 - POST /v1/identity/during      one webcam frame, every few minutes during the exam
 Admins (admin token, or X-API-Key from a trusted server):
 - POST   /v1/admin/references              a student's reference photo (one per call; the
@@ -57,6 +58,8 @@ from .schemas import (
     DuringCheckRequest,
     DuringCheckResponse,
     HealthResponse,
+    IdCardRequest,
+    IdCardResponse,
     ReferenceFromCheckRequest,
     ReferenceRequest,
     ReferenceResponse,
@@ -161,6 +164,10 @@ def _strict_reference(img: np.ndarray, det: YuNetDetector, rec: SFaceRecognizer,
     if reason != "OK":
         raise _error(status.HTTP_422_UNPROCESSABLE_ENTITY, reason, REFERENCE_MESSAGES.get(reason, "This photo can't be used."))
     return rec.extract_embedding(img, faces[0]), quality.metrics
+
+
+# The ID card photo must follow its face check within this time.
+ID_CARD_WINDOW_SECONDS = 15 * 60
 
 
 def _seconds_since(iso: Optional[str]) -> Optional[int]:
@@ -285,7 +292,7 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
         with pool.borrow() as (det, rec):
             reference = store.get_reference_embedding(uid, rebuild=rebuild_with(det, rec, cfg))
             outcome = analyze_start(frames, challenge, det, rec, reference, cfg)
-            id_info = analyze_id_card(id_card, outcome.embedding, det, rec) if id_card is not None else None
+            id_info = analyze_id_card(id_card, reference, det, rec) if id_card is not None else None
 
         check_id = str(uuid.uuid4())
         photo_path = store.upload_check_photo(body.exam_id, uid, check_id, to_jpeg(frames[outcome.best_index or 0]))
@@ -341,6 +348,40 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
             check_id=check_id,
             id_card_saved=id_path is not None,
         )
+
+    @application.post("/v1/identity/id-card", response_model=IdCardResponse)
+    def identity_id_card(
+        body: IdCardRequest,
+        caller: Caller = Depends(require_user),
+        cfg: Settings = Depends(get_settings),
+        store: BiometricStore = Depends(get_biometric_store),
+        pool: ModelPool = Depends(get_pool),
+    ) -> IdCardResponse:
+        """The ID card photo, after the face check: attached to the student's own recent
+        start check and compared with the reference photo (a hint for the reviewer)."""
+        uid = caller.user_id
+        if not identity_calls.allow(f"id:{uid}"):
+            raise _error(status.HTTP_429_TOO_MANY_REQUESTS, "TOO_MANY_TRIES", "Too many tries. Wait a few minutes.")
+        row = store.get_check(body.check_id)
+        if not row or row.get("user_id") != uid or row.get("exam_id") != body.exam_id or row.get("kind") != "start":
+            raise _error(status.HTTP_404_NOT_FOUND, "CHECK_NOT_FOUND", "Do the face check first, then the ID card.")
+        if row.get("id_card_path"):
+            raise _error(status.HTTP_409_CONFLICT, "ID_CARD_ALREADY_SAVED", "Your ID card photo is already saved.")
+        age = _seconds_since(row.get("created_at"))
+        if age is not None and age > ID_CARD_WINDOW_SECONDS:
+            raise _error(status.HTTP_409_CONFLICT, "CHECK_EXPIRED", "That took too long. Do the face check again.")
+        exam_with_identity(store, body.exam_id)
+
+        image = _decode(body.id_card, cfg)
+        with pool.borrow() as (det, rec):
+            reference = store.get_reference_embedding(uid, rebuild=rebuild_with(det, rec, cfg))
+            info = analyze_id_card(image, reference, det, rec)
+        path = store.upload_check_photo(body.exam_id, uid, f"{body.check_id}-id", to_jpeg(image))
+        store.update_check(body.check_id, {
+            "id_card_path": path,
+            "details": {**(row.get("details") or {}), "id_card": info},
+        })
+        return IdCardResponse(saved=True, message="Your ID card photo is saved.")
 
     @application.post("/v1/identity/during", response_model=DuringCheckResponse)
     def identity_during(

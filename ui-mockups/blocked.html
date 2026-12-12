@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Can’t start yet · Examlytic (mockup)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css">
+<style>
+  .stage { min-height: calc(100vh - 130px); display: flex; align-items: center; justify-content: center; padding: 48px 16px; }
+  .block-card { width: 100%; max-width: 560px; padding: 44px 40px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 18px; box-shadow: var(--shadow-lg); }
+  .emblem { position: relative; width: 88px; height: 88px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--primary-10); color: var(--color-primary); }
+  .emblem::before, .emblem::after { content: ''; position: absolute; inset: -12px; border-radius: 50%; border: 1px solid var(--primary-20); animation: breathe 3.2s ease-in-out infinite; }
+  .emblem::after { inset: -26px; border-color: var(--primary-10); animation-delay: 0.6s; }
+  .emblem.warn { background: var(--warning-25); color: var(--color-black); }
+  .emblem.warn::before { border-color: var(--warning-25); } .emblem.warn::after { border-color: var(--warning-15); }
+  .emblem.muted { background: var(--color-gray-50); color: var(--color-gray-500); }
+  .emblem.muted::before, .emblem.muted::after { border-color: var(--color-gray-100); }
+  .countdown { display: flex; gap: 10px; margin-top: 4px; }
+  .countdown div { width: 76px; padding: 12px 0; border-radius: 14px; background: var(--color-gray-50); border: 1px solid var(--color-gray-100); }
+  .countdown b { display: block; font-size: 28px; font-weight: 600; color: var(--color-primary); font-variant-numeric: tabular-nums; }
+  .countdown span { font-size: 11px; font-weight: 500; color: var(--color-gray-500); text-transform: uppercase; letter-spacing: 0.05em; }
+  .exam-line { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 12px; background: var(--color-gray-50); font-size: 14px; }
+  .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 6px; }
+  @media (max-width: 520px) { .countdown div { width: 64px; } .block-card { padding: 32px 20px; } }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="index.html">
+      <svg width="30" height="30" viewBox="0 0 48 48" aria-hidden="true"><path fill="#174E4F" d="M30.11 0C36.37 0 39.51 0 41.9 1.22C44 2.29 45.72 4 46.79 6.11C47.66 7.81 47.91 9.89 47.98 13.2H20.5C18.84 13.2 17.5 14.54 17.5 16.2C17.5 17.86 18.84 19.2 20.5 19.2H48L48 28.8H20.5C18.84 28.8 17.5 30.14 17.5 31.8C17.5 33.46 18.84 34.8 20.5 34.8H47.97C47.9 38.12 47.65 40.2 46.78 41.9C45.71 44 44 45.72 41.89 46.79C39.5 48 36.37 48 30.1 48L17.89 48C11.63 48 8.49 48 6.1 46.78C4 45.71 2.28 44 1.21 41.89C0 39.5 0 36.37 0 30.1L0 17.89C0 11.63 0 8.49 1.22 6.1C2.29 4 4 2.28 6.11 1.21C8.5 0 11.63 0 17.9 0Z"/></svg>
+      <span><span class="brand-name">Northfield College</span><span class="brand-by">Powered by Examlytic</span></span>
+    </a>
+    <button class="account" aria-haspopup="menu" aria-expanded="false"><span class="avatar">RS</span><span class="name">Riya Sharma</span></button>
+  </div>
+</header>
+
+<main class="stage">
+  <div class="card block-card rise">
+    <!-- Scheduled -->
+    <div data-when="scheduled" style="display: contents">
+      <span class="emblem" aria-hidden="true"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+      <h1 class="h1" style="margin-top: 10px">This exam hasn’t opened yet</h1>
+      <p class="muted" style="margin: 0; max-width: 420px">It opens on <b style="color: var(--color-black)">Friday 13 Dec at 10:00 AM</b>. Come back then with the same code.</p>
+      <div id="opens-countdown" class="countdown" role="timer" aria-label="Time until the exam opens">
+        <div><b id="cd-d">00</b><span>days</span></div><div><b id="cd-h">00</b><span>hours</span></div><div><b id="cd-m">00</b><span>min</span></div><div><b id="cd-s">00</b><span>sec</span></div>
+      </div>
+      <div class="exam-line"><span class="pill pill-primary">English</span>English Comprehension · <span class="mono">ENG-4M2P</span></div>
+      <div class="actions">
+        <a class="btn btn-primary" href="device-check.html">Check my device now</a>
+        <a class="btn btn-outline" href="exam-code.html">Enter a different code</a>
+      </div>
+    </div>
+
+    <!-- Not assigned -->
+    <div data-when="not_assigned" style="display: contents">
+      <span class="emblem warn" aria-hidden="true"><svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M17 8l5 5M22 8l-5 5"/></svg></span>
+      <h1 class="h1" style="margin-top: 10px">This exam isn’t assigned to you</h1>
+      <p class="muted" style="margin: 0; max-width: 440px">You’re signed in as <b style="color: var(--color-black)">riya.sharma@northfield.edu</b>. If your teacher added you with a different email, switch accounts. Otherwise, ask your teacher to add you.</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="login.html">Switch account</a>
+        <a class="btn btn-outline" href="exam-code.html">Enter a different code</a>
+      </div>
+    </div>
+
+    <!-- Locked -->
+    <div data-when="locked" style="display: contents">
+      <span class="emblem" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>
+      <h1 class="h1" style="margin-top: 10px">Your teacher has paused this exam</h1>
+      <p class="muted" style="margin: 0; max-width: 420px">Nobody can start it right now. Wait for your teacher to unlock it, then enter the code again.</p>
+      <div class="actions"><a class="btn btn-primary" href="exam-code.html">Try the code again</a></div>
+    </div>
+
+    <!-- Ended -->
+    <div data-when="ended" style="display: contents">
+      <span class="emblem muted" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M9 15l6 0"/></svg></span>
+      <h1 class="h1" style="margin-top: 10px">This exam has ended</h1>
+      <p class="muted" style="margin: 0; max-width: 420px">It closed on <b style="color: var(--color-black)">Tuesday 10 Dec at 4:00 PM</b>. If you missed it for a good reason, talk to your teacher.</p>
+      <div class="actions"><a class="btn btn-outline" href="exam-code.html">Enter a different code</a></div>
+    </div>
+
+    <!-- Closed / not available -->
+    <div data-when="closed" style="display: contents">
+      <span class="emblem muted" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg></span>
+      <h1 class="h1" style="margin-top: 10px">This exam isn’t available</h1>
+      <p class="muted" style="margin: 0; max-width: 420px">It may still be a draft, or your teacher closed or removed it. Check the code with your teacher.</p>
+      <div class="actions"><a class="btn btn-primary" href="exam-code.html">Enter a different code</a></div>
+    </div>
+  </div>
+</main>
+
+<footer class="footer"><div class="footer-inner"><span>© 2026 Examlytic</span><span>Exams are proctored. Your teacher can review this session.</span></div></footer>
+
+<div class="mockbar">
+  Reason
+  <select data-mock-state aria-label="Blocked reason">
+    <option value="scheduled">Not open yet (countdown)</option>
+    <option value="not_assigned">Not assigned to this student</option>
+    <option value="locked">Locked by teacher</option>
+    <option value="ended">Ended</option>
+    <option value="closed">Draft / closed / removed</option>
+  </select>
+  <a href="index.html">All screens</a>
+</div>
+<script src="assets/app.js"></script>
+</body>
+</html>

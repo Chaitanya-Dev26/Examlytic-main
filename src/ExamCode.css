@@ -415,6 +415,12 @@
     margin-top: 0.15rem;
 }
 
+/* "Before you start" items are reminders, not passed checks: neutral icon. */
+.item-info-icon {
+    color: #6A7282;
+    font-size: 1.25rem;
+}
+
 .check-success-icon {
     color: #10B981;
     font-size: 1.25rem;

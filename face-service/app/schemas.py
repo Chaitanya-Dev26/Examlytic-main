@@ -46,6 +46,18 @@ class StartCheckResponse(BaseModel):
     id_card_saved: bool = False
 
 
+class IdCardRequest(BaseModel):
+    exam_id: str = Field(..., pattern=UUID_PATTERN)
+    check_id: str = Field(..., pattern=UUID_PATTERN)
+    id_card: str = Field(..., min_length=16, max_length=B64_MAX)
+
+
+class IdCardResponse(BaseModel):
+    # The student is told only that the photo was saved; the comparison is for the reviewer.
+    saved: bool
+    message: str
+
+
 class DuringCheckRequest(BaseModel):
     exam_id: str = Field(..., pattern=UUID_PATTERN)
     attempt_id: str = Field(..., pattern=UUID_PATTERN)

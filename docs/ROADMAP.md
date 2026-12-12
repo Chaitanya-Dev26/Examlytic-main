@@ -55,6 +55,27 @@ Notes:
 - The Groq key is now a Supabase secret (`GROQ_API_KEY`). Rotate it at switchover, because the old `CreateExam` still ships `VITE_GROQ_API_KEY` in the browser.
 - The DB password was shared in chat on 2026-11-29. Rotate it, then update `~/.pgpass`.
 
+## Student UI redesign (branch `student-ui-revamp`, started 2026-12-11)
+
+Agreed with the user: the student pages use the admin's design system (Inter Tight, the same 12 colors), so the student pages, the admin and the landing page look like one product. The exam screen keeps its 3 columns (question list | question | tools). Each phase is tested by the user before the next one starts. No proctoring, timer, recording or database logic changes.
+
+| Phase | What | Status |
+|---|---|---|
+| 0 | Student UI kit in `src/student/` (`theme/tokens.css` scoped under `.student`, `ui/`: Button, Card, StatusPill, Banner, Field, EmptyState, ErrorState, Modal with focus trap, ConfirmDialog, StudentShell with header/account menu/footer). Gallery at `/dev/student-ui` (dev builds only). `tests/student-theme.test.js` keeps the palette equal to the admin's and bans other hex values in `src/student`. | ⏳ waiting for the user's test |
+| 1 | Fake content removed: random internet speed, static REC / 1080p / CALIBRATED overlays, "Live Chat", ISO/GDPR/"AI Guardian"/"encrypted" claims, dead footer links, "Dr. Aris Thorne", "Midterm Assessment", neural-network filler text, quote and keyword-triggered diagram, "12ms latency", the 2 s fake delay. "MCQs" → "questions". Diagnostics button says "Continue to exam details". Shown now: the invalid-link message from `/exam-redirect` on `/examcode`, and the recording-upload warning on the done page. | ⏳ waiting for the user's test |
+| 2a–2e | Student check-in pages rebuilt on the `src/student` kit from the approved `ui-mockups/`: sign-in (`Login.jsx`), exam code with 7 code boxes (`Examcode.jsx`), device check with real connection check and per-exam Block/Flag rows (`Diagnostics.jsx`), exam details with closes-in ring, question ring (pass mark), consent and 3-2-1 start (`ExamIntro.jsx`), can't-start page with opens-in countdown (`ExamBlocked.jsx`). Pure helpers + tests: `examCodeInput.js`, `deviceCheckRows.js`, `examDetails.js` | built 2026-12-11, waiting for the user's test |
+| 2b taken | Exam code page: a code for an exam the student already used their one attempt on shows "You've already taken this exam" with See your result / See your submission (straight to `/exam/:id/done`, no device check). Same check at the start of the device check for exam links. Shared check `src/services/attemptAccess.js` (get_my_attempt_access_v1, old browser fallback), wording `src/student/pages/takenCard.js` + tests. No DB change | built 2026-12-11, waiting for the user's test |
+| 2c v4 | Device check redesign (approved mockup v4): teal hero with "checks passed" ring, camera card with live Lighting / Picture / Smoothness readings and a full-width camera picker, check tiles with live readings (browser version, ms, 720p, hearing you), rotating tips, full-width sticky progress bar. The "Set by your teacher" section is gone: those checks still run and still gate Continue, but only a failing required one is shown. Lighting = average brightness of the preview, browser-only, never saved | built 2026-12-11, waiting for the user's test |
+| Loader | App loader replaced with approved design J (ui-mockups/loader.html): the Examlytic mark assembles from four sliding pieces, then the wordmark appears letter by letter. `src/Components/common/Loader.jsx` keeps `message`/`fullPage` and adds `detail`, `progress` (recording upload bar) and a "taking longer than usual" note after 12 s. Plain messages at all 9 call sites. Old purple/blue spinner gone | built 2026-12-11, waiting for the user's test |
+| 2d face | Identity check order: face check first, then ID card (`src/student/pages/IdentityCheck.jsx`). New face-service endpoint `POST /v1/identity/id-card` attaches the card to the start check; the card face is compared with the reference photo only (`card_vs_reference`), never a flag. Student still sees only "done"/"try again" (rule 6). Consent version `+id2`. No DB change | built 2026-12-11, needs the face service redeployed |
+| 2d chart | Question split by type in the exam details chart needs `get_exam_public_info_v1` to return counts per question type (a DB change) | waiting for the user's approval |
+| 3a–3c | Exam screen: split into components (no visual change), restyle, then save/offline status, resume banner, upload progress, in-page submit dialog, keyboard-friendly options | |
+| 4 | Done page, result card states, branded PDF | |
+| 5 | Student home page (optional). Clickable mockup: Claude artifact "Examlytic student home — clickable mockup". "Upcoming" needs a new read-only function (`get_my_exams_v1`), only with the user's OK | |
+| 6 | Delete dead files, unused `index.css` and unused packages; update `CLAUDE.md` and `WHATS-LEFT.md` | |
+
+Face service: the user chose `main`'s per-exam identity checks. The old login-gate branch `feat/face-recognition-microservice` is not merged; its uncommitted work is kept in a local `git stash`.
+
 ## Future feature: student roster, cohorts and email invites
 Planned and approved by the user on 2026-11-29. **Build this after the current backend-wiring phases.**
 

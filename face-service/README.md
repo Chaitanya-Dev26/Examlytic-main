@@ -18,11 +18,15 @@ It was reviewed on 5 Dec 2026 and rebuilt as a per-exam identity check:
 With an exam's **Identity check** setting on (Exam Builder → Proctoring):
 
 1. **Before the exam** (after the consent step), the student:
-   - takes a photo holding their college ID card;
-   - does a short head turn that the server picks (left or right).
+   - does a short head turn that the server picks (left or right): the face check, compared
+     with the student's reference photo;
+   - then takes a photo holding their college ID card next to their face. The face printed
+     on the card is compared with the reference photo (a hint for the reviewer; card photos
+     are small, so a low score never raises a flag).
 
    The student is told only "done" or "try again" (no clear face was seen). After 3 failed
-   tries they continue anyway, and the tries are recorded.
+   tries they continue anyway, and the tries are recorded. They can skip the ID card.
+   (Order changed on 11 Dec 2026: face check first, then the card.)
 2. **During the exam**, a quiet check every 4–6 minutes compares one webcam frame with:
    - the student's first start photo;
    - without a start photo, the reference photo;
@@ -47,6 +51,7 @@ that no identity check ran.
 | GET | `/health` | anyone | models loaded, secrets set |
 | POST | `/v1/identity/challenge` | student | `{exam_id}` → a signed head-turn challenge (90 s, single use) |
 | POST | `/v1/identity/start` | student | `{exam_id, token, frames[3-8], id_card?}` → `done` or `retry` |
+| POST | `/v1/identity/id-card` | student | `{exam_id, check_id, id_card}` → the card photo, attached to the student's own start check from the last 15 min (once) |
 | POST | `/v1/identity/during` | student | `{exam_id, attempt_id, frame}` → `{next_in_seconds}` |
 | POST | `/v1/admin/references` | admin | `{user_id, image}` → reference photo (one clear, front-facing face, ≥80 px) |
 | POST | `/v1/admin/references/from-check` | admin | `{check_id}` → a start photo becomes the reference |

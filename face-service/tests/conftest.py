@@ -58,6 +58,16 @@ def side_by_side(a: str, b: str) -> np.ndarray:
     return canvas
 
 
+def holding_card(holder: str, card: str) -> np.ndarray:
+    """A student (big face) holding an ID card (a smaller face) next to it."""
+    person = cv2.resize(portrait(holder), (320, 320))
+    card_face = cv2.resize(portrait(card), (170, 170))
+    canvas = np.full((480, 640, 3), 90, np.uint8)
+    canvas[80:400, 20:340] = person
+    canvas[150:320, 420:590] = card_face
+    return canvas
+
+
 def to_b64(img: np.ndarray, quality: int = 90) -> str:
     ok, buf = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, quality])
     assert ok

@@ -1,808 +1,519 @@
-import { useState, useEffect, useRef } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
-import { 
-  FaMicrophone, 
-  FaVideo, 
-  FaDesktop, 
-  FaChrome, 
-  FaCheckCircle, 
-  FaTimesCircle, 
-  FaSpinner,
-  FaCog,
-  FaShieldAlt,
-  FaGlobe,
-  FaHeadset,
-  FaArrowRight
-} from 'react-icons/fa';
-import { MdSpeed } from 'react-icons/md';
-import { SiFirefox, SiSafari, SiOpera } from 'react-icons/si';
-import "../Diagnostics.css";
-import supabase from "../SupabaseClient";
-import { parseExamConfig } from "../utils/examConfig";
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import {
-    CHECK_KEYS,
-    DEVICE_CHECKS,
-    evaluateChecks,
-    resolveDeviceChecks,
-    runEnvironmentChecks,
-    wholeScreenShared,
-} from "../services/proctoring/checks";
-import Navbar from "../Components/common/Navbar";
+    LuArrowRight,
+    LuCheck,
+    LuChevronDown,
+    LuCircleAlert,
+    LuLightbulb,
+    LuMonitor,
+    LuRotateCw,
+    LuVideo,
+    LuVideoOff,
+    LuX,
+} from 'react-icons/lu';
+import supabase from "../SupabaseClient";
+import { parseExamConfig, resolveExamConfigFlag } from "../utils/examConfig";
+import { resolveDeviceChecks, runEnvironmentChecks, wholeScreenShared } from "../services/proctoring/checks";
+import { faceClient } from "../services/identityService";
+import { doneRoute, findTakenAttempt } from "../services/attemptAccess";
+import Loader from "../Components/common/Loader";
+import { Button, Spinner, StatusPill, StudentShell } from "../student/ui";
+import { PanelRings } from "../student/pages/BrandPanel";
+import CheckInSteps from "../student/pages/CheckInSteps";
+import { SLOW_MS, buildDeviceRows, lightingFrom } from "../student/pages/deviceCheckRows.js";
+import "../student/pages/devicecheck.css";
 
-function Diagnostics() {
-    const { examCode } = useParams();
+const BARS = 7;
+const PREFERRED_CAMERA_KEY = 'examlytic_preferred_camera_id';
+
+/** Round trip to the Supabase auth health endpoint: { status: 'ok'|'slow'|'offline', ms }. */
+async function measureConnection() {
+    const base = import.meta.env.VITE_SUPABASE_URL;
+    if (!base || (typeof navigator !== 'undefined' && navigator.onLine === false)) return { status: 'offline' };
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    const started = performance.now();
+    try {
+        await fetch(`${base}/auth/v1/health`, {
+            cache: 'no-store',
+            headers: { apikey: import.meta.env.VITE_SUPABASE_ANON_KEY || '' },
+            signal: controller.signal,
+        });
+        const ms = Math.round(performance.now() - started);
+        return { status: ms > SLOW_MS ? 'slow' : 'ok', ms };
+    } catch {
+        return { status: 'offline' };
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+function RowIcon({ status, idleIcon }) {
+    if (status === 'checking') return <Spinner />;
+    if (status === 'pass') return <LuCheck aria-hidden="true" />;
+    if (status === 'fail') return <LuX aria-hidden="true" />;
+    if (status === 'warn') return <LuCircleAlert aria-hidden="true" />;
+    return idleIcon;
+}
+
+const TIPS = [
+    'Sit facing a window or lamp, not with the light behind you.',
+    'Close other apps and browser tabs before you start.',
+    'Keep your phone out of reach. Having it nearby is against the rules.',
+];
+const TIP_MS = 4500;
+const RING = 138; // circumference of the overall ring (r = 22)
+
+/** One check as a tile; its live reading appears in the corner once it passes. */
+function CheckTile({ row, action, reading }) {
+    return (
+        <div className={`st-dc__tile is-${row.status}${row.wide ? ' is-wide' : ''}`}>
+            <div className="st-dc__tile-top">
+                <span className="st-dc__icon"><RowIcon status={row.status} idleIcon={<LuMonitor aria-hidden="true" />} /></span>
+                {!row.wide && (reading || row.metric) && <span className="st-dc__metric">{reading}{row.metric}</span>}
+            </div>
+            <div className="st-dc__tile-text">
+                <b>{row.title}</b>
+                <p>{row.detail}</p>
+            </div>
+            {action}
+        </div>
+    );
+}
+
+/** A tip that changes every few seconds while the checks run. */
+function Tips() {
+    const [n, setN] = useState(0);
+    useEffect(() => {
+        const t = setInterval(() => setN((i) => (i + 1) % TIPS.length), TIP_MS);
+        return () => clearInterval(t);
+    }, []);
+    return (
+        <div className="st-dc__tips">
+            <span className="st-dc__bulb" aria-hidden="true"><LuLightbulb /></span>
+            <div className="st-dc__tip" key={n}>
+                <small>Tip {n + 1} of {TIPS.length}</small>
+                {TIPS[n]}
+            </div>
+            <div className="st-dc__dots" aria-hidden="true">
+                {TIPS.map((tip, i) => <i key={tip} className={i === n ? 'is-on' : undefined} />)}
+            </div>
+        </div>
+    );
+}
+
+function DeviceCheck() {
+    const { examCode: examId } = useParams();
     const navigate = useNavigate();
-    
-    // Media streams
-    const [videoStream, setVideoStream] = useState(null);
+
     const videoRef = useRef(null);
-    const audioIntervalRef = useRef(null);
-    
-    // Devices list
+    const streamRef = useRef(null);
+    const audioRef = useRef({ ctx: null, raf: 0 });
+    const barsRef = useRef([]);
+
+    const [exam, setExam] = useState(null);
+    const [policy, setPolicy] = useState(() => resolveDeviceChecks(null));
+    const [identityOn, setIdentityOn] = useState(true);
+    const [camera, setCamera] = useState({ status: 'checking' });
+    const [mic, setMic] = useState({ status: 'checking', heard: false });
     const [cameras, setCameras] = useState([]);
-    const [cameraLabel, setCameraLabel] = useState('Detecting camera...');
-    const [selectedCameraId, setSelectedCameraId] = useState('');
-    const [showCameraSelector, setShowCameraSelector] = useState(false);
-    const [isScanningCameras, setIsScanningCameras] = useState(false);
-    const [cameraScanNote, setCameraScanNote] = useState('');
-    
-    // Status of each diagnostic check
-    const [status, setStatus] = useState({
-        camera: { checking: true, passed: false, message: 'Checking camera...' },
-        microphone: { checking: true, passed: false, message: 'Checking microphone...' },
-        screenShare: { checking: false, passed: false, message: 'Select screen share to verify compatibility.' },
-        browser: { checking: true, passed: false, message: 'Checking browser lock compatibility...' },
-        internet: { checking: true, passed: false, message: 'Checking network speed...' }
-    });
+    const [cameraId, setCameraId] = useState('');
+    const [screen, setScreen] = useState({ status: 'idle', whole: null });
+    const [connection, setConnection] = useState({ status: 'checking' });
+    const [env, setEnv] = useState(null);
+    const [lighting, setLighting] = useState(null);
 
-    // Phase 4 device checks: this exam's Block / Flag choices, the results
-    // (null = not checked yet) and whether the whole screen was shared.
-    const [checkPolicy, setCheckPolicy] = useState(() => resolveDeviceChecks(null));
-    const [envResults, setEnvResults] = useState(null);
-    const [wholeScreen, setWholeScreen] = useState(null);
-
-    const runDeviceChecks = async () => {
-        try {
-            setEnvResults(await runEnvironmentChecks());
-        } catch (err) {
-            console.warn('[Diagnostics] device checks failed:', err);
-            setEnvResults({});
-        }
-    };
-
+    // ---- the exam: name, Block/Flag choices, identity step ----
     useEffect(() => {
         let cancelled = false;
         supabase
             .from('exams')
-            .select('instructions')
-            .eq('id', examCode)
+            .select('title, code, instructions')
+            .eq('id', examId)
             .maybeSingle()
             .then(({ data }) => {
-                if (!cancelled && data) setCheckPolicy(resolveDeviceChecks(parseExamConfig(data.instructions)));
+                if (cancelled || !data) return;
+                setExam(data);
+                setPolicy(resolveDeviceChecks(parseExamConfig(data.instructions)));
+                setIdentityOn(faceClient.configured && resolveExamConfigFlag(data, 'identity_check', false));
             });
-        const onScreenChange = () => runDeviceChecks();
-        window.screen?.addEventListener?.('change', onScreenChange);
-        return () => {
-            cancelled = true;
-            window.screen?.removeEventListener?.('change', onScreenChange);
-        };
-    }, [examCode]);
+        return () => { cancelled = true; };
+    }, [examId]);
 
-    useEffect(() => {
-        // Initial setup
-        runInitialChecks();
+    // ---- microphone level ----
+    const stopAudio = useCallback(() => {
+        cancelAnimationFrame(audioRef.current.raf);
+        audioRef.current.ctx?.close?.().catch(() => {});
+        audioRef.current = { ctx: null, raf: 0 };
+    }, []);
 
-        const handleDeviceChange = () => {
-            enumerateCameras();
-            runDeviceChecks();
-        };
-        if (navigator.mediaDevices?.addEventListener) {
-            navigator.mediaDevices.addEventListener('devicechange', handleDeviceChange);
+    const startAudio = useCallback((stream) => {
+        stopAudio();
+        if (!stream.getAudioTracks().length) return;
+        try {
+            const ctx = new (window.AudioContext || window.webkitAudioContext)();
+            const analyser = ctx.createAnalyser();
+            analyser.fftSize = 64;
+            ctx.createMediaStreamSource(stream).connect(analyser);
+            const data = new Uint8Array(analyser.frequencyBinCount);
+            let heard = false;
+            const loop = () => {
+                analyser.getByteFrequencyData(data);
+                const step = Math.floor(data.length / BARS) || 1;
+                let total = 0;
+                for (let i = 0; i < BARS; i += 1) {
+                    const v = data[i * step] / 255;
+                    total += v;
+                    const bar = barsRef.current[i];
+                    if (bar) bar.style.transform = `scaleY(${Math.max(0.12, Math.min(1, v * 1.4))})`;
+                }
+                if (!heard && total / BARS > 0.25) {
+                    heard = true;
+                    setMic((m) => ({ ...m, heard: true }));
+                }
+                audioRef.current.raf = requestAnimationFrame(loop);
+            };
+            audioRef.current = { ctx, raf: requestAnimationFrame(loop) };
+        } catch (err) {
+            console.warn('[Diagnostics] microphone meter failed:', err);
         }
-        
-        return () => {
-            if (navigator.mediaDevices?.removeEventListener) {
-                navigator.mediaDevices.removeEventListener('devicechange', handleDeviceChange);
+    }, [stopAudio]);
+
+    // ---- camera and microphone ----
+    const stopStream = useCallback(() => {
+        streamRef.current?.getTracks().forEach((t) => t.stop());
+        streamRef.current = null;
+    }, []);
+
+    const attachStream = useCallback((stream) => {
+        streamRef.current = stream;
+        if (videoRef.current) videoRef.current.srcObject = stream;
+        const video = stream.getVideoTracks()[0];
+        const audio = stream.getAudioTracks()[0];
+        const s = video?.getSettings?.() || {};
+        setCamera({ status: 'pass', label: video?.label, width: s.width, height: s.height, fps: s.frameRate ? Math.round(s.frameRate) : null });
+        setCameraId(s.deviceId || '');
+        setMic(audio ? { status: 'pass', label: audio.label, heard: false } : { status: 'fail' });
+        startAudio(stream);
+    }, [startAudio]);
+
+    const listCameras = useCallback(async () => {
+        try {
+            const devices = await navigator.mediaDevices.enumerateDevices();
+            setCameras(devices.filter((d) => d.kind === 'videoinput'));
+        } catch {
+            setCameras([]);
+        }
+    }, []);
+
+    const openMedia = useCallback(async (deviceId) => {
+        stopStream();
+        stopAudio();
+        setCamera({ status: 'checking' });
+        setMic({ status: 'checking', heard: false });
+        const video = deviceId ? { deviceId: { exact: deviceId } } : true;
+        try {
+            attachStream(await navigator.mediaDevices.getUserMedia({ video, audio: true }));
+        } catch (err) {
+            console.warn('[Diagnostics] camera + microphone failed:', err);
+            try {
+                // Camera only, so we can say which one is blocked.
+                const stream = await navigator.mediaDevices.getUserMedia({ video });
+                attachStream(stream);
+                setMic({ status: 'fail' });
+            } catch {
+                setCamera({ status: 'fail' });
+                setMic({ status: 'fail' });
             }
-            // Clean up streams on unmount
-            if (videoStream) {
-                videoStream.getTracks().forEach(track => track.stop());
-            }
-            if (audioIntervalRef.current) {
-                clearInterval(audioIntervalRef.current);
-            }
-        };
-        // eslint-disable-next-line react-hooks/exhaustive-deps
+        }
+        listCameras();
+    }, [listCameras, stopAudio, stopStream, attachStream]);
+
+    const runChecks = useCallback(async () => {
+        setEnv(null);
+        setConnection({ status: 'checking' });
+        measureConnection().then(setConnection);
+        try {
+            setEnv(await runEnvironmentChecks());
+        } catch (err) {
+            console.warn('[Diagnostics] device checks failed:', err);
+            setEnv({});
+        }
     }, []);
 
     useEffect(() => {
-        if (videoRef.current && videoStream) {
-            videoRef.current.srcObject = videoStream;
+        (async () => {
+            await openMedia();
+            // After the permission, so device names are visible.
+            runChecks();
+        })();
+        const onDevices = () => { listCameras(); runChecks(); };
+        const onScreen = () => runChecks();
+        navigator.mediaDevices?.addEventListener?.('devicechange', onDevices);
+        window.screen?.addEventListener?.('change', onScreen);
+        return () => {
+            navigator.mediaDevices?.removeEventListener?.('devicechange', onDevices);
+            window.screen?.removeEventListener?.('change', onScreen);
+            stopStream();
+            stopAudio();
+        };
+        // Runs once on mount; the callbacks are stable.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
+    // Re-attach the stream if the <video> re-mounts.
+    useEffect(() => {
+        if (videoRef.current && streamRef.current && camera.status === 'pass') videoRef.current.srcObject = streamRef.current;
+    }, [camera.status]);
+
+    // ---- lighting: average brightness of a tiny copy of the picture, once a second.
+    // A hint for the student only; nothing is saved or sent.
+    useEffect(() => {
+        if (camera.status !== 'pass') {
+            setLighting(null);
+            return undefined;
         }
-    }, [videoStream]);
-
-    const runInitialChecks = async () => {
-        // 1. Browser Lock/Compatibility Check
-        const browserRes = await checkBrowser();
-        setStatus(prev => ({
-            ...prev,
-            browser: { checking: false, passed: browserRes.passed, message: browserRes.message, icon: browserRes.icon }
-        }));
-
-        // 2. Request Camera & Mic Permission
-        await requestCameraAndMicPermissions();
-
-        // 2b. Device checks (after the permission, so device names are visible)
-        await runDeviceChecks();
-
-        // 3. Network Speed Check in background
-        const internetRes = await checkInternetSpeed();
-        setStatus(prev => ({
-            ...prev,
-            internet: { checking: false, passed: internetRes.passed, message: internetRes.message }
-        }));
-    };
-
-    const requestCameraAndMicPermissions = async () => {
-        try {
-            const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
-            setVideoStream(stream);
-            
-            // Get active camera info
-            const videoTrack = stream.getVideoTracks()[0];
-            if (videoTrack) {
-                setCameraLabel(videoTrack.label || 'Webcam (Active)');
-                setSelectedCameraId(videoTrack.getSettings().deviceId || '');
-            }
-            
-            setStatus(prev => ({
-                ...prev,
-                camera: { checking: false, passed: true, message: 'Camera permission granted and device active.' },
-                microphone: { checking: false, passed: true, message: 'Input levels detected: -12dB (Stable)' }
-            }));
-
-            // Listen to audio levels
-            startAudioMonitoring(stream);
-            // List available cameras
-            enumerateCameras();
-        } catch (err) {
-            console.error("Camera/Mic permission failed:", err);
-            // Attempt video only fallback
+        const canvas = document.createElement('canvas');
+        canvas.width = 32;
+        canvas.height = 24;
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        const sample = () => {
+            const video = videoRef.current;
+            if (!ctx || !video || video.readyState < 2) return;
             try {
-                const videoOnlyStream = await navigator.mediaDevices.getUserMedia({ video: true });
-                setVideoStream(videoOnlyStream);
-                
-                const videoTrack = videoOnlyStream.getVideoTracks()[0];
-                if (videoTrack) {
-                    setCameraLabel(videoTrack.label || 'Webcam (Active)');
-                }
-                
-                setStatus(prev => ({
-                    ...prev,
-                    camera: { checking: false, passed: true, message: 'Camera permission granted and device active.' },
-                    microphone: { checking: false, passed: false, message: 'Microphone permission denied.' }
-                }));
-                enumerateCameras();
+                ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                let total = 0;
+                for (let i = 0; i < data.length; i += 4) total += 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+                setLighting(lightingFrom(total / (data.length / 4)));
             } catch {
-                setStatus(prev => ({
-                    ...prev,
-                    camera: { checking: false, passed: false, message: 'Camera permission denied.' },
-                    microphone: { checking: false, passed: false, message: 'Microphone permission denied.' }
-                }));
+                setLighting(null);
             }
-        }
+        };
+        const t = setInterval(sample, 1000);
+        sample();
+        return () => clearInterval(t);
+    }, [camera.status]);
+
+    const handleCamera = (e) => {
+        const id = e.target.value;
+        localStorage.setItem(PREFERRED_CAMERA_KEY, id);
+        openMedia(id);
     };
 
-    const startAudioMonitoring = (stream) => {
-        if (audioIntervalRef.current) {
-            clearInterval(audioIntervalRef.current);
-        }
-        
+    const handleRecheck = () => {
+        if (camera.status === 'fail' || mic.status === 'fail') openMedia(cameraId || undefined);
+        runChecks();
+    };
+
+    const handleShare = async () => {
+        setScreen({ status: 'checking', whole: null });
         try {
-            const audioContext = new (window.AudioContext || window.webkitAudioContext)();
-            const source = audioContext.createMediaStreamSource(stream);
-            const analyser = audioContext.createAnalyser();
-            analyser.fftSize = 64;
-            source.connect(analyser);
-            
-            const bufferLength = analyser.frequencyBinCount;
-            const dataArray = new Uint8Array(bufferLength);
-            
-            audioIntervalRef.current = setInterval(() => {
-                analyser.getByteFrequencyData(dataArray);
-                let sum = 0;
-                for (let i = 0; i < bufferLength; i++) {
-                    sum += dataArray[i];
-                }
-                const average = sum / bufferLength;
-                
-                // Map to db levels -60 to -5
-                const db = average > 0 ? Math.round((average / 255) * 45 - 55) : -60;
-                const statusStr = db > -40 ? 'Active' : 'Stable';
-                
-                setStatus(prev => ({
-                    ...prev,
-                    microphone: {
-                        checking: false,
-                        passed: true,
-                        message: `Input levels detected: ${db}dB (${statusStr})`
-                    }
-                }));
-            }, 600);
-        } catch (e) {
-            console.warn("Audio meter setup failed:", e);
-        }
-    };
-
-    const enumerateCameras = async () => {
-        try {
-            const devices = await navigator.mediaDevices.enumerateDevices();
-            const videoDevices = devices.filter(d => d.kind === 'videoinput');
-            setCameras(videoDevices);
-            if (videoDevices.length === 0) {
-                setCameraScanNote('No cameras detected. Please connect a webcam and try again.');
-            } else if (videoDevices.length === 1) {
-                setCameraScanNote('1 camera detected on this device.');
-            } else {
-                setCameraScanNote(`${videoDevices.length} cameras available. Select one below.`);
-            }
-            return videoDevices;
-        } catch (e) {
-            console.error("Error listing cameras:", e);
-            setCameraScanNote('Unable to scan camera devices.');
-            return [];
-        }
-    };
-
-    const switchCameraById = async (deviceId) => {
-        if (!deviceId) return;
-        
-        if (videoStream) {
-            videoStream.getTracks().forEach(track => track.stop());
-        }
-        if (audioIntervalRef.current) {
-            clearInterval(audioIntervalRef.current);
-        }
-        
-        try {
-            const newStream = await navigator.mediaDevices.getUserMedia({
-                video: { deviceId: { exact: deviceId } },
-                audio: true
-            });
-            setVideoStream(newStream);
-            setSelectedCameraId(deviceId);
-            localStorage.setItem('examlytic_preferred_camera_id', deviceId);
-            
-            const videoTrack = newStream.getVideoTracks()[0];
-            if (videoTrack) {
-                setCameraLabel(videoTrack.label || 'Webcam (Active)');
-            }
-            
-            setStatus(prev => ({
-                ...prev,
-                camera: { checking: false, passed: true, message: 'Camera permission granted and device active.' }
-            }));
-            
-            startAudioMonitoring(newStream);
-            setShowCameraSelector(false);
-        } catch (err) {
-            console.error("Error switching camera:", err);
-            setCameraScanNote('Failed to switch to selected camera. Reverting...');
-            requestCameraAndMicPermissions();
-        }
-    };
-
-    const handleCameraChange = async (e) => {
-        await switchCameraById(e.target.value);
-    };
-
-    const handleChangeCameraClick = async () => {
-        const nextOpen = !showCameraSelector;
-        setShowCameraSelector(nextOpen);
-        if (nextOpen) {
-            setIsScanningCameras(true);
-            await enumerateCameras();
-            setIsScanningCameras(false);
-        }
-    };
-
-    const handleScreenShare = async () => {
-        setStatus(prev => ({
-            ...prev,
-            screenShare: { checking: true, passed: false, message: 'Checking screen share permission...' }
-        }));
-        
-        try {
-            // @ts-ignore
             const stream = await navigator.mediaDevices.getDisplayMedia({
                 video: { displaySurface: 'monitor' },
                 monitorTypeSurfaces: 'include',
                 selfBrowserSurface: 'exclude',
             });
             const whole = wholeScreenShared(stream.getVideoTracks()[0]?.getSettings?.());
-            stream.getTracks().forEach(track => track.stop());
-            setWholeScreen(whole);
-
-            const mustBeWhole = checkPolicy.share_surface === 'block';
-            setStatus(prev => ({
-                ...prev,
-                screenShare: whole === false && mustBeWhole
-                    ? { checking: false, passed: false, message: 'Please share your Entire screen, not a window or a tab.' }
-                    : { checking: false, passed: true, message: whole === false ? 'Screen sharing works (only part of the screen was shared; this will be noted).' : 'Screen sharing verified and active.' }
-            }));
-        } catch (error) {
-            console.error("Screen sharing permission denied:", error);
-            setStatus(prev => ({
-                ...prev,
-                screenShare: { checking: false, passed: false, message: 'Screen sharing not allowed or canceled.' }
-            }));
+            stream.getTracks().forEach((t) => t.stop());
+            setScreen({ status: 'shared', whole });
+        } catch (err) {
+            console.warn('[Diagnostics] screen share cancelled:', err);
+            setScreen({ status: 'cancelled', whole: null });
         }
     };
 
-    const checkInternetSpeed = async () => {
-        // Simulate a brief latency check to avoid CORS blockers on localhost
-        await new Promise(resolve => setTimeout(resolve, 1000));
-        const simulatedSpeed = (Math.random() * 8 + 12).toFixed(1);
-        return { 
-            passed: true, 
-            message: `Internet speed: ${simulatedSpeed} Mbps (Stable)` 
-        };
-    };
-
-    const checkBrowser = async () => {
-        const userAgent = navigator.userAgent;
-        let browserName = 'Unknown';
-        let isSupported = false;
-        let BrowserIcon = FaChrome;
-        let iconColor = '#4285F4';
-        
-        if (userAgent.indexOf('Firefox') > -1) {
-            browserName = 'Firefox';
-            isSupported = true;
-            BrowserIcon = SiFirefox;
-            iconColor = '#FF9500';
-        } else if (userAgent.indexOf('SamsungBrowser') > -1) {
-            browserName = 'Samsung Browser';
-            isSupported = true;
-            BrowserIcon = SiSafari;
-            iconColor = '#1428A0';
-        } else if (userAgent.indexOf('Opera') > -1 || userAgent.indexOf('OPR') > -1) {
-            browserName = 'Opera';
-            isSupported = true;
-            BrowserIcon = SiOpera;
-            iconColor = '#FF1B2D';
-        } else if (userAgent.indexOf('Edg') > -1) {
-            browserName = 'Edge';
-            isSupported = true;
-            BrowserIcon = FaChrome;
-            iconColor = '#0078D7';
-        } else if (userAgent.indexOf('Chrome') > -1) {
-            browserName = 'Chrome';
-            isSupported = true;
-            BrowserIcon = FaChrome;
-            iconColor = '#4285F4';
-        } else if (userAgent.indexOf('Safari') > -1) {
-            browserName = 'Safari';
-            isSupported = true;
-            BrowserIcon = SiSafari;
-            iconColor = '#000000';
-        }
-        
-        const icon = <BrowserIcon className="check-type-icon" style={{ color: iconColor }} />;
-        return {
-            passed: isSupported,
-            message: isSupported 
-                ? `Using ${browserName}`
-                : `Unsupported browser (${browserName}). Please use Chrome, Safari, or Firefox.`,
-            icon: icon
-        };
-    };
-
-    const proceedToExam = () => {
-        navigate(`/exam/${examCode}`);
-    };
-
-    // Device checks against this exam's settings ("Block" stops the start).
-    const evaluation = evaluateChecks(
-        { ...(envResults || {}), share_surface: { ok: wholeScreen } },
-        checkPolicy
+    const view = buildDeviceRows({ camera, mic, screen, connection, env, policy, ua: navigator.userAgent });
+    const screenRow = view.rows.find((r) => r.key === 'screen');
+    const allPassed = view.total > 0 && view.passed === view.total;
+    const shareButton = (
+        <Button
+            variant={screenRow.status === 'pass' ? 'outline' : 'primary'}
+            size="sm"
+            onClick={handleShare}
+            disabled={screen.status === 'checking'}
+        >
+            {screen.status === 'idle' ? 'Share screen' : 'Share again'}
+        </Button>
     );
-    const deviceChecksDone = envResults !== null;
-
-    // Check if required hardware items passed to enable continuation
-    const canProceed = status.camera.passed && status.microphone.passed && status.screenShare.passed
-        && deviceChecksDone && evaluation.blocking.length === 0;
+    const readings = {
+        connection: <span className="st-dc__signal" aria-hidden="true"><i /><i /><i /><i /></span>,
+        mic: mic.heard ? <span className="st-dc__mini" aria-hidden="true"><i /><i /><i /><i /></span> : null,
+    };
 
     return (
-        <div className="diagnostics-page">
-            <Navbar />
-
-            {/* Main Content Area */}
-            <main className="diagnostics-content">
-                <section className="welcome-header">
-                    <h1>Ready for your Exam?</h1>
-                    <p>
-                        We're performing a quick diagnostic check to ensure your hardware meets 
-                        the proctoring requirements for a secure session.
-                    </p>
+        <StudentShell nav={<CheckInSteps current="device" identity={identityOn} />}>
+            <div className="st-dc">
+                <section className="st-panel st-dc__hero st-dc__in" aria-labelledby="dc-title">
+                    <PanelRings className="st-dc__rings" />
+                    <div>
+                        {exam?.title && (
+                            <span className="st-dc__tag">{exam.title}{exam.code ? ` · ${exam.code}` : ''}</span>
+                        )}
+                        <h1 id="dc-title">Let&rsquo;s check your device</h1>
+                        <p>Under a minute. Nothing is recorded yet: recording starts only when you start the exam.</p>
+                    </div>
+                    <div className={`st-dc__overall${allPassed ? ' is-done' : ''}`} aria-hidden="true">
+                        <div className="st-dc__ring">
+                            <svg viewBox="0 0 52 52">
+                                <circle className="track" cx="26" cy="26" r="22" />
+                                <circle className="val" cx="26" cy="26" r="22" style={{ strokeDashoffset: RING * (1 - (view.total ? view.passed / view.total : 0)) }} />
+                            </svg>
+                            <span className="st-dc__ring-tick"><LuCheck /></span>
+                        </div>
+                        <div><b>{view.passed} of {view.total}</b><span>checks passed</span></div>
+                    </div>
                 </section>
 
-                <div className="diagnostics-dashboard">
-                    {/* Left Column: Live Preview & Privacy Info */}
-                    <div className="dashboard-left-col">
-                        <div className="live-preview-card">
-                            <div className="card-header">
-                                <div className="header-title">
-                                    <FaVideo className="title-icon" />
-                                    <span>LIVE PREVIEW</span>
-                                </div>
-                                <div className="recording-indicator">
-                                    <span className="indicator-dot"></span>
-                                    <span>• REC</span>
-                                </div>
+                <section className="st-dc__card st-dc__cam-card st-dc__in d1" aria-labelledby="dc-cam">
+                    <div className="st-dc__card-head">
+                        <h2 id="dc-cam">Camera preview</h2>
+                        {camera.status === 'pass' && <StatusPill tone="success" dot>Live</StatusPill>}
+                        {camera.status === 'fail' && <StatusPill tone="danger">Blocked</StatusPill>}
+                    </div>
+                    <div className="st-dc__cam">
+                        {camera.status === 'pass' && (
+                            <>
+                                <video ref={videoRef} autoPlay playsInline muted />
+                                <div className="st-dc__frame" aria-hidden="true" />
+                                <span className="st-dc__corner c1" aria-hidden="true" />
+                                <span className="st-dc__corner c2" aria-hidden="true" />
+                                <span className="st-dc__corner c3" aria-hidden="true" />
+                                <span className="st-dc__corner c4" aria-hidden="true" />
+                                <div className="st-dc__scan" aria-hidden="true" />
+                                <span className="st-dc__chip st-dc__chip--tl"><span className="st-dc__rec" />Not recording</span>
+                                <span className="st-dc__chip st-dc__chip--bl">Keep your face inside the oval</span>
+                            </>
+                        )}
+                        {camera.status === 'checking' && (
+                            <div className="st-dc__cam-msg"><Spinner /><small>Starting your camera…</small></div>
+                        )}
+                        {camera.status === 'fail' && (
+                            <div className="st-dc__cam-msg">
+                                <LuVideoOff aria-hidden="true" />
+                                <b>We can&rsquo;t see your camera</b>
+                                <small>Click the camera icon in your browser&rsquo;s address bar, choose &ldquo;Allow&rdquo;, then press Check again.</small>
                             </div>
-                            
-                            <div className="video-container-wrapper">
-                                {videoStream ? (
-                                    <video 
-                                        ref={videoRef}
-                                        autoPlay 
-                                        playsInline 
-                                        muted 
-                                        className="webcam-video"
-                                    />
-                                ) : (
-                                    <div className="video-placeholder">
-                                        <FaSpinner className="spin-icon" />
-                                        <p>Camera feed starting...</p>
-                                    </div>
-                                )}
-                                
-                                {/* Overlay pills */}
-                                <div className="overlay-pill resolution-pill">
-                                    <span className="pill-icon">💻</span>
-                                    <span>1080p | 30 FPS</span>
-                                </div>
-                                
-                                <div className="overlay-pill detection-pill">
-                                    <div className="detection-title">Face Detection</div>
-                                    <div className="detection-subtext">Centered and visible</div>
-                                </div>
-                                
-                                <div className="overlay-pill calibrated-pill">
-                                    <span>CALIBRATED</span>
-                                </div>
-                            </div>
+                        )}
+                    </div>
 
-                            <div className="card-footer">
-                                <div className="device-info">
-                                    <FaCog className="gear-icon" />
-                                    {cameras.length > 0 ? (
-                                        <select 
-                                            value={selectedCameraId} 
-                                            onChange={handleCameraChange}
-                                            className="camera-select"
-                                        >
-                                            {cameras.map((camera, idx) => (
-                                                <option key={camera.deviceId} value={camera.deviceId}>
-                                                    {camera.label || `Camera ${idx + 1}`}
-                                                </option>
-                                            ))}
-                                        </select>
-                                    ) : (
-                                        <span>{cameraLabel}</span>
-                                    )}
+                    {camera.status === 'pass' && (
+                        <div className="st-dc__stats">
+                            <div className="st-dc__stat">
+                                <small>Lighting</small>
+                                <b>{lighting?.label || '…'}</b>
+                                <div className={`st-dc__light is-${lighting?.tone || 'success'}`} title={lighting?.tip || undefined}>
+                                    <i style={{ transform: `scaleX(${lighting?.level ?? 0.05})` }} />
                                 </div>
-                                <button 
-                                    type="button"
-                                    className="btn-change-camera" 
-                                    onClick={handleChangeCameraClick}
-                                >
-                                    {showCameraSelector ? 'Close' : 'Change Camera'}
-                                </button>
                             </div>
-
-                            {showCameraSelector && (
-                                <div style={{
-                                    padding: '12px 16px',
-                                    backgroundColor: '#F8FAFC',
-                                    borderTop: '1px solid #E5E7EB',
-                                    fontSize: '0.85rem'
-                                }}>
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                                        <strong style={{ color: '#111827' }}>
-                                            {isScanningCameras ? 'Searching for available cameras...' : (cameraScanNote || 'Available Cameras')}
-                                        </strong>
-                                        <button
-                                            type="button"
-                                            onClick={async () => {
-                                                setIsScanningCameras(true);
-                                                await enumerateCameras();
-                                                setIsScanningCameras(false);
-                                            }}
-                                            style={{
-                                                background: 'none',
-                                                border: '1px solid #D1D5DB',
-                                                borderRadius: '6px',
-                                                padding: '4px 10px',
-                                                fontSize: '0.78rem',
-                                                fontWeight: 600,
-                                                cursor: 'pointer',
-                                                color: '#374151',
-                                                backgroundColor: '#FFFFFF'
-                                            }}
-                                        >
-                                            {isScanningCameras ? 'Scanning...' : 'Rescan Cameras'}
-                                        </button>
-                                    </div>
-                                    {cameras.length > 0 ? (
-                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                                            {cameras.map((camera, idx) => {
-                                                const isActive = camera.deviceId === selectedCameraId;
-                                                return (
-                                                    <button
-                                                        type="button"
-                                                        key={camera.deviceId || idx}
-                                                        onClick={() => switchCameraById(camera.deviceId)}
-                                                        style={{
-                                                            display: 'flex',
-                                                            justifyContent: 'space-between',
-                                                            alignItems: 'center',
-                                                            padding: '8px 12px',
-                                                            borderRadius: '8px',
-                                                            border: isActive ? '1.5px solid #4F46E5' : '1px solid #E2E8F0',
-                                                            backgroundColor: isActive ? '#EEF2FF' : '#FFFFFF',
-                                                            color: isActive ? '#3730A3' : '#1F2937',
-                                                            fontWeight: isActive ? 700 : 500,
-                                                            cursor: 'pointer',
-                                                            textAlign: 'left'
-                                                        }}
-                                                    >
-                                                        <span>{camera.label || `Camera ${idx + 1}`}</span>
-                                                        <span style={{ fontSize: '0.75rem', fontWeight: 700 }}>
-                                                            {isActive ? 'ACTIVE' : 'Select'}
-                                                        </span>
-                                                    </button>
-                                                );
-                                            })}
-                                        </div>
-                                    ) : (
-                                        <p style={{ margin: 0, color: '#6B7280' }}>
-                                            No cameras found. Connect a camera and click Rescan Cameras.
-                                        </p>
-                                    )}
-                                </div>
-                            )}
+                            <div className="st-dc__stat">
+                                <small>Picture</small>
+                                <b>{camera.width && camera.height ? `${camera.width} × ${camera.height}` : '—'}</b>
+                            </div>
+                            <div className="st-dc__stat">
+                                <small>Smoothness</small>
+                                <b>{camera.fps ? `${camera.fps} fps` : '—'}</b>
+                            </div>
                         </div>
+                    )}
+                    {lighting?.tip && <p className="st-dc__light-tip" role="status">{lighting.tip}</p>}
 
-                        {/* Privacy Guarantee Banner */}
-                        <div className="privacy-card">
-                            <div className="privacy-icon-container">
-                                <FaShieldAlt className="shield-icon" />
-                            </div>
-                            <div className="privacy-details">
-                                <h3>Privacy Guarantee</h3>
-                                <p>
-                                    Your video feed is processed locally for diagnostic purposes. Recording only 
-                                    begins once the exam officially starts. We adhere strictly to GDPR and ISO 27001 standards.
-                                </p>
-                            </div>
+                    <div className="st-dc__mic">
+                        <span className="st-dc__mic-l">
+                            <b>Microphone</b>
+                            <small>{mic.status === 'fail' ? 'Not available' : mic.heard ? 'We can hear you' : 'Say something. The bars should move.'}</small>
+                        </span>
+                        <div className="st-dc__meter" role="img" aria-label={mic.heard ? 'Microphone is picking up sound' : 'Microphone level'}>
+                            {Array.from({ length: BARS }, (_, i) => (
+                                <span key={i} ref={(el) => { barsRef.current[i] = el; }} />
+                            ))}
                         </div>
                     </div>
 
-                    {/* Right Column: Hardware Diagnostic & Live Support */}
-                    <div className="dashboard-right-col">
-                        <div className="hardware-diagnostic-card">
-                            <div className="card-header-simple">
-                                <h2>Hardware Diagnostic</h2>
-                                <p className="card-subtitle">
-                                    {canProceed ? 'All checks passed successfully!' : 'Automated check in progress...'}
-                                </p>
-                            </div>
-
-                            <div className="diagnostic-checklist">
-                                {/* Webcam Item */}
-                                <div className={`checklist-item ${status.camera.passed ? 'status-passed' : 'status-pending'}`}>
-                                    <div className="item-icon-wrapper">
-                                        {status.camera.passed ? (
-                                            <FaCheckCircle className="check-success-icon" />
-                                        ) : (
-                                            <FaSpinner className="check-loading-icon spin" />
-                                        )}
-                                    </div>
-                                    <div className="item-details">
-                                        <div className="item-header">
-                                            <span className="item-title">Webcam Access</span>
-                                            <span className={`item-badge ${status.camera.passed ? 'badge-passed' : 'badge-pending'}`}>
-                                                {status.camera.passed ? 'PASSED' : 'CHECKING'}
-                                            </span>
-                                        </div>
-                                        <p className="item-description">{status.camera.message}</p>
-                                    </div>
-                                </div>
-
-                                {/* Microphone Item */}
-                                <div className={`checklist-item ${status.microphone.passed ? 'status-passed' : 'status-pending'}`}>
-                                    <div className="item-icon-wrapper">
-                                        {status.microphone.passed ? (
-                                            <FaCheckCircle className="check-success-icon" />
-                                        ) : (
-                                            <FaSpinner className="check-loading-icon spin" />
-                                        )}
-                                    </div>
-                                    <div className="item-details">
-                                        <div className="item-header">
-                                            <span className="item-title">Microphone</span>
-                                            <span className={`item-badge ${status.microphone.passed ? 'badge-passed' : 'badge-pending'}`}>
-                                                {status.microphone.passed ? 'PASSED' : 'CHECKING'}
-                                            </span>
-                                        </div>
-                                        <p className="item-description">{status.microphone.message}</p>
-                                    </div>
-                                </div>
-
-                                {/* Screen Share Item / Interactive Indigo Button */}
-                                {!status.screenShare.passed ? (
-                                    <button 
-                                        className={`btn-screenshare-trigger ${status.screenShare.checking ? 'loading' : ''}`}
-                                        onClick={handleScreenShare}
-                                        disabled={status.screenShare.checking}
-                                    >
-                                        {status.screenShare.checking ? (
-                                            <>
-                                                <FaSpinner className="spin mr-2" />
-                                                Verifying Screen Sharing...
-                                            </>
-                                        ) : (
-                                            'Enable Screen Sharing'
-                                        )}
-                                    </button>
-                                ) : (
-                                    <div className="checklist-item status-passed">
-                                        <div className="item-icon-wrapper">
-                                            <FaCheckCircle className="check-success-icon" />
-                                        </div>
-                                        <div className="item-details">
-                                            <div className="item-header">
-                                                <span className="item-title">Screen Sharing</span>
-                                                <span className="item-badge badge-passed">PASSED</span>
-                                            </div>
-                                            <p className="item-description">{status.screenShare.message}</p>
-                                        </div>
-                                    </div>
-                                )}
-
-                                {/* Browser Lock Item */}
-                                <div className={`checklist-item ${status.browser.passed ? 'status-passed' : 'status-pending'} browser-lock-item`}>
-                                    <div className="item-icon-wrapper">
-                                        {status.browser.checking ? (
-                                            <FaSpinner className="check-loading-icon spin" />
-                                        ) : status.browser.passed ? (
-                                            <FaCheckCircle className="check-success-icon" />
-                                        ) : (
-                                            <div className="icon-circle-gray">
-                                                <FaChrome className="lock-icon-pending" />
-                                            </div>
-                                        )}
-                                    </div>
-                                    <div className="item-details">
-                                        <div className="item-header">
-                                            <span className="item-title">Browser Lock</span>
-                                            <span className={`item-badge ${status.browser.passed ? 'badge-passed' : 'badge-pending'}`}>
-                                                {status.browser.checking ? 'CHECKING' : (status.browser.passed ? 'READY' : 'UNSUPPORTED')}
-                                            </span>
-                                        </div>
-                                        <p className="item-description">
-                                            {status.browser.passed
-                                                ? `${status.browser.message} — Fullscreen & Tab-Lock armed for exam session.`
-                                                : status.browser.message}
-                                        </p>
-                                    </div>
-                                </div>
-
-                                {/* Device checks (Phase 4) */}
-                                <div className={`checklist-item ${deviceChecksDone && evaluation.blocking.length === 0 ? 'status-passed' : 'status-pending'}`}>
-                                    <div className="item-icon-wrapper">
-                                        {!deviceChecksDone ? (
-                                            <FaSpinner className="check-loading-icon spin" />
-                                        ) : evaluation.blocking.length === 0 ? (
-                                            <FaCheckCircle className="check-success-icon" />
-                                        ) : (
-                                            <FaTimesCircle className="check-fail-icon" style={{ color: '#DC2626' }} />
-                                        )}
-                                    </div>
-                                    <div className="item-details">
-                                        <div className="item-header">
-                                            <span className="item-title">Device Checks</span>
-                                            <span className={`item-badge ${deviceChecksDone && evaluation.blocking.length === 0 ? 'badge-passed' : 'badge-pending'}`}>
-                                                {!deviceChecksDone ? 'CHECKING' : evaluation.blocking.length ? 'FIX NEEDED' : evaluation.flagged.length ? 'NOTED' : 'PASSED'}
-                                            </span>
-                                        </div>
-                                        <p className="item-description">
-                                            {!deviceChecksDone
-                                                ? 'Checking screens, camera devices and browser...'
-                                                : evaluation.blocking.length
-                                                    ? 'Fix the items below, then check again.'
-                                                    : evaluation.flagged.length
-                                                        ? 'You can continue. The items below will be noted for your proctor.'
-                                                        : 'One screen, real camera and a supported browser.'}
-                                        </p>
-                                        {deviceChecksDone && (evaluation.blocking.length > 0 || evaluation.flagged.length > 0) && (
-                                            <ul style={{ margin: '8px 0 0', paddingLeft: '18px', fontSize: '0.82rem', lineHeight: 1.5 }}>
-                                                {CHECK_KEYS.filter((k) => evaluation.checks[k].status !== 'pass').map((k) => (
-                                                    <li key={k} style={{ color: evaluation.checks[k].status === 'block' ? '#B91C1C' : '#92400E' }}>
-                                                        <strong>{DEVICE_CHECKS[k].label}:</strong> {DEVICE_CHECKS[k].fix}
-                                                    </li>
-                                                ))}
-                                            </ul>
-                                        )}
-                                        {deviceChecksDone && evaluation.blocking.length > 0 && (
-                                            <button
-                                                type="button"
-                                                onClick={runDeviceChecks}
-                                                style={{ marginTop: '8px', padding: '4px 12px', border: '1px solid #D1D5DB', borderRadius: '6px', background: '#FFFFFF', fontSize: '0.78rem', fontWeight: 600, cursor: 'pointer', color: '#374151' }}
-                                            >
-                                                Check again
-                                            </button>
-                                        )}
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* Main Action Button */}
-                            <div className="diagnostic-action-container">
-                                <button 
-                                    className={`btn-proceed-exam ${canProceed ? 'active' : 'disabled'}`}
-                                    onClick={proceedToExam}
-                                    disabled={!canProceed}
-                                >
-                                    Proceed to Identity Check
-                                    <FaArrowRight className="btn-arrow-icon" />
-                                </button>
-                                <span className="action-hint">Complete all diagnostics to continue</span>
-                            </div>
+                    {cameras.length > 0 && (
+                        <div className="st-dc__picker">
+                            <label className="st-sr-only" htmlFor="dc-camera">Camera</label>
+                            <LuVideo className="st-dc__picker-lead" aria-hidden="true" />
+                            <select id="dc-camera" value={cameraId} onChange={handleCamera} disabled={cameras.length < 2}>
+                                {cameras.map((c, i) => (
+                                    <option key={c.deviceId} value={c.deviceId}>{c.label || `Camera ${i + 1}`}</option>
+                                ))}
+                            </select>
+                            <LuChevronDown className="st-dc__picker-chev" aria-hidden="true" />
                         </div>
+                    )}
+                </section>
 
-                        {/* Live Chat / Support Box */}
-                        <div className="chat-support-card">
-                            <div className="support-icon-wrapper">
-                                <FaHeadset className="headset-icon" />
-                            </div>
-                            <div className="support-text">
-                                <h3>Facing issues?</h3>
-                                <p>Our tech team is online.</p>
-                            </div>
-                            <button className="btn-livechat">Live Chat</button>
+                <section className="st-dc__card st-dc__checks st-dc__in d2" aria-labelledby="dc-checks">
+                    <div className="st-dc__card-head">
+                        <h2 id="dc-checks">System check</h2>
+                        <Button variant="ghost" size="sm" onClick={handleRecheck}>
+                            <LuRotateCw aria-hidden="true" /> Check again
+                        </Button>
+                    </div>
+                    <div className="st-dc__tiles">
+                        {view.rows.map((row) => (
+                            <CheckTile
+                                key={row.key}
+                                row={row}
+                                reading={readings[row.key]}
+                                action={row.key === 'screen' ? shareButton : null}
+                            />
+                        ))}
+                    </div>
+                    <Tips />
+                </section>
+
+                <section className="st-dc__card st-dc__bar st-dc__in d3" aria-label="Progress">
+                    <div>
+                        <div className="st-dc__bar-text">
+                            <span aria-live="polite">{view.reason}</span>
+                            <span className="st-dc__count">{view.done} of {view.total} done</span>
+                        </div>
+                        <div className="st-dc__progress" aria-hidden="true">
+                            <i style={{ transform: `scaleX(${view.total ? view.done / view.total : 0})` }} />
                         </div>
                     </div>
-                </div>
-            </main>
-
-            {/* Bottom Footer */}
-            <footer className="diagnostics-footer">
-                <div className="footer-container">
-                    <div className="footer-left">
-                        <span className="footer-brand">Examlytic AI</span>
-                        <span className="footer-copyright">© 2024 Examlytic AI. ISO 27001 Certified.</span>
-                    </div>
-                    <div className="footer-center">
-                        <a href="#privacy" className="footer-link">Privacy Policy</a>
-                        <a href="#terms" className="footer-link">Terms of Service</a>
-                        <a href="#security" className="footer-link">Security Whitepaper</a>
-                        <a href="#gdpr" className="footer-link">GDPR Compliance</a>
-                    </div>
-                    <div className="footer-right">
-                        <button className="btn-footer-icon" title="Security Standards">
-                            <FaShieldAlt />
-                        </button>
-                        <button className="btn-footer-icon" title="Language selection">
-                            <FaGlobe />
-                        </button>
-                    </div>
-                </div>
-            </footer>
-        </div>
+                    <Button
+                        size="lg"
+                        className={view.canContinue ? 'st-dc__go is-ready' : 'st-dc__go'}
+                        disabled={!view.canContinue}
+                        onClick={() => navigate(`/exam/${examId}`)}
+                    >
+                        Continue to exam details <LuArrowRight aria-hidden="true" />
+                    </Button>
+                </section>
+            </div>
+        </StudentShell>
     );
+}
+
+/**
+ * A student who already used their one attempt (for example, opening an exam
+ * link again) goes straight to their submission: no camera prompt, no checks.
+ */
+function Diagnostics() {
+    const { examCode: examId } = useParams();
+    const [state, setState] = useState({ checked: false, taken: null });
+
+    useEffect(() => {
+        let cancelled = false;
+        findTakenAttempt(examId)
+            .catch((err) => {
+                console.warn('[Diagnostics] attempt check failed:', err);
+                return null;
+            })
+            .then((taken) => { if (!cancelled) setState({ checked: true, taken }); });
+        return () => { cancelled = true; };
+    }, [examId]);
+
+    if (!state.checked) return <Loader fullPage message="Getting ready" detail="Checking your exam." />;
+    if (state.taken) {
+        const { to, state: navState } = doneRoute(examId, state.taken);
+        return <Navigate to={to} replace state={navState} />;
+    }
+    return <DeviceCheck />;
 }
 
 export default Diagnostics;

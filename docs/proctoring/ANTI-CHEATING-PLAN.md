@@ -277,6 +277,7 @@ Its SQL was pasted into the live database by hand on 3 Dec, outside the migratio
 - **Per exam, never a login gate.** A new exam setting, *Identity check*, is off by default. With it on:
   - after the consent step, the student takes a photo **holding their college ID card**;
   - then the student does a short **face check with a head turn the server chooses**;
+  - **Changed 11 Dec 2026 (owner's decision):** the face check now comes first, then the ID card photo (sent separately to `POST /v1/identity/id-card` and attached to that start check). The card's face is compared with the **reference photo** only; the old card-vs-holder score is no longer recorded. Still a hint for the reviewer, never a flag or a block;
   - during the exam, a **quiet face check runs every 4–6 minutes** with the exam's own camera.
 - **Never a lockout (rule 6).** A mismatch is a yellow hint for the reviewer, with the photos side by side. The student is told only "done", or "try again" when no clear face was seen. After 3 tries they can continue; the failed tries are recorded.
   - If the face service is down, the exam goes ahead, and the review shows no identity check.

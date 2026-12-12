@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from conftest import requires_models, side_by_side, to_b64, webcam_frame
+from conftest import holding_card, requires_models, side_by_side, to_b64, webcam_frame
 from app import main as main_module
 from app.config import Settings, get_settings
 from app.crypto import decrypt_embedding, encrypt_embedding
@@ -361,3 +361,53 @@ def test_someone_else_redoing_the_start_check_on_resume_is_flagged(env, monkeypa
     # and the later checks still compare with the first start photo
     client.post("/v1/identity/during", json={"exam_id": EXAM, "attempt_id": attempt, "frame": to_b64(webcam_frame("hopper.jpg"))}, headers=auth("student"))
     assert store.checks[-1]["result"] == "mismatch" and store.checks[-1]["details"]["anchor_check_id"] == store.checks[0]["id"]
+
+
+def start_check(client, monkeypatch, who="student"):
+    """A recorded start (face) check, without comparing real faces."""
+    monkeypatch.setattr(main_module, "analyze_start", fake_start("no_reference", None, None))
+    tok = challenge(client, who)["token"]
+    frames = [to_b64(np.full((120, 160, 3), 90, np.uint8))] * 3
+    r = client.post("/v1/identity/start", json={"exam_id": EXAM, "token": tok, "frames": frames}, headers=auth(who))
+    assert r.status_code == 200, r.text
+    return r.json()["check_id"]
+
+
+def test_the_id_card_belongs_to_your_own_recent_face_check(env, monkeypatch):
+    client, store = env
+    check_id = start_check(client, monkeypatch)
+    card = to_b64(np.full((120, 160, 3), 90, np.uint8))
+    missing = client.post("/v1/identity/id-card", json={"exam_id": EXAM, "check_id": str(uuid.uuid4()), "id_card": card}, headers=auth("student"))
+    assert missing.status_code == 404 and missing.json()["detail"]["code"] == "CHECK_NOT_FOUND"
+    theirs = client.post("/v1/identity/id-card", json={"exam_id": EXAM, "check_id": check_id, "id_card": card}, headers=auth("other"))
+    assert theirs.status_code == 404
+    wrong_exam = client.post("/v1/identity/id-card", json={"exam_id": PLAIN_EXAM, "check_id": check_id, "id_card": card}, headers=auth("student"))
+    assert wrong_exam.status_code == 404
+    store.get_check(check_id)["created_at"] = (datetime.now(timezone.utc) - timedelta(minutes=20)).isoformat()
+    old = client.post("/v1/identity/id-card", json={"exam_id": EXAM, "check_id": check_id, "id_card": card}, headers=auth("student"))
+    assert old.status_code == 409 and old.json()["detail"]["code"] == "CHECK_EXPIRED"
+    assert store.get_check(check_id)["id_card_path"] is None
+
+
+@requires_models
+def test_the_id_card_is_compared_with_the_reference_and_saved_once(env, monkeypatch):
+    client, store = env
+    from engine import SFaceRecognizer, YuNetDetector
+    from app.identity import analyze_frame
+
+    det, rec = YuNetDetector(), SFaceRecognizer()
+    store.references[STUDENT] = analyze_frame(webcam_frame("hopper.jpg"), det, rec, CFG).embedding
+    check_id = start_check(client, monkeypatch)
+    body = {"exam_id": EXAM, "check_id": check_id, "id_card": to_b64(holding_card("hopper.jpg", "hopper.jpg"))}
+    r = client.post("/v1/identity/id-card", json=body, headers=auth("student"))
+    assert r.status_code == 200, r.text
+    assert r.json() == {"saved": True, "message": "Your ID card photo is saved."}
+    row = store.get_check(check_id)
+    assert row["id_card_path"].endswith(f"{check_id}-id.jpg")
+    info = row["details"]["id_card"]
+    assert info["faces"] == 2 and info["has_reference"] is True
+    assert info["card_vs_reference"] >= CFG.match_threshold
+    assert row["details"]["challenge"] == "turn_left"  # the face check's details are kept
+    assert store.flags == []  # a hint for the reviewer, never a flag
+    again = client.post("/v1/identity/id-card", json=body, headers=auth("student"))
+    assert again.status_code == 409 and again.json()["detail"]["code"] == "ID_CARD_ALREADY_SAVED"

@@ -76,6 +76,14 @@ function idCardCaption(info, threshold) {
   const faces = num(info.faces) ?? 0;
   if (faces === 0) return 'No face found in this photo';
   if (faces === 1) return "The card's photo wasn't found";
+  // Since 11 Dec 2026 the card is compared with the reference photo; older rows compared it with the holder.
+  const vsReference = num(info.card_vs_reference);
+  if (vsReference !== null) {
+    return vsReference >= threshold
+      ? `The card's photo looks like the reference photo (${vsReference.toFixed(2)})`
+      : `Check the card yourself: card photos are small, so the computer can't tell (${vsReference.toFixed(2)})`;
+  }
+  if (info.has_reference === false) return 'No reference photo to compare the card with';
   const sim = num(info.card_vs_holder);
   if (sim === null) return '';
   return sim >= threshold

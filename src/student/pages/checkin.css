@@ -1,0 +1,36 @@
+/* Check-in step tracker in the student header (CheckInSteps.jsx). */
+.student .st-steps ol { list-style: none; margin: 0; padding: 0; display: flex; align-items: center; }
+.student .st-steps li { display: flex; align-items: center; }
+.student .st-steps__step { display: flex; align-items: center; gap: var(--space-2); font-size: 13px; font-weight: var(--fw-medium); color: var(--text-secondary); white-space: nowrap; }
+.student .st-steps__dot {
+  width: 26px; height: 26px; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 50%; border: 1.5px solid var(--border-strong); background: var(--bg-surface);
+  font-size: var(--fs-body-3); font-weight: var(--fw-semibold);
+  transition: background-color var(--dur) var(--ease), border-color var(--dur), color var(--dur);
+}
+.student .st-steps__dot svg { width: 14px; height: 14px; }
+.student .st-steps__step.is-done { color: var(--text); }
+.student .st-steps__step.is-done .st-steps__dot { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-white); }
+.student .st-steps__step.is-done .st-steps__dot svg { animation: st-steps-pop 0.4s var(--ease) both; }
+.student .st-steps__step.is-now { color: var(--color-primary); font-weight: var(--fw-semibold); }
+.student .st-steps__step.is-now .st-steps__dot { border: 2px solid var(--color-primary); color: var(--color-primary); animation: st-steps-pulse 1.8s ease-out infinite; }
+.student .st-steps__line { position: relative; width: 28px; height: 2px; margin: 0 var(--space-2); border-radius: 2px; background: var(--color-gray-100); overflow: hidden; }
+.student .st-steps__line.is-done::after { content: ''; position: absolute; inset: 0; background: var(--color-primary); transform-origin: left; animation: st-steps-fill 0.6s var(--ease) both; }
+
+@keyframes st-steps-pop { from { transform: scale(0.3); opacity: 0; } }
+@keyframes st-steps-pulse { 0% { box-shadow: 0 0 0 0 var(--color-primary-20); } 100% { box-shadow: 0 0 0 10px rgb(23 78 79 / 0); } }
+@keyframes st-steps-fill { from { transform: scaleX(0); } }
+
+/* Narrow screens: only the current step keeps its label */
+@media (max-width: 1100px) {
+  .student .st-steps__step:not(.is-now) .st-steps__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .student .st-steps__line { width: 16px; }
+}
+@media (max-width: 640px) {
+  .student .st-steps { order: 3; width: 100%; padding-bottom: var(--space-3); }
+  .student .st-steps ol { justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .student .st-steps__dot, .student .st-steps__dot svg, .student .st-steps__line.is-done::after { animation: none !important; }
+}

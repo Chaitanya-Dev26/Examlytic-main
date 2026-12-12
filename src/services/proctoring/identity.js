@@ -11,16 +11,16 @@
 import { CONSENT_ITEMS, CONSENT_VERSION } from './telemetry.js';
 
 export const IDENTITY_CONSENT_ITEM =
-  'Your identity is checked: before you start, a photo of you holding your college ID card and a short head turn; ' +
-  'during the exam, a face check every few minutes. The photos are kept for 90 days and only your teachers see them. ' +
-  'A check that fails never stops your exam.';
+  'Your identity is checked: before you start, a short face check (a head turn) and a photo of your college ID card, ' +
+  'both compared with the photo your college has on file; during the exam, a face check every few minutes. ' +
+  'The photos are kept for 90 days and only your teachers see them. A check that fails never stops your exam.';
 
 /** The consent list and the version saved with it (identity exams add one line). */
 export function consentFor(identity) {
   if (!identity) return { items: CONSENT_ITEMS, version: CONSENT_VERSION };
   return {
     items: [CONSENT_ITEMS[0], IDENTITY_CONSENT_ITEM, ...CONSENT_ITEMS.slice(1)],
-    version: `${CONSENT_VERSION}+id`,
+    version: `${CONSENT_VERSION}+id2`, // id2: face check first, ID card compared with the reference (11 Dec 2026)
   };
 }
 
@@ -64,6 +64,8 @@ const MESSAGES = {
   IMAGE_TOO_LARGE: 'The pictures were too large to send. Try again.',
   INVALID_IMAGE: 'The camera picture couldn\'t be read. Try again.',
   UNAUTHORIZED: 'Your session has expired. Sign in again, then reopen the exam.',
+  CHECK_EXPIRED: 'That took too long. Do the face check again.',
+  CHECK_NOT_FOUND: 'Do the face check first, then the ID card.',
 };
 
 /** What the student reads for an error from the camera or the face service. */
@@ -158,6 +160,8 @@ export function createFaceClient({ baseUrl, getToken, fetchImpl, timeoutMs = 25_
     challenge: (examId) => call('POST', '/v1/identity/challenge', { exam_id: examId }),
     start: ({ examId, token, frames, idCard }) =>
       call('POST', '/v1/identity/start', { exam_id: examId, token, frames, id_card: idCard || null }),
+    idCard: ({ examId, checkId, idCard }) =>
+      call('POST', '/v1/identity/id-card', { exam_id: examId, check_id: checkId, id_card: idCard }),
     during: ({ examId, attemptId, frame }) =>
       call('POST', '/v1/identity/during', { exam_id: examId, attempt_id: attemptId, frame }),
     addReference: (userId, image) => call('POST', '/v1/admin/references', { user_id: userId, image }),

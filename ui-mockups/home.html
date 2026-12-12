@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home · Examlytic (mockup)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css">
+<style>
+  .navlinks { display: flex; gap: 4px; }
+  .navlinks a { height: 40px; padding: 0 16px; border-radius: 10px; display: inline-flex; align-items: center; font-size: 14px; font-weight: 500; color: var(--color-gray-500); text-decoration: none; transition: background-color 0.15s, color 0.15s; }
+  .navlinks a:hover { color: var(--color-black); background: var(--color-gray-50); }
+  .navlinks a[aria-current] { background: var(--primary-10); color: var(--color-primary); font-weight: 600; }
+  .greet { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 20px; margin-bottom: 32px; }
+  .quick { display: flex; align-items: center; gap: 8px; padding: 8px; background: var(--color-white); border: 1px solid var(--color-gray-100); border-radius: 14px; box-shadow: var(--shadow-sm); }
+  .quick input { width: 150px; height: 40px; text-transform: uppercase; letter-spacing: 0.08em; font-family: ui-monospace, Menlo, monospace; }
+  .section { margin-bottom: 32px; }
+  .section-h { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
+  .grid3 { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+  .live-card { border-color: var(--color-gray-200); position: relative; overflow: hidden; }
+  .live-card::before { content: ''; position: absolute; left: 0; top: 0; right: 0; height: 3px; background: var(--color-warning); }
+  .bigtime { font-size: 28px; font-weight: 500; color: var(--color-primary); font-variant-numeric: tabular-nums; }
+  .bar { height: 6px; border-radius: 999px; background: var(--color-gray-100); overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 63%; background: var(--color-primary); transform-origin: left; animation: fill-x 1s var(--ease) both; }
+  .up-card { display: flex; flex-direction: column; gap: 10px; text-decoration: none; color: inherit; transition: transform 0.2s var(--ease), box-shadow 0.2s var(--ease), border-color 0.2s; }
+  .up-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-md); border-color: var(--color-gray-200); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { font-size: 12px; font-weight: 500; color: var(--color-gray-500); border: 1px solid var(--color-gray-100); border-radius: 999px; padding: 3px 9px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 680px; }
+  th { text-align: left; padding: 12px 18px; font-size: 12px; font-weight: 500; color: var(--color-gray-500); background: var(--color-gray-50); }
+  td { padding: 14px 18px; border-top: 1px solid var(--color-gray-100); }
+  tbody tr { transition: background-color 0.15s; } tbody tr:hover { background: var(--primary-06); }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="index.html">
+      <svg width="30" height="30" viewBox="0 0 48 48" aria-hidden="true"><path fill="#174E4F" d="M30.11 0C36.37 0 39.51 0 41.9 1.22C44 2.29 45.72 4 46.79 6.11C47.66 7.81 47.91 9.89 47.98 13.2H20.5C18.84 13.2 17.5 14.54 17.5 16.2C17.5 17.86 18.84 19.2 20.5 19.2H48L48 28.8H20.5C18.84 28.8 17.5 30.14 17.5 31.8C17.5 33.46 18.84 34.8 20.5 34.8H47.97C47.9 38.12 47.65 40.2 46.78 41.9C45.71 44 44 45.72 41.89 46.79C39.5 48 36.37 48 30.1 48L17.89 48C11.63 48 8.49 48 6.1 46.78C4 45.71 2.28 44 1.21 41.89C0 39.5 0 36.37 0 30.1L0 17.89C0 11.63 0 8.49 1.22 6.1C2.29 4 4 2.28 6.11 1.21C8.5 0 11.63 0 17.9 0Z"/></svg>
+      <span><span class="brand-name">Northfield College</span><span class="brand-by">Powered by Examlytic</span></span>
+    </a>
+    <nav class="navlinks" aria-label="Student"><a href="home.html" aria-current="page">Home</a><a href="#results">My results</a></nav>
+    <button class="account" aria-haspopup="menu" aria-expanded="false"><span class="avatar">RS</span><span class="name">Riya Sharma</span></button>
+  </div>
+</header>
+
+<main class="page">
+  <div class="greet rise">
+    <div>
+      <h1 class="h1">Good afternoon, Riya</h1>
+      <p class="muted" style="margin: 6px 0 0">Class 10-B · Roll no. 23</p>
+    </div>
+    <form class="quick" onsubmit="event.preventDefault(); location.href='exam-code.html'">
+      <label for="qc" class="small muted" style="padding-left: 8px">Have a code?</label>
+      <input id="qc" class="input" placeholder="PHY-7K2Q">
+      <button class="btn btn-primary" type="submit">Join</button>
+    </form>
+  </div>
+
+  <section class="section rise d1" aria-labelledby="now-h">
+    <div class="section-h"><h2 id="now-h" class="h3" style="display: flex; align-items: center; gap: 8px"><span class="pill pill-success" style="padding: 4px"><span class="dot live"></span></span>Happening now</h2></div>
+    <div class="grid2" data-when="live">
+      <article class="card live-card" style="display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; justify-content: space-between; gap: 12px">
+          <div>
+            <span class="pill pill-warning">In progress · you left this exam</span>
+            <h3 class="h3" style="margin-top: 10px">React Mid-Term</h3>
+            <p class="small muted" style="margin: 2px 0 0">Web Development · <span class="mono">REA-F2VG</span></p>
+          </div>
+          <div style="text-align: right"><div class="bigtime">22:14</div><div class="tiny muted">left · still running</div></div>
+        </div>
+        <div class="bar"><i></i></div>
+        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px">
+          <span class="small muted">19 of 30 answered · saved 10:42 AM</span>
+          <a class="btn btn-primary" href="#">Resume exam<svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        </div>
+      </article>
+      <article class="card" style="display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; justify-content: space-between; gap: 12px">
+          <div>
+            <span class="pill pill-success"><span class="dot live"></span>Open now</span>
+            <h3 class="h3" style="margin-top: 10px">Physics – Motion &amp; Forces Quiz</h3>
+            <p class="small muted" style="margin: 2px 0 0">Physics · <span class="mono">PHY-7K2Q</span> · 45 min</p>
+          </div>
+          <div style="text-align: right"><div style="font-weight: 600">Closes 4:00 PM</div><div class="tiny muted">start by 3:15 PM</div></div>
+        </div>
+        <div class="chips"><span class="chip">Webcam</span><span class="chip">Screen share</span><span class="chip">Identity check</span></div>
+        <div style="display: flex; justify-content: flex-end"><a class="btn btn-outline" href="device-check.html">Start: check my device</a></div>
+      </article>
+    </div>
+    <div class="card" data-when="quiet" style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; border-style: dashed">
+      <div><b>Nothing is open right now</b><div class="small muted">Your next exam, Organic Chemistry Unit Test, opens Friday at 10:00 AM.</div></div>
+      <a class="btn btn-outline" href="#up-h">See upcoming</a>
+    </div>
+  </section>
+
+  <section class="section rise d2" aria-labelledby="up-h">
+    <div class="section-h"><h2 id="up-h" class="h3">Upcoming for you</h2></div>
+    <div class="grid3">
+      <a class="card up-card" href="blocked.html?state=scheduled"><span class="pill pill-primary" style="align-self: flex-start">Opens Fri · 10:00 AM</span><b>Organic Chemistry Unit Test</b><span class="small muted">60 min · one attempt</span><div class="chips"><span class="chip">Webcam</span><span class="chip">Identity check</span></div></a>
+      <a class="card up-card" href="blocked.html?state=scheduled"><span class="pill pill-primary" style="align-self: flex-start">Opens in 3 days</span><b>DSA Final</b><span class="small muted">90 min · one attempt</span><div class="chips"><span class="chip">Webcam</span><span class="chip">Screen share</span></div></a>
+      <a class="card up-card" href="blocked.html?state=scheduled"><span class="pill pill-primary" style="align-self: flex-start">Opens Mon · 2:00 PM</span><b>English Comprehension</b><span class="small muted">30 min · one attempt</span><div class="chips"><span class="chip">Webcam</span></div></a>
+    </div>
+  </section>
+
+  <section class="section rise d3" id="results" aria-labelledby="res-h">
+    <div class="section-h"><h2 id="res-h" class="h3">Recent results</h2><a class="btn btn-ghost btn-sm" href="#results">View all</a></div>
+    <div class="card" style="padding: 0; overflow-x: auto">
+      <table>
+        <thead><tr><th scope="col">Exam</th><th scope="col">Taken</th><th scope="col">Score</th><th scope="col">Status</th><th scope="col" style="text-align: right">Actions</th></tr></thead>
+        <tbody>
+          <tr><td><b>Mathematics Unit 3</b></td><td class="muted">10 Dec</td><td><b class="num">82%</b> <span class="muted">41 / 50</span></td><td><span class="pill pill-success">Passed</span></td><td style="text-align: right"><a class="btn btn-outline btn-sm" href="#">Answers</a> <a class="btn btn-soft btn-sm" href="#">PDF</a></td></tr>
+          <tr><td><b>Computer Science Basics</b></td><td class="muted">02 Dec</td><td class="muted">Written answers being marked</td><td><span class="pill pill-warning">Being graded</span></td><td style="text-align: right" class="tiny muted">Receipt only</td></tr>
+          <tr><td><b>Chemistry Quiz 2</b></td><td class="muted">28 Nov</td><td class="muted">Not released yet</td><td><span class="pill pill-neutral">Not released</span></td><td style="text-align: right" class="tiny muted">Receipt only</td></tr>
+          <tr><td><b>Physics Unit 1</b></td><td class="muted">21 Nov</td><td><b class="num">34%</b> <span class="muted">pass mark 40%</span></td><td><span class="pill pill-danger">Not passed</span></td><td style="text-align: right"><a class="btn btn-outline btn-sm" href="#">Answers</a> <a class="btn btn-soft btn-sm" href="#">PDF</a></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<footer class="footer"><div class="footer-inner"><span>© 2026 Examlytic</span><span>Phase 5 preview: optional. “Upcoming” needs one new read-only database function.</span></div></footer>
+
+<div class="mockbar">
+  Mockup state
+  <select data-mock-state aria-label="Mockup state">
+    <option value="live">Exam in progress</option>
+    <option value="quiet">Nothing open</option>
+  </select>
+  <a href="index.html">All screens</a>
+</div>
+<script src="assets/app.js"></script>
+</body>
+</html>
