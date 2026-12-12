@@ -57,6 +57,8 @@ Notes:
 
 ## Student UI redesign (branch `student-ui-revamp`, started 2026-12-11)
 
+**⏸ In the backlog since 2026-12-12.** Everything built so far is committed and pushed on `student-ui-revamp` (commit `4ab1066f`); no pull request to `main` yet. To resume: the user tests the built pages, then reviews the two waiting mockups (`ui-mockups/exam.html`, `ui-mockups/done.html`, open `ui-mockups/index.html`), then build phases 3 and 4 below. Rule: mockup first, the user approves, then real code.
+
 Agreed with the user: the student pages use the admin's design system (Inter Tight, the same 12 colors), so the student pages, the admin and the landing page look like one product. The exam screen keeps its 3 columns (question list | question | tools). Each phase is tested by the user before the next one starts. No proctoring, timer, recording or database logic changes.
 
 | Phase | What | Status |
@@ -69,10 +71,10 @@ Agreed with the user: the student pages use the admin's design system (Inter Tig
 | Loader | App loader replaced with approved design J (ui-mockups/loader.html): the Examlytic mark assembles from four sliding pieces, then the wordmark appears letter by letter. `src/Components/common/Loader.jsx` keeps `message`/`fullPage` and adds `detail`, `progress` (recording upload bar) and a "taking longer than usual" note after 12 s. Plain messages at all 9 call sites. Old purple/blue spinner gone | built 2026-12-11, waiting for the user's test |
 | 2d face | Identity check order: face check first, then ID card (`src/student/pages/IdentityCheck.jsx`). New face-service endpoint `POST /v1/identity/id-card` attaches the card to the start check; the card face is compared with the reference photo only (`card_vs_reference`), never a flag. Student still sees only "done"/"try again" (rule 6). Consent version `+id2`. No DB change | built 2026-12-11, needs the face service redeployed |
 | 2d chart | Question split by type in the exam details chart needs `get_exam_public_info_v1` to return counts per question type (a DB change) | waiting for the user's approval |
-| 3a–3c | Exam screen: split into components (no visual change), restyle, then save/offline status, resume banner, upload progress, in-page submit dialog, keyboard-friendly options | |
-| 4 | Done page, result card states, branded PDF | |
+| 3a–3c | Exam screen: split into components (no visual change), restyle, then save/offline status, resume banner, upload progress, in-page submit dialog, keyboard-friendly options. Mockup `ui-mockups/exam.html` made (states: normal, saving, low time, critical, offline, pause with one clear reason, proctor message, submit confirm, submitting, time's up, submit failed). Idea to propose with it: keep answers and notes in localStorage and resend when back online (frontend only) | mockup waiting for the user's review |
+| 4 | Done page, result card states, branded PDF. Mockup `ui-mockups/done.html` made (9 outcome states, score ring, answers review on screen) | mockup waiting for the user's review |
 | 5 | Student home page (optional). Clickable mockup: Claude artifact "Examlytic student home — clickable mockup". "Upcoming" needs a new read-only function (`get_my_exams_v1`), only with the user's OK | |
-| 6 | Delete dead files, unused `index.css` and unused packages; update `CLAUDE.md` and `WHATS-LEFT.md` | |
+| 6 | Delete dead files: old `src/Components/identity/IdentityCheck.jsx`/`.css`, `src/ExamCode.css`, old `Diagnostics.css`, `ExamIntro.css`, `ExamBlocked.css`, unused Lottie assets, Navbar/Footer if unused, `src/Pages/homepage.jsx` (dead, has false competitor claims), login styles in `index.css`, unused packages. Update `CLAUDE.md` (drop the coco-ssd mention, point identity code to `src/student/pages/IdentityCheck.jsx`) and `WHATS-LEFT.md` | |
 
 Face service: the user chose `main`'s per-exam identity checks. The old login-gate branch `feat/face-recognition-microservice` is not merged; its uncommitted work is kept in a local `git stash`.
 
