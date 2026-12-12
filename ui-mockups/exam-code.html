@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Enter exam code · Examlytic (mockup)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css">
+<style>
+  .split { min-height: 100vh; display: flex; flex-wrap: wrap; }
+
+  /* Teal journey panel: same language as the sign-in page */
+  .art {
+    flex: 0 1 460px; position: relative; overflow: hidden; color: var(--color-white);
+    background-color: var(--color-primary);
+    background-image: radial-gradient(rgb(255 255 255 / 0.09) 1px, transparent 1px);
+    background-size: 22px 22px;
+    padding: 40px 44px; display: flex; flex-direction: column; gap: 40px;
+  }
+  .art .rings { position: absolute; right: -220px; bottom: -220px; pointer-events: none; }
+  .art .rings .breathe { transform-origin: 280px 280px; animation: breathe 6s ease-in-out infinite; }
+  .art .rings .o1 { transform-origin: 280px 280px; animation: orbit 18s linear infinite; }
+  .art-label { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: rgb(255 255 255 / 0.6); margin-bottom: 16px; }
+
+  .journey { list-style: none; margin: 0; padding: 0; position: relative; }
+  .journey li { position: relative; display: flex; gap: 14px; padding-bottom: 22px; }
+  .journey li:last-child { padding-bottom: 0; }
+  .journey li::before { content: ''; position: absolute; left: 15px; top: 34px; bottom: 2px; width: 2px; background: rgb(255 255 255 / 0.18); }
+  .journey li:last-child::before { display: none; }
+  .j-dot { position: relative; z-index: 1; width: 32px; height: 32px; flex: none; border-radius: 50%; border: 1px solid rgb(255 255 255 / 0.35); display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; background: var(--color-primary); }
+  .journey li.now .j-dot { background: var(--color-white); color: var(--color-primary); border-color: var(--color-white); }
+  .journey li.now .j-dot::after { content: ''; position: absolute; inset: -2px; border-radius: 50%; border: 2px solid rgb(255 255 255 / 0.7); animation: ring-out 2s var(--ease) infinite; }
+  @keyframes ring-out { from { transform: scale(1); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
+  .journey b { display: block; font-size: 15px; font-weight: 600; }
+  .journey span.t { font-size: 13px; color: rgb(255 255 255 / 0.7); }
+  .journey li:not(.now) b { color: rgb(255 255 255 / 0.85); font-weight: 500; }
+
+  .needs { display: flex; flex-wrap: wrap; gap: 8px; }
+  .needs span { display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px; border-radius: 999px; background: rgb(255 255 255 / 0.10); border: 1px solid rgb(255 255 255 / 0.16); font-size: 13px; font-weight: 500; }
+  .needs svg { width: 15px; height: 15px; opacity: 0.85; }
+
+  .who { margin-top: auto; position: relative; display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 14px; background: rgb(255 255 255 / 0.08); }
+  .who .avatar { background: var(--color-white); color: var(--color-primary); }
+  .who a { margin-left: auto; color: var(--color-white); font-size: 13px; font-weight: 500; }
+
+  /* Code entry side */
+  .side { flex: 1 1 520px; display: flex; flex-direction: column; }
+  .side-top { display: flex; justify-content: flex-end; align-items: center; padding: 20px 32px; }
+  .side-main { flex: 1; display: flex; align-items: center; justify-content: center; padding: 24px 24px 64px; }
+  .entry { width: 100%; max-width: 560px; display: flex; flex-direction: column; gap: 28px; }
+  .entry h1 { font-size: 40px; line-height: 1.1; }
+
+  /* One real input, drawn as 7 boxes */
+  .otp { position: relative; }
+  .otp input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: text; z-index: 2; }
+  .otp-boxes { display: flex; align-items: center; gap: 10px; }
+  .otp-box { flex: 1; min-width: 0; height: 76px; border-radius: 14px; border: 1.5px solid var(--color-gray-200); background: var(--color-white); display: flex; align-items: center; justify-content: center; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 32px; font-weight: 600; color: var(--color-black); transition: border-color 0.15s, box-shadow 0.2s var(--ease), transform 0.2s var(--ease); }
+  .otp-box.filled { border-color: var(--color-gray-400); animation: pop 0.25s var(--ease) both; }
+  .otp-dash { width: 16px; height: 3px; border-radius: 2px; background: var(--color-gray-200); flex: none; }
+  .otp.focused .otp-box.active { border-color: var(--color-primary); box-shadow: 0 0 0 4px var(--primary-10); transform: translateY(-2px); }
+  .otp.focused .otp-box.active:empty::after { content: ''; width: 2px; height: 32px; background: var(--color-primary); animation: live 1s steps(1) infinite; }
+  .otp.invalid .otp-box { border-color: var(--color-danger); }
+  .otp.ok .otp-box { border-color: var(--color-success); background: var(--success-10); }
+  @media (max-width: 520px) { .otp-boxes { gap: 6px; } .otp-box { height: 58px; font-size: 24px; border-radius: 10px; } }
+
+  .found { display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: 14px; background: var(--success-10); animation: rise 0.4s var(--ease) both; }
+  .found .tick { width: 36px; height: 36px; flex: none; border-radius: 50%; background: var(--color-success); color: var(--color-white); display: inline-flex; align-items: center; justify-content: center; animation: pop 0.45s var(--ease) both; }
+  .taken { display: flex; flex-direction: column; gap: 14px; padding: 18px; border-radius: 16px; border: 1px solid var(--color-gray-100); background: var(--color-white); box-shadow: var(--shadow-md); animation: rise 0.45s var(--ease) both; }
+  .taken-top { display: flex; gap: 14px; align-items: flex-start; }
+  .taken .seal { width: 44px; height: 44px; flex: none; border-radius: 14px; display: inline-flex; align-items: center; justify-content: center; background: var(--primary-10); color: var(--color-primary); animation: pop 0.45s var(--ease) both; }
+  .taken.is-warn .seal { background: var(--warning-25); color: var(--color-black); }
+  .taken-facts { display: flex; flex-wrap: wrap; gap: 8px; }
+  .taken-facts span { padding: 6px 10px; border-radius: 999px; background: var(--color-gray-50); font-size: 12px; }
+  .taken-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+  .taken-actions .btn { flex: 1 1 180px; }
+  .help { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .help div { padding: 16px; border-radius: 14px; border: 1px solid var(--color-gray-100); background: var(--color-white); }
+  .help b { display: block; font-size: 14px; margin-bottom: 4px; }
+  .help p { margin: 0; font-size: 13px; color: var(--color-gray-500); }
+  @media (max-width: 960px) { .art { flex-basis: 100%; padding: 28px 24px; gap: 24px; } .art .rings, .who { display: none; } .entry h1 { font-size: 32px; } }
+  @media (max-width: 520px) { .help { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="split">
+  <aside class="art">
+    <svg class="rings" aria-hidden="true" width="560" height="560" viewBox="0 0 560 560">
+      <circle cx="280" cy="280" r="270" fill="none" stroke="rgb(255 255 255 / 0.10)"/>
+      <circle class="breathe" cx="280" cy="280" r="180" fill="none" stroke="rgb(255 255 255 / 0.14)"/>
+      <g class="o1"><circle cx="280" cy="10" r="5" fill="rgb(255 255 255 / 0.6)"/></g>
+    </svg>
+
+    <a class="brand rise" href="index.html" style="position: relative; color: var(--color-white)">
+      <svg width="32" height="32" viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFFFFF" d="M30.11 0C36.37 0 39.51 0 41.9 1.22C44 2.29 45.72 4 46.79 6.11C47.66 7.81 47.91 9.89 47.98 13.2H20.5C18.84 13.2 17.5 14.54 17.5 16.2C17.5 17.86 18.84 19.2 20.5 19.2H48L48 28.8H20.5C18.84 28.8 17.5 30.14 17.5 31.8C17.5 33.46 18.84 34.8 20.5 34.8H47.97C47.9 38.12 47.65 40.2 46.78 41.9C45.71 44 44 45.72 41.89 46.79C39.5 48 36.37 48 30.1 48L17.89 48C11.63 48 8.49 48 6.1 46.78C4 45.71 2.28 44 1.21 41.89C0 39.5 0 36.37 0 30.1L0 17.89C0 11.63 0 8.49 1.22 6.1C2.29 4 4 2.28 6.11 1.21C8.5 0 11.63 0 17.9 0Z"/></svg>
+      <span><span class="brand-name" style="color: var(--color-white)">Northfield College</span><span class="brand-by" style="color: var(--white-75)">Exams powered by Examlytic</span></span>
+    </a>
+
+    <div style="position: relative">
+      <div class="art-label rise d1">Your exam check-in</div>
+      <ol class="journey">
+        <li class="now rise d1"><span class="j-dot">1</span><span><b>Exam code</b><span class="t">You’re here</span></span></li>
+        <li class="rise d2"><span class="j-dot">2</span><span><b>Device check</b><span class="t">Camera, microphone, screen · about 1 min</span></span></li>
+        <li class="rise d3"><span class="j-dot">3</span><span><b>Rules &amp; consent</b><span class="t">See what’s monitored and agree</span></span></li>
+        <li class="rise d4"><span class="j-dot">4</span><span><b>Identity check</b><span class="t">Face check, then your ID card · if your teacher turned it on</span></span></li>
+        <li class="rise d5"><span class="j-dot">5</span><span><b>Start</b><span class="t">Fullscreen on, timer starts</span></span></li>
+      </ol>
+    </div>
+
+    <div style="position: relative" class="rise d6">
+      <div class="art-label">Have these ready</div>
+      <div class="needs">
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>Webcam</span>
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/></svg>Microphone</span>
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M15 10h3M15 14h3"/></svg>College ID card</span>
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/></svg>Chrome or Edge</span>
+      </div>
+    </div>
+
+    <div class="who rise d6">
+      <span class="avatar">RS</span>
+      <span><b style="font-size: 14px">Riya Sharma</b><br><span class="tiny" style="color: var(--white-75)">riya.sharma@northfield.edu</span></span>
+      <a href="login.html">Switch</a>
+    </div>
+  </aside>
+
+  <main class="side">
+    <div class="side-top">
+      <button class="account" aria-haspopup="menu" aria-expanded="false"><span class="avatar">RS</span><span class="name">Riya Sharma</span></button>
+    </div>
+
+    <div class="side-main">
+      <div class="entry">
+        <div class="rise d1" style="display: flex; flex-direction: column; gap: 10px">
+          <span class="pill pill-primary" style="align-self: flex-start">Step 1 of 5</span>
+          <h1 class="h1">Enter your exam code</h1>
+          <p class="muted" style="margin: 0; font-size: 17px">Your teacher shares it before the exam. It looks like <b class="mono" style="color: var(--color-black)">PHY-7K2Q</b>.</p>
+        </div>
+
+        <div class="banner banner-warning" data-when="badlink" role="alert">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>
+          <span><b>That exam link didn’t work.</b> It may be old or mistyped. Enter the code instead.</span>
+        </div>
+        <div class="banner banner-danger" data-when="limited" role="alert">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+          <span><b>Too many wrong codes.</b> Please wait 7 minutes and try again.</span>
+        </div>
+
+        <form id="code-form" class="rise d2" novalidate style="display: flex; flex-direction: column; gap: 18px">
+          <div id="otp" class="otp">
+            <label class="sr-only" for="code">Exam code, 3 letters then 4 letters or numbers</label>
+            <input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="80" aria-describedby="code-error-text" autofocus>
+            <div class="otp-boxes" aria-hidden="true">
+              <span class="otp-box"></span><span class="otp-box"></span><span class="otp-box"></span>
+              <span class="otp-dash"></span>
+              <span class="otp-box"></span><span class="otp-box"></span><span class="otp-box"></span><span class="otp-box"></span>
+            </div>
+          </div>
+          <div id="code-error" class="banner banner-danger" hidden style="padding: 10px 12px">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>
+            <span id="code-error-text"></span>
+          </div>
+          <div id="code-found" class="found" hidden>
+            <span class="tick"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg></span>
+            <span><b>Physics – Motion &amp; Forces Quiz</b><br><span class="small muted">45 minutes · Taking you to the device check…</span></span>
+          </div>
+          <div id="code-taken" class="taken" hidden role="status">
+            <div class="taken-top">
+              <span class="seal" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg></span>
+              <div>
+                <b id="taken-title">You&rsquo;ve already taken this exam</b>
+                <div class="small muted" id="taken-body" style="margin-top: 4px">Mathematics – Algebra Test 2. You submitted it on 11 Dec at 3:42 PM. Each student gets one attempt.</div>
+              </div>
+            </div>
+            <div class="taken-facts"><span id="taken-fact">Results are out</span><span>One attempt per student</span></div>
+            <div class="taken-actions">
+              <a id="taken-go" class="btn btn-primary" href="done.html?state=passed">See your result <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+              <button id="taken-reset" class="btn btn-outline" type="button">Enter a different code</button>
+            </div>
+          </div>
+          <button id="code-submit" class="btn btn-primary btn-lg btn-block" type="submit" style="height: 56px">
+            Continue
+            <svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </button>
+          <p class="tiny muted" style="margin: -6px 0 0; text-align: center">Got an exam link instead? Paste it into the boxes; that works too.</p>
+        </form>
+
+        <div class="help rise d3">
+          <div><b>Where do I find my code?</b><p>Your teacher shares it in class, by email or in your course group. Each exam has its own code.</p></div>
+          <div><b>Code not working?</b><p>Check it with your teacher. The exam may not be open yet, or it may be for another class.</p></div>
+        </div>
+
+        <p class="tiny muted" style="margin: 0; text-align: center">Mockup: try <b class="mono">PHY-7K2Q</b> (open) · <b class="mono">ENG-4M2P</b> (not open yet) · <b class="mono">MTH-8R3D</b> (already taken, results out) · <b class="mono">CHM-5T9X</b> (already taken, results later) · <b class="mono">BIO-2K7W</b> (time ran out) · <b class="mono">ABC</b> (too short) · anything else (not found)</p>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="mockbar">
+  Mockup state
+  <select data-mock-state aria-label="Mockup state">
+    <option value="normal">Normal</option>
+    <option value="badlink">Came from a broken link</option>
+    <option value="limited">Too many wrong codes</option>
+  </select>
+  <a href="index.html">All screens</a>
+</div>
+<script src="assets/app.js"></script>
+</body>
+</html>

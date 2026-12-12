@@ -1,98 +1,164 @@
 import { useParams, useNavigate, useOutletContext } from "react-router-dom";
-import { useState, useEffect } from "react";
-import { Player } from "@lottiefiles/react-lottie-player";
-import { 
-  FaGraduationCap, 
-  FaUser, 
-  FaClock, 
-  FaClipboardList, 
-  FaVideo, 
-  FaVolumeMute, 
-  FaExpand, 
-  FaBan, 
-  FaInfoCircle, 
-  FaCheckCircle,
-  FaSpinner,
-  FaArrowRight
-} from "react-icons/fa";
+import { useEffect, useState } from "react";
+import {
+  LuArrowRight,
+  LuCheck,
+  LuClipboardCopy,
+  LuClock,
+  LuListChecks,
+  LuMaximize,
+  LuMonitor,
+  LuRotateCw,
+  LuScanFace,
+  LuUndo2,
+  LuVideo,
+} from "react-icons/lu";
 import supabase from "../SupabaseClient";
-import mathAnim from "../assets/math.json";
-import csAnim from "../assets/cs.json";
-import physicsAnim from "../assets/physics.json";
-import defaultAnim from "../assets/default.json";
-import "../ExamIntro.css";
 import Loader from "../Components/common/Loader";
 import { getDisplayInstructions, resolveExamConfigFlag } from "../utils/examConfig";
-import Navbar from "../Components/common/Navbar";
 import { consentFor } from "../services/proctoring/identity";
 import { faceClient } from "../services/identityService";
-import IdentityCheck from "../Components/identity/IdentityCheck";
+import { useAuth } from "../hooks/useAuth";
+import { findTakenAttempt } from "../services/attemptAccess";
+import { Banner, Button, Modal, StatusPill, StudentShell, displayName } from "../student/ui";
+import CheckInSteps from "../student/pages/CheckInSteps";
+import IdentityCheck from "../student/pages/IdentityCheck";
+import { closingInfo, examFacts, formatCountdown } from "../student/pages/examDetails.js";
+import "../student/pages/examdetails.css";
+
+const RING = 302; // circumference of the closing ring (r = 48)
+const DONUT_R = 62;
+const DONUT_C = 2 * Math.PI * DONUT_R;
+
+const formatTime = (d) => d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+const formatDay = (d) => {
+  const today = new Date();
+  const same = d.toDateString() === today.toDateString();
+  return same ? `today at ${formatTime(d)}` : `${d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })} at ${formatTime(d)}`;
+};
+
+/** Ring of one segment per question; the first `pass` segments are dark (needed to pass). */
+function QuestionDonut({ count, pass }) {
+  const n = Math.min(count, 60);
+  const passN = pass === null ? n : Math.round((pass * n) / Math.max(count, 1));
+  const step = DONUT_C / Math.max(n, 1);
+  const gap = n > 40 ? 1.5 : n > 1 ? 3 : 0;
+  return (
+    <div className="st-ed__donut" role="img" aria-label={pass === null ? `${count} questions` : `${count} questions, ${pass} correct needed to pass`}>
+      <svg viewBox="0 0 156 156">
+        {Array.from({ length: n }, (_, i) => (
+          <circle
+            key={i}
+            className={`seg ${i < passN ? 'is-pass' : 'is-rest'}`}
+            cx="78"
+            cy="78"
+            r={DONUT_R}
+            strokeDasharray={`${Math.max(step - gap, 1)} ${DONUT_C}`}
+            strokeDashoffset={-i * step}
+            style={{ animationDelay: `${Math.min(i * 25, 900)}ms` }}
+          />
+        ))}
+      </svg>
+      <div className="st-ed__donut-mid"><b>{count}</b><span>{count === 1 ? 'question' : 'questions'}</span></div>
+    </div>
+  );
+}
+
+/** "Closes in" ring, ticking every second. */
+function ClosingRing({ exam }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const info = closingInfo({ endAt: exam.end_at, startAt: exam.start_at, durationMinutes: exam.duration_minutes, now });
+  if (!info) return null;
+  return (
+    <div className={`st-ed__closes${info.urgent ? ' is-urgent' : ''}`} role="timer" aria-label={`Time left to start: ${formatCountdown(info.secondsLeft)}`}>
+      <div className="st-ed__ring">
+        <svg viewBox="0 0 110 110" aria-hidden="true">
+          <circle className="track" cx="55" cy="55" r="48" />
+          <circle className="left" cx="55" cy="55" r="48" style={{ strokeDashoffset: RING * (1 - info.fraction) }} />
+        </svg>
+        <div className="st-ed__ring-val"><b>{formatCountdown(info.secondsLeft)}</b><span>left to start</span></div>
+      </div>
+      <div>
+        <div className="st-ed__muted" style={{ margin: 0 }}>{info.closed ? 'Closed' : 'Closes'}</div>
+        <div className="st-ed__closes-at">{formatDay(info.closesAt)}</div>
+        <div className="st-ed__closes-note">
+          {info.closed
+            ? 'This exam can no longer be started.'
+            : info.urgent
+              ? 'Start soon. Once you start, you get the full time.'
+              : exam.duration_minutes
+                ? `Once you start, you get the full ${exam.duration_minutes} min`
+                : 'Once you start, you get the full time'}
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function ExamIntro() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { exam } = useOutletContext() || {};
-  const [startingExam, setStartingExam] = useState(false);
-  const [_userProfile, setUserProfile] = useState(null);
+  const { user, profile } = useAuth();
+  const [passPercentage, setPassPercentage] = useState(null);
   const [showTechModal, setShowTechModal] = useState(false);
   // Consent (Phase 6): shown before entering; saved with its version and time.
   const [showConsent, setShowConsent] = useState(false);
   const [consentChecked, setConsentChecked] = useState(false);
   const [consentError, setConsentError] = useState('');
+  const [savingConsent, setSavingConsent] = useState(false);
   // Identity check (Phase 8a): after consent, before entering. Only when the
   // exam has the setting on and this site has a face service.
   const [showIdentity, setShowIdentity] = useState(false);
+  const [countdown, setCountdown] = useState(null); // 3, 2, 1 before the exam screen
   // Each student gets one attempt. If it's already taken, say so here
-  // instead of letting "Enter Exam Room" silently bounce to the done page.
+  // instead of letting "Start exam" silently bounce to the done page.
   const [taken, setTaken] = useState(null); // { at, status }
 
   useEffect(() => {
-    const fetchUserProfile = async () => {
-      try {
-        const { data: { user } } = await supabase.auth.getUser();
-        if (user) {
-          const { data: userData } = await supabase
-            .from('users')
-            .select('*')
-            .eq('id', user.id)
-            .maybeSingle();
-
-          setUserProfile(userData || {
-            user_name: user.email.split('@')[0],
-            email: user.email
-          });
-
-          // One attempt per exam: the server decides (get_my_attempt_access_v1,
-          // migration 20261212000100; admins, tester accounts and a retake an
-          // admin allowed may start again). The browser check below is the
-          // fallback for a database without that function.
-          const { data: access, error: accessError } = id
-            ? await supabase.rpc('get_my_attempt_access_v1', { p_exam_id: id })
-            : { data: null, error: null };
-          if (id && !accessError && access) {
-            if (!access.can_start) {
-              const last = access.attempt || {};
-              setTaken({ at: last.submitted_at || last.completed_at || last.started_at || new Date().toISOString(), status: last.status || 'completed' });
-            }
-          } else if (id && userData?.role !== 'admin' && userData?.is_tester !== true) {
-            const { data: done } = await supabase
-              .from('exam_attempts')
-              .select('submitted_at, completed_at')
-              .eq('exam_id', id)
-              .eq('student_id', user.id)
-              .or('submitted_at.not.is.null,completed_at.not.is.null,status.eq.completed')
-              .order('created_at', { ascending: false })
-              .limit(1)
-              .maybeSingle();
-            if (done) setTaken({ at: done.submitted_at || done.completed_at || new Date().toISOString(), status: 'completed' });
-          }
-        }
-      } catch (err) {
-        console.error("Error fetching user profile:", err);
-      }
-    };
-    fetchUserProfile();
+    let cancelled = false;
+    // One attempt per exam: the shared check asks the server first and falls back
+    // to the old browser check (src/services/attemptAccess.js).
+    findTakenAttempt(id)
+      .then((past) => {
+        if (!cancelled && past) setTaken({ at: past.at || new Date().toISOString(), status: past.status });
+      })
+      .catch((err) => console.error("Error checking the attempt:", err));
+    return () => { cancelled = true; };
   }, [id]);
+
+  useEffect(() => {
+    if (!id) return;
+    // pass_percentage is a readable exams column (migration 20261130000100).
+    supabase.from('exams').select('pass_percentage').eq('id', id).maybeSingle()
+      .then(({ data }) => setPassPercentage(data?.pass_percentage ?? null));
+  }, [id]);
+
+  // 3, 2, 1, then the exam screen.
+  useEffect(() => {
+    if (countdown === null) return undefined;
+    if (countdown <= 0) {
+      navigate(`/exam/${id}/attempt`);
+      return undefined;
+    }
+    const t = setTimeout(() => setCountdown((c) => c - 1), 700);
+    return () => clearTimeout(t);
+  }, [countdown, id, navigate]);
+
+  if (!exam) {
+    return <Loader fullPage message="Opening the exam" detail="Getting the exam details and rules." />;
+  }
+
+  const identityOn = faceClient.configured && resolveExamConfigFlag(exam, 'identity_check', false);
+  const webcamOn = resolveExamConfigFlag(exam, 'webcam_proctoring');
+  const consent = consentFor(identityOn);
+  const facts = examFacts({ questionCount: exam.question_count, durationMinutes: exam.duration_minutes, passPercentage });
+  const displayInstructions = getDisplayInstructions(exam.instructions); // never the ---CONFIG--- payload
+  const firstName = displayName(profile, user).split(' ')[0];
 
   const handleStart = () => {
     setConsentChecked(false);
@@ -100,24 +166,20 @@ export default function ExamIntro() {
     setShowConsent(true);
   };
 
-  const identityOn = Boolean(exam) && faceClient.configured && resolveExamConfigFlag(exam, 'identity_check', false);
-  const consent = consentFor(identityOn);
-
   const enterRoom = () => {
     setShowIdentity(false);
-    setStartingExam(true);
-    setTimeout(() => {
-      if (id) navigate(`/exam/${id}/attempt`);
-    }, 2000); // delay to show launch anim
+    setCountdown(3);
   };
 
   const acceptAndStart = async () => {
     setConsentError('');
+    setSavingConsent(true);
     const { error } = await supabase.rpc('record_exam_consent_v1', { p_exam_id: id, p_version: consent.version });
+    setSavingConsent(false);
     // A database without migration 20261208000100 has no such function:
     // let the student in rather than blocking the exam.
     if (error && error.code !== 'PGRST202' && error.code !== '42883') {
-      setConsentError('Could not save your agreement. Check your connection and try again.');
+      setConsentError('We couldn\'t save your agreement. Check your connection and try again.');
       return;
     }
     setShowConsent(false);
@@ -125,299 +187,211 @@ export default function ExamIntro() {
     else enterRoom();
   };
 
-  const subjectLotties = {
-    Math: mathAnim,
-    CS: csAnim,
-    ComputerScience: csAnim,
-    Physics: physicsAnim,
-  };
+  const takenText = taken && (taken.status === 'expired'
+    ? { tone: 'warning', title: 'Your time ran out', body: `You started this exam on ${new Date(taken.at).toLocaleString()}, and the time ran out before it was submitted. If something went wrong (a power cut, a crash), ask your teacher: they can allow a retake.` }
+    : taken.status === 'terminated'
+      ? { tone: 'warning', title: 'Your proctor ended this exam', body: `It was ended on ${new Date(taken.at).toLocaleString()}. Ask your teacher if you think this was a mistake.` }
+      : { tone: 'success', title: 'You already submitted this exam', body: `on ${new Date(taken.at).toLocaleString()}. Each student gets one attempt.` });
 
-  const lottieToShow = subjectLotties[exam?.subject] || defaultAnim;
+  const statusPill = !taken
+    ? <StatusPill tone="success" dot>Open now</StatusPill>
+    : taken.status === 'completed'
+      ? <StatusPill tone="neutral">Submitted</StatusPill>
+      : <StatusPill tone="warning">{taken.status === 'expired' ? 'Time ran out' : 'Ended'}</StatusPill>;
 
-  if (!exam) {
-    return <Loader fullPage message="Loading assessment details..." />;
-  }
-
-  const instructorName = exam.instructor_name || 'Dr. Aris Thorne';
-  const totalQuestions = exam.question_count ?? exam.questions?.length ?? 0;
-
-  // Issue #4: never surface the embedded `---CONFIG---` payload to candidates.
-  const displayInstructions = getDisplayInstructions(exam.instructions);
+  const rules = [
+    { Icon: LuVideo, title: 'Camera and microphone', text: webcamOn ? 'Recorded for the whole exam. The camera also notes things like a phone or another person in view.' : 'Recorded for the whole exam.' },
+    { Icon: LuMonitor, title: 'Your entire screen', text: 'Shared and recorded.' },
+    { Icon: LuMaximize, title: 'Fullscreen and tabs', text: 'Leaving fullscreen or switching to other tabs and apps is recorded.' },
+    { Icon: LuClipboardCopy, title: 'Copy and paste', text: 'Text you copy or paste is recorded.' },
+    identityOn && { Icon: LuScanFace, title: 'Identity check', text: 'Before you start: a short face check, then a photo of your college ID card. Both are compared with the photo your college has on file. Quiet face checks continue during the exam.' },
+    { Icon: LuUndo2, title: 'Back button', text: 'Pressing Back submits your exam, so don\'t.' },
+  ].filter(Boolean);
 
   return (
-    <div className="exam-page">
-      {/* Top Navbar */}
-      <Navbar />
-
-      {/* Main Content Area */}
-      <main className="exam-main-content">
-        {/* Breadcrumbs */}
-        <div className="breadcrumbs">
-          <span>Institutions</span>
-          <span className="breadcrumb-divider">&gt;</span>
-          <span>{exam.subject || 'Computer Science'}</span>
-          <span className="breadcrumb-divider">&gt;</span>
-          <span className="breadcrumb-active">{exam.code || (exam.id ? exam.id.slice(0, 5).toUpperCase() : '')}</span>
-        </div>
-
-        {/* Title Section */}
-        <div className="exam-header-wrapper">
-          <div className="exam-header-titles">
-            <h1>{exam.title || 'Advanced Neural Networks —'}</h1>
-            <h1 className="blue-title-accent">Midterm Assessment</h1>
+    <StudentShell nav={<CheckInSteps current="rules" identity={identityOn} />}>
+      <section className="st-ed__hero st-ed__in">
+        <div className="st-ed__title">
+          <div className="st-ed__pills">
+            {exam.subject && <StatusPill tone="primary">{exam.subject}</StatusPill>}
+            {exam.code && <StatusPill tone="neutral">{exam.code}</StatusPill>}
+            {statusPill}
           </div>
-        </div>
-
-        {/* Grid Layout */}
-        <div className="exam-dashboard-grid">
-          {/* Column 1: Subject Details */}
-          <div className="grid-col-1">
-            <div className="details-card">
-              <h3 className="card-section-label">SUBJECT DETAILS</h3>
-              <div className="detail-item">
-                <div className="detail-icon-wrapper"><FaGraduationCap /></div>
-                <div className="detail-texts">
-                  <div className="detail-label">Course</div>
-                  <div className="detail-value">{exam.subject || 'Neural Architectures'}</div>
-                </div>
-              </div>
-              <div className="detail-item">
-                <div className="detail-icon-wrapper"><FaClock /></div>
-                <div className="detail-texts">
-                  <div className="detail-label">Duration</div>
-                  <div className="detail-value">{exam.duration_minutes || 120} Minutes</div>
-                </div>
-              </div>
-              <div className="detail-item">
-                <div className="detail-icon-wrapper"><FaClipboardList /></div>
-                <div className="detail-texts">
-                  <div className="detail-label">Format</div>
-                  <div className="detail-value">{totalQuestions} MCQs</div>
-                </div>
-              </div>
+          <h1>{exam.title || 'Untitled exam'}</h1>
+          <div className="st-ed__meta">
+            <div className="st-ed__meta-item">
+              <LuClock aria-hidden="true" />
+              <div><b>{exam.duration_minutes ? `${exam.duration_minutes} min` : 'No time limit set'}</b><span>Your time once you start</span></div>
             </div>
-
-            {/* Lottie Card */}
-            <div className="session-lottie-card">
-              <div className="lottie-header-bar">
-                <span>Examlytic Exam Introduction</span>
-              </div>
-              <div className="lottie-box-wrapper">
-                <Player autoplay loop src={lottieToShow} style={{ height: 180, width: 180 }} />
-              </div>
+            <div className="st-ed__meta-item">
+              <LuListChecks aria-hidden="true" />
+              <div><b>{facts.count} {facts.count === 1 ? 'question' : 'questions'}</b><span>Each counts the same</span></div>
             </div>
-          </div>
-
-          {/* Column 2: Assessment Overview & Quotes */}
-          <div className="grid-col-2">
-            <div className="overview-card">
-              <h2>Assessment Overview</h2>
-              <div className="overview-text-content">
-                {displayInstructions ? (
-                  displayInstructions.split('\n').map((para, i) => (
-                    <p key={i}>{para}</p>
-                  ))
-                ) : (
-                  <>
-                    <p>
-                      This midterm examination evaluates your grasp of foundational and advanced deep learning architectures. 
-                      Candidates are expected to demonstrate proficiency in identifying spatial hierarchies within <strong>Convolutional Neural Networks (CNNs)</strong> and 
-                      managing sequential dependencies in <strong>Recurrent Neural Networks (RNNs)</strong>.
-                    </p>
-                    <p>
-                      Specific emphasis will be placed on the mathematical derivation of <strong>Gradient Descent</strong> and the mitigation of 
-                      vanishing/exploding gradients through normalization techniques.
-                    </p>
-                  </>
-                )}
-              </div>
-
-              <div className="quote-block">
-                <div className="quote-border-line"></div>
-                <div className="quote-content">
-                  <p className="quote-text">
-                    "The beauty of a neural network lies not in its complexity, but in its ability to discover structure 
-                    within chaos. Approach each problem as a layer of learning."
-                  </p>
-                  <span className="quote-author">— {instructorName}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Column 3: Security Policy */}
-          <div className="grid-col-3">
-            <div className="security-card">
-              <div className="security-card-header">
-                <h2>Security Policy</h2>
-                <span className="security-badge">High Security</span>
-              </div>
-
-              <div className="security-policies-list">
-                <div className="policy-item">
-                  <div className="policy-icon-box"><FaVideo /></div>
-                  <div className="policy-details">
-                    <h4>Active Monitoring</h4>
-                    <p>Webcam and microphone must remain on at all times.</p>
-                  </div>
-                </div>
-
-                <div className="policy-item">
-                  <div className="policy-icon-box"><FaVolumeMute /></div>
-                  <div className="policy-details">
-                    <h4>Quiet Environment</h4>
-                    <p>Ensure no secondary noise or human presence is detected.</p>
-                  </div>
-                </div>
-
-                <div className="policy-item">
-                  <div className="policy-icon-box"><FaExpand /></div>
-                  <div className="policy-details">
-                    <h4>Tab Lockdown</h4>
-                    <p>Switching tabs or windows will trigger an automatic flag.</p>
-                  </div>
-                </div>
-
-                <div className="policy-item">
-                  <div className="policy-icon-box"><FaBan /></div>
-                  <div className="policy-details">
-                    <h4>Restricted Materials</h4>
-                    <p>No physical notes, secondary devices, or AI tools allowed.</p>
-                  </div>
-                </div>
-              </div>
+            <div className="st-ed__meta-item">
+              <LuRotateCw aria-hidden="true" />
+              <div><b>One attempt</b><span>Can&rsquo;t be restarted</span></div>
             </div>
           </div>
         </div>
-      </main>
+        {!taken && exam.end_at && <ClosingRing exam={exam} />}
+      </section>
 
-      {/* Action Footer Bar */}
-      <footer className="exam-action-footer">
-        <div className="footer-left-warning">
-          <FaInfoCircle className="info-icon" />
-          <span>
-            Ensure your <strong>system hardware acceleration</strong> is enabled and you have a stable 5Mbps connection.
-          </span>
-        </div>
-        <div className="footer-right-buttons">
-          <button className="btn-view-tech" onClick={() => setShowTechModal(true)}>
-            View Technical Requirements
-          </button>
-          
-          {taken ? (
-            <>
-              <span style={{ fontSize: 14, color: '#475569', alignSelf: 'center' }}>
-                {taken.status === 'expired'
-                  ? `You started this exam on ${new Date(taken.at).toLocaleString()}, and the time ran out before it was submitted.`
-                  : taken.status === 'terminated'
-                    ? `Your proctor ended this exam on ${new Date(taken.at).toLocaleString()}.`
-                    : `You already submitted this exam on ${new Date(taken.at).toLocaleString()}.`}
-              </span>
-              <button
-                className="btn-enter-room active"
-                onClick={() => navigate(`/exam/${id}/done`, { state: { examId: id, alreadySubmitted: true, attemptStatus: taken.status } })}
-              >
-                {taken.status === 'completed' ? 'View submission' : 'View details'}
-                <FaArrowRight className="arrow-icon" />
-              </button>
-            </>
-          ) : startingExam ? (
-            <button className="btn-enter-room active loading-btn" disabled>
-              <FaSpinner className="spin mr-2" />
-              Entering Room...
-            </button>
-          ) : (
-            <button className="btn-enter-room active" onClick={handleStart}>
-              Enter Exam Room
-              <FaArrowRight className="arrow-icon" />
-            </button>
+      <div className="st-ed__cols">
+        <div className="st-ed__stack">
+          {facts.count > 0 && (
+            <section className="st-ed__card st-ed__in d1" aria-labelledby="ed-q">
+              <div className="st-ed__card-head">
+                <h2 id="ed-q">What&rsquo;s in the exam</h2>
+                <span>Answers save as you go</span>
+              </div>
+              <div className="st-ed__chart">
+                <QuestionDonut count={facts.count} pass={facts.passCount} />
+                <div className="st-ed__legend">
+                  {facts.passCount !== null && (
+                    <div className="st-ed__legend-row">
+                      <i style={{ background: 'var(--color-primary)' }} />
+                      <div><b>Pass mark</b><span>{facts.passCount} of {facts.count} correct</span></div>
+                      <strong>{facts.passPercent}%</strong>
+                    </div>
+                  )}
+                  <div className="st-ed__legend-row">
+                    <i style={{ background: facts.passCount !== null ? 'var(--color-primary-20)' : 'var(--color-primary)' }} />
+                    <div><b>Every question counts the same</b><span>Answer all of them; there&rsquo;s no penalty for a wrong answer</span></div>
+                    <strong>{facts.count}</strong>
+                  </div>
+                  {facts.perQuestion && (
+                    <div className="st-ed__legend-row">
+                      <i style={{ background: 'transparent' }} />
+                      <div><b>Time per question</b><span>{exam.duration_minutes} min for {facts.count} questions</span></div>
+                      <strong>{facts.perQuestion}</strong>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </section>
           )}
-        </div>
-      </footer>
 
-      {/* Consent before the exam */}
-      {showConsent && (
-        <div className="tech-modal-overlay" onClick={() => setShowConsent(false)}>
-          <div className="tech-modal-content" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="consent-title">
-            <div className="tech-modal-header">
-              <h3 id="consent-title">Before you start</h3>
-              <button className="close-modal-btn" onClick={() => setShowConsent(false)} aria-label="Close">&times;</button>
+          <section className="st-ed__card st-ed__in d2" aria-labelledby="ed-i">
+            <h2 id="ed-i" style={{ marginBottom: 14 }}>Instructions from your teacher</h2>
+            <div className="st-ed__prose">
+              {displayInstructions
+                ? displayInstructions.split('\n').filter((p) => p.trim()).map((para, i) => <p key={i}>{para}</p>)
+                : <p>Your teacher hasn&rsquo;t added instructions for this exam.</p>}
             </div>
-            <div className="tech-modal-body">
-              <div className="req-section">
-                <h4>What this exam records</h4>
+            <div className="st-ed__divider">
+              <h3>Before you start</h3>
+              <div className="st-ed__prose">
                 <ul>
-                  {consent.items.map((item) => (
-                    <li key={item}>{item}</li>
-                  ))}
+                  <li>Sit somewhere quiet and well lit, facing the camera.</li>
+                  <li>Close other apps and tabs. Keep your phone out of reach.</li>
+                  <li>Your answers save as you go. If your connection drops, open the exam again: the timer keeps running.</li>
                 </ul>
               </div>
-              <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', cursor: 'pointer', fontSize: 14, color: '#1e293b' }}>
-                <input
-                  type="checkbox"
-                  checked={consentChecked}
-                  onChange={(e) => setConsentChecked(e.target.checked)}
-                  style={{ marginTop: 3 }}
-                />
-                <span>I understand and agree to be monitored this way during this exam.</span>
-              </label>
-              {consentError && <p style={{ color: '#dc2626', fontSize: 13, marginTop: 10 }}>{consentError}</p>}
             </div>
-            <div className="tech-modal-footer">
-              <button className="btn-close-modal-footer" onClick={() => setShowConsent(false)}>Cancel</button>
-              <button className="btn-enter-room active" disabled={!consentChecked} style={{ opacity: consentChecked ? 1 : 0.5 }} onClick={acceptAndStart}>
-                Agree and enter
-                <FaArrowRight className="arrow-icon" />
-              </button>
-            </div>
-          </div>
+            <Button variant="ghost" size="sm" onClick={() => setShowTechModal(true)} style={{ marginTop: 14, paddingLeft: 0 }}>
+              Technical requirements <LuArrowRight aria-hidden="true" />
+            </Button>
+          </section>
         </div>
-      )}
+
+        <aside className="st-ed__side">
+          <section className="st-ed__card st-ed__in d2" aria-labelledby="ed-m">
+            <h2 id="ed-m">What&rsquo;s monitored in this exam</h2>
+            <p className="st-ed__muted">Set by your teacher. Nothing is decided automatically: your teacher reviews anything noted.</p>
+            <ul className="st-ed__rules">
+              {rules.map((rule) => {
+                const Icon = rule.Icon;
+                return (
+                  <li key={rule.title}>
+                    <span className="st-ed__rule-icon"><Icon aria-hidden="true" /></span>
+                    <div><b>{rule.title}</b><p>{rule.text}</p></div>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+
+          <section className="st-ed__card st-ed__in d3 st-ed__start">
+            {taken ? (
+              <>
+                <Banner tone={takenText.tone} title={takenText.title}>{takenText.body}</Banner>
+                <Button
+                  variant="outline"
+                  block
+                  onClick={() => navigate(`/exam/${id}/done`, { state: { examId: id, alreadySubmitted: true, attemptStatus: taken.status } })}
+                >
+                  {taken.status === 'completed' ? 'View submission' : 'View details'}
+                </Button>
+              </>
+            ) : (
+              <>
+                <div>
+                  <h2>Ready when you are</h2>
+                  <p>The timer starts when the first question appears.</p>
+                </div>
+                <Button size="lg" block onClick={handleStart} loading={countdown !== null} disabled={countdown !== null}>
+                  Start exam <LuArrowRight aria-hidden="true" />
+                </Button>
+              </>
+            )}
+          </section>
+        </aside>
+      </div>
+
+      <Modal
+        open={showConsent}
+        onClose={() => setShowConsent(false)}
+        title="Before you begin"
+        description="Please read what happens during this exam."
+        width={560}
+        footer={(
+          <>
+            <Button variant="outline" onClick={() => setShowConsent(false)}>Not yet</Button>
+            <Button onClick={acceptAndStart} disabled={!consentChecked} loading={savingConsent}>
+              I agree, continue
+            </Button>
+          </>
+        )}
+      >
+        <ul className="st-ed__consent">
+          {consent.items.map((item) => (
+            <li key={item}><LuCheck aria-hidden="true" />{item}</li>
+          ))}
+        </ul>
+        <label className="st-ed__agree">
+          <input type="checkbox" checked={consentChecked} onChange={(e) => setConsentChecked(e.target.checked)} data-autofocus />
+          <span><b>I understand and agree.</b> I&rsquo;ll take this exam on my own, without notes, other people or other devices.</span>
+        </label>
+        {consentError && <div style={{ marginTop: 12 }}><Banner tone="danger">{consentError}</Banner></div>}
+      </Modal>
 
       {showIdentity && (
-        <IdentityCheck examId={id} onFinish={enterRoom} onCancel={() => setShowIdentity(false)} />
+        <IdentityCheck examId={id} name={firstName} onFinish={enterRoom} onCancel={() => setShowIdentity(false)} />
       )}
 
-      {/* Technical Requirements Modal */}
-      {showTechModal && (
-        <div className="tech-modal-overlay" onClick={() => setShowTechModal(false)}>
-          <div className="tech-modal-content" onClick={(e) => e.stopPropagation()}>
-            <div className="tech-modal-header">
-              <h3>Technical Requirements</h3>
-              <button className="close-modal-btn" onClick={() => setShowTechModal(false)}>&times;</button>
-            </div>
-            <div className="tech-modal-body">
-              <div className="req-section">
-                <h4>System Hardware Requirements</h4>
-                <ul>
-                  <li><strong>Webcam:</strong> Built-in or external camera (minimum 720p resolution) with permissions enabled.</li>
-                  <li><strong>Microphone:</strong> Functional audio recording device with permissions enabled.</li>
-                  <li><strong>Monitor:</strong> Minimum screen resolution of 1024x768. Multiple monitors are strictly prohibited.</li>
-                </ul>
-              </div>
-              <div className="req-section">
-                <h4>Software & Browser Compatibility</h4>
-                <ul>
-                  <li><strong>Browser:</strong> Latest version of Google Chrome, Mozilla Firefox, or Microsoft Edge.</li>
-                  <li><strong>Permissions:</strong> Display Capture and entire screen sharing permission must be active.</li>
-                  <li><strong>Hardware Acceleration:</strong> Must be enabled in browser advanced settings for stability.</li>
-                </ul>
-              </div>
-              <div className="req-section">
-                <h4>Network & Testing Environment</h4>
-                <ul>
-                  <li><strong>Internet Speed:</strong> Minimum 5 Mbps upload/download connection. Wired or close Wi-Fi recommended.</li>
-                  <li><strong>Testing Environment:</strong> Private, well-lit room. Muted background with no other occupants.</li>
-                  <li><strong>Prohibited Materials:</strong> No secondary monitors, notebooks, mobile devices, or AI tools.</li>
-                </ul>
-              </div>
-            </div>
-            <div className="tech-modal-footer">
-              <button className="btn-close-modal-footer" onClick={() => setShowTechModal(false)}>Close</button>
-            </div>
-          </div>
+      <Modal open={countdown !== null} onClose={() => {}} dismissible={false} title="Starting your exam" description="The timer starts when the first question appears." width={420}>
+        <div className="st-ed__count" aria-live="assertive">
+          <b key={countdown}>{countdown > 0 ? countdown : 'Go'}</b>
         </div>
-      )}
-    </div>
+      </Modal>
+
+      <Modal
+        open={showTechModal}
+        onClose={() => setShowTechModal(false)}
+        title="Technical requirements"
+        description="What this exam needs from your computer."
+        footer={<Button onClick={() => setShowTechModal(false)} data-autofocus>Got it</Button>}
+      >
+        <div className="st-ed__prose">
+          <ul>
+            <li>A laptop or desktop computer: phones and tablets aren&rsquo;t supported.</li>
+            <li>Google Chrome or Microsoft Edge, up to date.</li>
+            <li>A working webcam and microphone, allowed for this site.</li>
+            <li>Permission to share your entire screen.</li>
+            <li>A steady internet connection for the whole exam.</li>
+          </ul>
+        </div>
+      </Modal>
+    </StudentShell>
   );
 }

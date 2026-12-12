@@ -1,3 +1,4 @@
+import { lazy, Suspense } from "react";
 import { Routes, Route, Navigate, useLocation, useParams } from "react-router-dom";
 import { ToastContainer } from "react-toastify";
 import { useAuth } from "./hooks/useAuth";
@@ -17,6 +18,9 @@ import Loader from "./Components/common/Loader";
 import AdminV2Routes from "./admin-v2/AdminV2Routes";
 import Landing from "./landing/Landing";
 
+// Student UI kit gallery (student redesign, Phase 0). Development builds only.
+const StudentUiGallery = import.meta.env.DEV ? lazy(() => import("./student/dev/UiGallery")) : null;
+
 /**
  * Route protection wrapper:
  * - Shows loading state during initial session & role discovery
@@ -28,7 +32,7 @@ function ProtectedRoute({ children, requiredRole }) {
   const location = useLocation();
 
   if (loading) {
-    return <Loader fullPage message="Authenticating session..." />;
+    return <Loader fullPage message="Signing you in" />;
   }
 
   if (!user) {
@@ -58,7 +62,7 @@ function App() {
   const { user, role, loading } = useAuth();
 
   if (loading) {
-    return <Loader fullPage message="Loading application..." />;
+    return <Loader fullPage message="Loading Examlytic" />;
   }
 
   return (
@@ -69,6 +73,17 @@ function App() {
 
       {/* Public landing page. Preview route while it's being built; `/` switches to it at the end. */}
       <Route path="/landing" element={<Landing />} />
+
+      {StudentUiGallery && (
+        <Route
+          path="/dev/student-ui"
+          element={
+            <Suspense fallback={<Loader fullPage message="Loading" />}>
+              <StudentUiGallery />
+            </Suspense>
+          }
+        />
+      )}
 
       {/* Common Exam Routes (Accessible by authenticated users) */}
       <Route

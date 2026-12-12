@@ -1,0 +1,41 @@
+/* The teal brand panel shared by the sign-in and exam code pages. */
+.student .st-panel {
+  position: relative;
+  overflow: hidden;
+  color: var(--color-white);
+  background-color: var(--color-primary);
+  background-image: radial-gradient(rgb(255 255 255 / 0.09) 1px, transparent 1px);
+  background-size: 22px 22px;
+  display: flex;
+  flex-direction: column;
+}
+.student .st-panel > * { position: relative; }
+.student .st-panel > .st-panel__rings { position: absolute; right: -180px; bottom: -170px; pointer-events: none; }
+.st-panel__rings .breathe { transform-origin: 280px 280px; animation: st-panel-breathe 6s ease-in-out infinite; }
+.st-panel__rings .orbit-a { transform-origin: 280px 280px; animation: st-panel-orbit 18s linear infinite; }
+.st-panel__rings .orbit-b { transform-origin: 280px 280px; animation: st-panel-orbit 30s linear infinite reverse; }
+
+.student .st-panel__brand { display: flex; align-items: center; gap: var(--space-3); }
+.student .st-panel__brand img { height: 36px; width: auto; max-width: 140px; object-fit: contain; border-radius: var(--radius-md); background: var(--color-white); padding: 4px; }
+.student .st-panel__brand-name { display: block; font-size: var(--fs-h3); font-weight: var(--fw-semibold); }
+.student .st-panel__brand-by { display: block; font-size: var(--fs-body-3); color: rgb(255 255 255 / 0.75); }
+
+/* Entrance: items rise in turn (add .st-in and .d1–.d6) */
+.student .st-in { animation: st-panel-rise 0.6s var(--ease) both; }
+.student .st-in.d1 { animation-delay: 0.06s; }
+.student .st-in.d2 { animation-delay: 0.12s; }
+.student .st-in.d3 { animation-delay: 0.18s; }
+.student .st-in.d4 { animation-delay: 0.24s; }
+.student .st-in.d5 { animation-delay: 0.30s; }
+.student .st-in.d6 { animation-delay: 0.36s; }
+
+@keyframes st-panel-rise { from { opacity: 0; transform: translateY(12px); } }
+@keyframes st-panel-orbit { to { transform: rotate(360deg); } }
+@keyframes st-panel-breathe { 0%, 100% { opacity: 0.6; transform: scale(1); } 50% { opacity: 1; transform: scale(1.04); } }
+
+@media (max-width: 960px) {
+  .student .st-panel > .st-panel__rings { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .student .st-in, .st-panel__rings * { animation: none !important; }
+}

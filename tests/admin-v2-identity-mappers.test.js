@@ -106,6 +106,18 @@ describe('Identity section: summary', () => {
     assert.match(v.photos.find((p) => p.key === 'id').caption, /Check the card yourself/);
   });
 
+  it('ID card caption: compares the card with the reference photo', () => {
+    const caption = (idCard) => mapIdentity({
+      identity_check: true,
+      reference: null,
+      checks: [start({ id_card_path: 'checks/s-id.jpg', details: { id_card: idCard } })],
+    }).photos.find((p) => p.key === 'id').caption;
+    assert.match(caption({ faces: 2, has_reference: true, card_vs_reference: 0.62 }), /looks like the reference photo \(0\.62\)/);
+    assert.match(caption({ faces: 2, has_reference: true, card_vs_reference: 0.1 }), /Check the card yourself/);
+    assert.equal(caption({ faces: 2, has_reference: false }), 'No reference photo to compare the card with');
+    assert.equal(caption({ faces: 1, has_reference: true }), "The card's photo wasn't found");
+  });
+
   it('helpers', () => {
     assert.equal(formatOffset(754), '12:34');
     assert.equal(formatOffset(3725), '1:02:05');

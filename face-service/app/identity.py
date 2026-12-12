@@ -113,24 +113,23 @@ def analyze_start(
 
 def analyze_id_card(
     image: np.ndarray,
-    live_embedding: Optional[np.ndarray],
+    reference: Optional[np.ndarray],
     det: YuNetDetector,
     rec: SFaceRecognizer,
 ) -> Dict[str, Any]:
-    """The photo of the student holding the ID card: the biggest face is the person,
-    the next one is (usually) the card. Both comparisons are hints for the reviewer,
-    who sees the photo; a printed card face is small, so a low score proves nothing."""
+    """The photo of the student holding the ID card next to their face: the biggest
+    face is the person, the next one is (usually) the card. The card's face is
+    compared with the saved reference photo only (agreed 11 Dec 2026). It is a hint
+    for the reviewer, who sees the photo: a printed card face is small, so a low
+    score proves nothing and never raises a flag."""
     faces = sorted(det.detect_faces(image), key=lambda f: f.bbox.width * f.bbox.height, reverse=True)
-    out: Dict[str, Any] = {"faces": len(faces)}
-    if not faces:
+    out: Dict[str, Any] = {"faces": len(faces), "has_reference": reference is not None}
+    if len(faces) < 2:
         return out
-    holder = rec.extract_embedding(image, faces[0])
-    if live_embedding is not None:
-        out["holder_vs_check"] = round(cosine_similarity(holder, live_embedding), 4)
-    if len(faces) >= 2:
-        card = faces[1]
-        out["card_face_px"] = round(float(min(card.bbox.width, card.bbox.height)), 1)
-        out["card_vs_holder"] = round(cosine_similarity(rec.extract_embedding(image, card), holder), 4)
+    card = faces[1]
+    out["card_face_px"] = round(float(min(card.bbox.width, card.bbox.height)), 1)
+    if reference is not None:
+        out["card_vs_reference"] = round(cosine_similarity(rec.extract_embedding(image, card), reference), 4)
     return out
 
 

@@ -22,7 +22,7 @@ describe('identity checks: consent', () => {
     assert.match(id.items[1], /ID card/);
     assert.match(id.items[1], /90 days/);
     assert.match(id.items[1], /never stops your exam/);
-    assert.equal(id.version, `${CONSENT_VERSION}+id`);
+    assert.equal(id.version, `${CONSENT_VERSION}+id2`);
     assert.ok(id.version.length <= 40, 'record_exam_consent_v1 keeps 40 characters');
   });
 });
@@ -109,4 +109,20 @@ describe('identity checks: the face service client', () => {
     const odd = createFaceClient({ baseUrl: 'https://f', getToken: async () => 'x', fetchImpl: fakeFetch(502, null) });
     await assert.rejects(odd.challenge('e'), { code: 'HTTP_502' });
   });
+});
+
+it('the ID card goes to /v1/identity/id-card with its face check id', async () => {
+  const calls = [];
+  const client = createFaceClient({
+    baseUrl: 'https://face.example',
+    getToken: async () => 'tok',
+    fetchImpl: async (url, init) => {
+      calls.push({ url, body: JSON.parse(init.body) });
+      return { ok: true, json: async () => ({ saved: true, message: 'Your ID card photo is saved.' }) };
+    },
+  });
+  const res = await client.idCard({ examId: 'e1', checkId: 'c1', idCard: 'b64' });
+  assert.equal(res.saved, true);
+  assert.equal(calls[0].url, 'https://face.example/v1/identity/id-card');
+  assert.deepEqual(calls[0].body, { exam_id: 'e1', check_id: 'c1', id_card: 'b64' });
 });

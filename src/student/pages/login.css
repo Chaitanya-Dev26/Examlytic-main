@@ -1,0 +1,71 @@
+/* Sign-in page (Phase 2a). Approved design: ui-mockups/login.html. */
+.student.st-login {
+  min-height: 100vh;
+  display: flex;
+  flex-wrap: wrap;
+}
+
+/* ---- Brand panel (shared look: brand-panel.css) ---- */
+.student .st-login__art {
+  flex: 1 1 520px;
+  padding: var(--space-12) 56px;
+  justify-content: space-between;
+  gap: var(--space-12);
+}
+
+.st-login__pitch { display: flex; flex-direction: column; gap: 28px; }
+.st-login__pitch h1 { margin: 0; max-width: 460px; font-size: 44px; line-height: 1.1; font-weight: var(--fw-medium); letter-spacing: var(--ls-heading); }
+.st-login__pitch p { margin: 0; max-width: 440px; font-size: var(--fs-h3); line-height: 1.55; color: rgb(255 255 255 / 0.82); }
+.st-login__steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.st-login__steps li { display: flex; align-items: center; gap: 14px; font-size: var(--fs-body-1); }
+.st-login__num {
+  width: 32px; height: 32px; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 50%; border: 1px solid rgb(255 255 255 / 0.35);
+  font-size: 13px; font-weight: var(--fw-semibold);
+}
+.st-login__copy { font-size: var(--fs-body-3); color: rgb(255 255 255 / 0.75); }
+
+/* ---- Sign-in side ---- */
+.st-login__side { flex: 1 1 520px; display: flex; align-items: center; justify-content: center; padding: var(--space-12) var(--space-6); }
+.st-login__card {
+  width: 100%; max-width: 420px;
+  padding: var(--space-10);
+  display: flex; flex-direction: column; gap: var(--space-6);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  box-shadow: var(--shadow-lg);
+}
+.st-login__card h2 { margin: 0; font-size: var(--fs-h2); font-weight: var(--fw-medium); color: var(--text-heading); letter-spacing: var(--ls-heading); }
+.st-login__card p { margin: var(--space-2) 0 0; font-size: 15px; color: var(--text-secondary); }
+
+.st-login__google {
+  height: 54px;
+  display: flex; align-items: center; justify-content: center; gap: var(--space-3);
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-strong);
+  background: var(--color-white);
+  font: inherit; font-size: 15px; font-weight: var(--fw-semibold); color: var(--text);
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease), border-color var(--dur-fast), box-shadow var(--dur) var(--ease);
+}
+.st-login__google:hover:not(:disabled) { border-color: var(--color-gray-400); box-shadow: var(--shadow-md); transform: translateY(-1px); }
+.st-login__google:disabled { cursor: progress; color: var(--text-secondary); font-weight: var(--fw-medium); }
+.st-login__google svg { width: 20px; height: 20px; }
+
+.st-login__note {
+  display: flex; align-items: center; gap: 10px;
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--border);
+  font-size: 13px; color: var(--text-secondary);
+}
+.st-login__note svg { color: var(--color-primary); flex: none; }
+
+.st-login__checking { display: flex; align-items: center; justify-content: center; gap: var(--space-3); color: var(--text-secondary); font-size: var(--fs-body-2); }
+
+@media (max-width: 720px) {
+  .student .st-login__art { padding: var(--space-8) var(--space-6); gap: 28px; }
+  .st-login__pitch h1 { font-size: var(--fs-h1); }
+  .st-login__card { padding: 28px; }
+}
