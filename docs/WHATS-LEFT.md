@@ -11,6 +11,16 @@ Last updated: 2 December 2026.
 
 ---
 
+## Sign-in is roster only (built 12 Dec 2026, not live until these steps are done)
+Before this, any Google account could sign in. Now only admins, tester accounts, emails on the student roster and admin invites can (migration `20261215000100_sign_in_roster_only.sql`).
+1. Trial-run it (rolled back): `psql "service=examlytic" -X -f supabase/sql-tests/26_sign_in_roster_only.test.sql`. Every line should say PASS.
+2. Apply the migration (SQL editor or `supabase db push`).
+3. Supabase dashboard → Authentication → Hooks: set **Before User Created** to `public.examlytic_before_user_created_hook` and **Customize Access Token (JWT) Claims** to `public.examlytic_custom_access_token_hook` (Postgres). If an access token hook is already set, merge the check into it.
+4. Check that every real student is on the roster (Students page). Anyone not on it is now blocked until added.
+5. Test: an unlisted Google account is refused with "You can't sign in with this account."; a roster student and an admin still get in.
+
+---
+
 ## 0. Known bugs
 The owner's bug list (proctoring accuracy, flag times, lockdown, research gaps) is in **`docs/ISSUES.md`**.
 

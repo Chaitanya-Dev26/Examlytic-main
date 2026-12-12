@@ -1,6 +1,38 @@
 import { useEffect, useState, useCallback, useMemo } from 'react';
 import supabase from '../SupabaseClient';
 import { AuthContext } from './AuthContext';
+import { isMissingFunctionError } from '../services/grading';
+import { DENIED_KEY, deniedFromUrl, notRegisteredMessage } from '../student/pages/signInAccess.js';
+
+// Google sends errors back in the URL (e.g. the server refused an account that
+// isn't on the roster). Keep them before the router redirects to /login.
+if (typeof window !== 'undefined') {
+  const denied = deniedFromUrl(window.location.search, window.location.hash);
+  if (denied) {
+    try { sessionStorage.setItem(DENIED_KEY, JSON.stringify(denied)); } catch { /* storage off */ }
+  }
+}
+
+/**
+ * Sign-in is roster only (migration 20261215000100). The server already refuses
+ * unlisted accounts; this asks again so an account that still has a session
+ * (hooks not enabled yet, or added before the rule) is signed out with a clear
+ * message. An older database without the function, or a network error, lets the
+ * person through: the server-side checks still apply.
+ */
+async function signInAllowed() {
+  try {
+    const { data, error } = await supabase.rpc('examlytic_my_sign_in_access_v1');
+    if (error) {
+      if (!isMissingFunctionError(error)) console.warn('[AuthContext] Sign-in access check failed:', error.message);
+      return { allowed: true };
+    }
+    return { allowed: data?.allowed !== false, email: data?.email || '' };
+  } catch (err) {
+    console.warn('[AuthContext] Sign-in access check failed:', err);
+    return { allowed: true };
+  }
+}
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
@@ -84,6 +116,22 @@ export const AuthProvider = ({ children }) => {
     }
   }, []);
 
+  // Not on the roster: remember why, sign out, and let /login explain it.
+  const refuseIfNotAllowed = useCallback(async (authUser) => {
+    const access = await signInAllowed();
+    if (access.allowed) return false;
+    try {
+      sessionStorage.setItem(DENIED_KEY, JSON.stringify(notRegisteredMessage(access.email || authUser?.email || '')));
+    } catch { /* storage off */ }
+    // Deferred: auth methods must not run inside onAuthStateChange (supabase-js lock).
+    setTimeout(() => { supabase.auth.signOut().catch(() => {}); }, 0);
+    setUser(null);
+    setSession(null);
+    setRole(null);
+    setProfile(null);
+    return true;
+  }, []);
+
   const refreshSession = useCallback(async () => {
     try {
       const { data: { session: currentSession } } = await supabase.auth.getSession();
@@ -91,6 +139,7 @@ export const AuthProvider = ({ children }) => {
       setUser(currentSession?.user || null);
 
       if (currentSession?.user) {
+        if (await refuseIfNotAllowed(currentSession.user)) return;
         await fetchUserProfile(currentSession.user);
       } else {
         setRole(null);
@@ -99,7 +148,7 @@ export const AuthProvider = ({ children }) => {
     } catch (err) {
       console.error('[AuthContext] Error in refreshSession:', err);
     }
-  }, [fetchUserProfile]);
+  }, [fetchUserProfile, refuseIfNotAllowed]);
 
   const signOut = useCallback(async () => {
     try {
@@ -129,6 +178,7 @@ export const AuthProvider = ({ children }) => {
 
         if (isMounted) {
           if (initialSession?.user) {
+            if (await refuseIfNotAllowed(initialSession.user)) return;
             setSession(initialSession);
             setUser(initialSession.user);
             await fetchUserProfile(initialSession.user);
@@ -165,6 +215,10 @@ export const AuthProvider = ({ children }) => {
         }
 
         if (currentSession?.user) {
+          if (await refuseIfNotAllowed(currentSession.user)) {
+            setLoading(false);
+            return;
+          }
           setSession(currentSession);
           setUser(currentSession.user);
           await fetchUserProfile(currentSession.user);
@@ -183,7 +237,7 @@ export const AuthProvider = ({ children }) => {
       isMounted = false;
       subscription?.unsubscribe();
     };
-  }, [fetchUserProfile]);
+  }, [fetchUserProfile, refuseIfNotAllowed]);
 
   const value = useMemo(() => ({
     user,

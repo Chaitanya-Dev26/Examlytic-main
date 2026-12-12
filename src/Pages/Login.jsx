@@ -7,6 +7,7 @@ import { useAuth } from "../hooks/useAuth";
 import { Banner, Spinner } from "../student/ui";
 import "../student/theme/index.css";
 import { PanelBrand, PanelRings } from "../student/pages/BrandPanel";
+import { DENIED_KEY, readDenied } from "../student/pages/signInAccess.js";
 import "../student/pages/login.css";
 
 const STEPS = [
@@ -21,6 +22,10 @@ function Login() {
     const { user, role, loading: authLoading } = useAuth();
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState("");
+    // The server refused the account (not on the roster) or Google sign-in failed.
+    const [denied, setDenied] = useState(() => {
+        try { return readDenied(sessionStorage.getItem(DENIED_KEY)); } catch { return null; }
+    });
 
     useEffect(() => {
         if (!authLoading && user && role) {
@@ -31,6 +36,8 @@ function Login() {
 
     const handleLogin = async () => {
         setError("");
+        setDenied(null);
+        try { sessionStorage.removeItem(DENIED_KEY); } catch { /* storage off */ }
         setBusy(true);
         try {
             const { error: authError } = await supabase.auth.signInWithOAuth({
@@ -84,6 +91,12 @@ function Login() {
                         <h2>Welcome</h2>
                         <p>Use the Google account your college gave you. Your teacher sees this name on your exam.</p>
                     </div>
+
+                    {denied && (
+                        <Banner tone="danger" title={denied.title}>
+                            {denied.body}
+                        </Banner>
+                    )}
 
                     {error && (
                         <Banner tone="danger" title="Sign-in didn't start.">
