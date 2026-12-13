@@ -64,25 +64,39 @@ function InterestGauge({ subjects, total }) {
   );
 }
 
+// One bar split by share; names and % in a key under it, so small shares
+// (e.g. Written 9%, Viva 0%) never print on top of each other.
 function QuestionPattern({ pattern }) {
+  const top = pattern.reduce((a, b) => (b.pct > a.pct ? b : a), pattern[0]);
   return (
     <div className="v2-pattern">
-      {pattern.map((p, i) => (
-        <div key={p.label} className="v2-pattern__col" style={{ flexBasis: `${p.pct}%` }}>
-          <span className="v2-pattern__pct">{p.pct}%</span>
-          <span className="v2-pattern__ticks" style={{ '--tick-color': PATTERN_COLORS[i] }} />
-          <span className="v2-pattern__legend">
-            <span className="v2-swatch" style={{ background: PATTERN_COLORS[i] }} /> {p.label}
-          </span>
-        </div>
-      ))}
+      {top && (
+        <p className="v2-pattern__lead">
+          <span className="v2-pattern__pct">{top.pct}%</span> {top.label}
+        </p>
+      )}
+      <div className="v2-pattern__bar" role="img" aria-label={pattern.map((p) => `${p.label} ${p.pct}%`).join(', ')}>
+        {pattern.map((p, i) =>
+          p.pct > 0 ? (
+            <span key={p.label} className="v2-pattern__ticks" style={{ flexGrow: p.pct, '--tick-color': PATTERN_COLORS[i] }} />
+          ) : null,
+        )}
+      </div>
+      <ul className="v2-pattern__key">
+        {pattern.map((p, i) => (
+          <li key={p.label}>
+            <span className="v2-swatch" style={{ background: PATTERN_COLORS[i] }} />
+            <span className="v2-pattern__name">{p.label}</span>
+            <b>{p.pct}%</b>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
 
-export default function SubjectInsights() {
+export function SubjectInterestCard() {
   const interest = useData(getSubjectInterest);
-  const pattern = useData(getQuestionPattern);
 
   return (
     <Card className="v2-interest">
@@ -96,10 +110,10 @@ export default function SubjectInsights() {
           <InterestGauge subjects={interest.data.subjects} total={interest.data.totalEnroll} />
           <ul className="v2-interest__legend">
             {interest.data.subjects.map((s, i) => (
-              <li key={s.label}>
+              <li key={s.label} title={`${s.label}: ${s.pct}%`}>
                 <span className="v2-swatch" style={{ background: SEGMENT_COLORS[i] }} />
                 <span className="v2-interest__legend-label">{s.label}</span>
-                <span className="v2-interest__legend-value">— {s.pct}%</span>
+                <span className="v2-interest__legend-value">{s.pct}%</span>
               </li>
             ))}
           </ul>
@@ -107,9 +121,15 @@ export default function SubjectInsights() {
       ) : (
         <Skeleton height={230} style={{ marginTop: 16 }} />
       )}
+    </Card>
+  );
+}
 
-      <hr className="v2-divider" />
+export function QuestionPatternCard() {
+  const pattern = useData(getQuestionPattern);
 
+  return (
+    <Card className="v2-pattern-card">
       <h2 className="v2-side-title">Comfortable Question Pattern</h2>
       {pattern.error ? (
         <ErrorState error={pattern.error} onRetry={pattern.refetch} compact style={{ marginTop: 16 }} />

@@ -240,12 +240,15 @@
 }
 .student .st-header__inner {
   min-height: var(--header-h);
-  display: flex;
-  flex-wrap: wrap;
+  /* One row: brand | check-in steps (take the space left, and shrink) | account.
+     The account menu never wraps under the brand. */
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
+  gap: var(--space-6);
 }
+.student .st-header__inner > .st-brand { grid-column: 1; }
+.student .st-header__inner > .st-account { grid-column: 3; }
 .student .st-page { flex: 1; padding-top: var(--space-8); padding-bottom: var(--space-12); }
 .student .st-footer { border-top: 1px solid var(--border); }
 .student .st-footer__inner {
@@ -346,6 +349,9 @@
 .student .st-menu-item--danger:focus-visible { background: var(--color-danger-10); }
 
 @media (max-width: 640px) {
+  /* Phones never get here (desktop only); a very narrow window: steps on their own row. */
+  .student .st-header__inner { grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-3); }
+  .student .st-header__inner > .st-account { grid-column: 2; }
   .student .st-header__inner,
   .student .st-footer__inner,
   .student .st-page { padding-left: var(--space-4); padding-right: var(--space-4); }

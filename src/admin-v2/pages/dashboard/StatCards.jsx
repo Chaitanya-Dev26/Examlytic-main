@@ -34,13 +34,7 @@ export default function StatCards() {
       </StatCard>
 
       <StatCard
-        label={
-          <>
-            Overall
-            <br />
-            Pass Rate
-          </>
-        }
+        label="Overall Pass Rate"
         icon={LuUserCheck}
         tone="primary"
       >

@@ -1,4 +1,5 @@
 /* Check-in step tracker in the student header (CheckInSteps.jsx). */
+.student .st-steps { grid-column: 2; min-width: 0; display: flex; justify-content: center; container-type: inline-size; }
 .student .st-steps ol { list-style: none; margin: 0; padding: 0; display: flex; align-items: center; }
 .student .st-steps li { display: flex; align-items: center; }
 .student .st-steps__step { display: flex; align-items: center; gap: var(--space-2); font-size: 13px; font-weight: var(--fw-medium); color: var(--text-secondary); white-space: nowrap; }
@@ -22,14 +23,19 @@
 @keyframes st-steps-pulse { 0% { box-shadow: 0 0 0 0 var(--color-primary-20); } 100% { box-shadow: 0 0 0 10px rgb(23 78 79 / 0); } }
 @keyframes st-steps-fill { from { transform: scaleX(0); } }
 
-/* Narrow screens: only the current step keeps its label */
-@media (max-width: 1100px) {
+/* Not enough room for every label (5 steps with the identity check, or a
+   smaller window): only the current step keeps its label; the others are
+   numbered dots and ticks (labels stay for screen readers). Measured on the
+   steps' own space, not the window, so it works at any width. */
+@container (max-width: 800px) {
   .student .st-steps__step:not(.is-now) .st-steps__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .student .st-steps__line { width: 16px; }
+  .student .st-steps__line { width: 20px; }
+}
+@container (max-width: 360px) {
+  .student .st-steps__line { width: 12px; margin: 0 6px; }
 }
 @media (max-width: 640px) {
-  .student .st-steps { order: 3; width: 100%; padding-bottom: var(--space-3); }
-  .student .st-steps ol { justify-content: center; }
+  .student .st-steps { grid-column: 1 / -1; grid-row: 2; padding-bottom: var(--space-3); }
 }
 @media (prefers-reduced-motion: reduce) {
   .student .st-steps__dot, .student .st-steps__dot svg, .student .st-steps__line.is-done::after { animation: none !important; }

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { LuDownload, LuFileText, LuPencil, LuShieldAlert, LuTags, LuUserRound, LuX } from 'react-icons/lu';
+import { LuChevronDown, LuDownload, LuFileText, LuPencil, LuShieldAlert, LuTags, LuUserRound, LuX } from 'react-icons/lu';
 import { listStudents } from '../../data/students';
 import { classesOf } from '../../data/mappers/students';
 import { useData } from '../../data/useData';
@@ -38,7 +38,6 @@ const SORTS = [
 ];
 
 const STATUS_LABEL = { live: 'Live in exam', active: 'Active', inactive: 'Inactive', pending: 'Not signed in' };
-const COLUMN_COUNT = 8;
 
 function relativeTime(iso) {
   const diff = Date.now() - new Date(iso).getTime();
@@ -66,6 +65,15 @@ export default function StudentsTable({ search = '' }) {
   const [sort, setSort] = useState('name');
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState(() => new Set());
+  // Rows whose details are slid open.
+  const [expanded, setExpanded] = useState(() => new Set());
+  const toggleOpen = (id) =>
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   // The students stay set while a dialog fades out, so its text doesn't change mid-close.
   const [dialog, setDialog] = useState({ open: null, students: [] }); // open: 'roster' | 'incident' | null
 
@@ -141,8 +149,6 @@ export default function StudentsTable({ search = '' }) {
   const openDialog = (open, list) => setDialog({ open, students: list });
   const closeDialog = () => setDialog((d) => ({ ...d, open: null }));
 
-  // Students who haven't signed in have no profile yet: open their details instead.
-  const openRow = (s) => (s.pending ? openDialog('roster', [s]) : openProfile(s.id));
 
   const menuItemsFor = (s) =>
     s.pending
@@ -161,119 +167,123 @@ export default function StudentsTable({ search = '' }) {
     body = <Skeleton height={420} />;
   } else {
     body = (
-      <table className="v2-dtable v2-students__table">
-        <colgroup>
-          <col className="v2-students__col-check" />
-          <col />
-          <col className="v2-students__col-class" />
-          <col className="v2-students__col-exams" />
-          <col className="v2-students__col-score" />
-          <col className="v2-students__col-integrity" />
-          <col className="v2-students__col-status" />
-          <col className="v2-students__col-actions" />
-        </colgroup>
-        <thead>
-          <tr>
-            <th className="v2-dtable__check">
-              <Checkbox
-                label="Select all students on this page"
-                checked={allOnPage}
-                indeterminate={selectedOnPage > 0 && !allOnPage}
-                onChange={togglePage}
-              />
-            </th>
-            <th>Student</th>
-            <th>Class</th>
-            <th className="is-num">Exams</th>
-            <th>Avg Score</th>
-            <th>Integrity</th>
-            <th>Status</th>
-            <th className="v2-dtable__actions">
-              <span className="v2-sr-only">Actions</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {pageRows.map((s) => (
-            <tr
-              key={s.id}
-              className={selected.has(s.id) ? 'is-selected' : ''}
-              tabIndex={0}
-              onClick={() => openRow(s)}
-              onKeyDown={(e) => e.key === 'Enter' && openRow(s)}
-              aria-label={s.pending ? `Edit ${s.user_name}` : `Open profile of ${s.user_name}`}
-            >
-              <td className="v2-dtable__check">
+      <div className="v2-xlist">
+        <div className="v2-xlist__bar">
+          <Checkbox
+            label="Select all students on this page"
+            checked={allOnPage}
+            indeterminate={selectedOnPage > 0 && !allOnPage}
+            onChange={togglePage}
+          />
+          <span>{selectedOnPage ? `${selectedOnPage} selected on this page` : 'Select all on this page'}</span>
+        </div>
+        {pageRows.map((s) => {
+          const open = expanded.has(s.id);
+          return (
+            <div key={s.id} className={`v2-xlist__item ${open ? 'is-open' : ''} ${selected.has(s.id) ? 'is-selected' : ''}`}>
+              <div className="v2-xlist__top">
                 <Checkbox label={`Select ${s.user_name}`} checked={selected.has(s.id)} onChange={(on) => toggle(s.id, on)} />
-              </td>
-              <td>
-                <div className="v2-person">
-                  <Avatar name={s.user_name} src={s.user_avatar} />
-                  <div className="v2-person__text">
-                    <span className="v2-person__name" title={s.user_name}>
-                      {s.user_name}
+                <button
+                  type="button"
+                  className="v2-xlist__toggle"
+                  aria-expanded={open}
+                  aria-controls={`student-row-${s.id}`}
+                  onClick={() => toggleOpen(s.id)}
+                >
+                  <span className="v2-person">
+                    <Avatar name={s.user_name} src={s.user_avatar} />
+                    <span className="v2-person__text">
+                      <span className="v2-person__name" title={s.user_name}>
+                        {s.user_name}
+                      </span>
+                      <span className="v2-person__email" title={s.email}>
+                        {s.email}
+                      </span>
                     </span>
-                    <span className="v2-person__email" title={s.email}>
-                      {s.email}
-                    </span>
-                  </div>
-                </div>
-              </td>
-              <td>
-                <div className="v2-students__stack">
-                  {s.class_name ? (
-                    <span className="v2-badge v2-students__class" title={s.class_name}>
-                      {s.class_name}
-                    </span>
-                  ) : (
-                    <span className="v2-dtable__muted">No class</span>
-                  )}
-                  <span className="v2-students__sub">{s.roll_no ? `Roll ${s.roll_no}` : 'No roll no.'}</span>
-                </div>
-              </td>
-              <td className="is-num">{s.exams_taken}</td>
-              <td>
-                {s.avg_score === null ? (
-                  <span className="v2-dtable__muted">—</span>
-                ) : (
-                  <div className="v2-scorebar">
-                    <span className="v2-scorebar__value">{s.avg_score}%</span>
-                    <span className="v2-scorebar__track">
-                      <span className="v2-scorebar__fill" style={{ transform: `scaleX(${s.avg_score / 100})` }} />
-                    </span>
-                  </div>
-                )}
-              </td>
-              <td>
-                {s.exams_taken ? (
-                  <span className={`v2-pill v2-pill--${integrityTone(s.integrity_score)}`}>{s.integrity_score}</span>
-                ) : (
-                  <span className="v2-dtable__muted">—</span>
-                )}
-              </td>
-              <td>
-                <div className="v2-students__stack">
-                  <span className={`v2-status v2-status--${s.status}`}>
-                    <span className="v2-status__dot" aria-hidden="true" />
-                    {STATUS_LABEL[s.status]}
                   </span>
-                  <span className="v2-students__sub">{s.pending ? 'Imported' : relativeTime(s.last_active_at)}</span>
+                  <span className="v2-xlist__class">
+                    {s.class_name ? (
+                      <span className="v2-badge v2-students__class" title={s.class_name}>
+                        {s.class_name}
+                      </span>
+                    ) : (
+                      <span className="v2-dtable__muted">No class</span>
+                    )}
+                    <span className="v2-students__sub">{s.roll_no ? `Roll ${s.roll_no}` : 'No roll no.'}</span>
+                  </span>
+                  <span className="v2-xlist__key">
+                    {s.avg_score === null ? (
+                      'No score yet'
+                    ) : (
+                      <span className="v2-scorebar">
+                        <span className="v2-scorebar__value">{s.avg_score}%</span>
+                        <span className="v2-scorebar__track">
+                          <span className="v2-scorebar__fill" style={{ transform: `scaleX(${s.avg_score / 100})` }} />
+                        </span>
+                      </span>
+                    )}
+                  </span>
+                  <span className="v2-xlist__state">
+                    <span className={`v2-status v2-status--${s.status}`}>
+                      <span className="v2-status__dot" aria-hidden="true" />
+                      {STATUS_LABEL[s.status]}
+                    </span>
+                  </span>
+                  <span className="v2-xlist__chev" aria-hidden="true">
+                    <LuChevronDown />
+                  </span>
+                </button>
+              </div>
+              <div className="v2-xlist__body" id={`student-row-${s.id}`}>
+                <div>
+                  <div className="v2-xlist__details" inert={!open}>
+                    <div className="v2-xlist__fact">
+                      <span>Exams</span>
+                      <strong>{s.exams_taken}</strong>
+                    </div>
+                    <div className="v2-xlist__fact">
+                      <span>Integrity</span>
+                      {s.exams_taken ? (
+                        <span className={`v2-pill v2-pill--${integrityTone(s.integrity_score)}`} style={{ alignSelf: 'flex-start' }}>
+                          {s.integrity_score}
+                        </span>
+                      ) : (
+                        <span className="v2-dtable__muted">—</span>
+                      )}
+                    </div>
+                    <div className="v2-xlist__fact">
+                      <span>Last active</span>
+                      <strong>{s.pending ? 'Imported' : relativeTime(s.last_active_at)}</strong>
+                    </div>
+                    <div className="v2-xlist__actions">
+                      {s.pending ? (
+                        <Button size="sm" onClick={() => openDialog('roster', [s])}>
+                          <LuPencil aria-hidden="true" /> Edit details
+                        </Button>
+                      ) : (
+                        <>
+                          <Button size="sm" onClick={() => openProfile(s.id)}>
+                            <LuUserRound aria-hidden="true" /> View profile
+                          </Button>
+                          <Button size="sm" variant="outline" onClick={() => openDialog('roster', [s])}>
+                            <LuPencil aria-hidden="true" /> Edit
+                          </Button>
+                        </>
+                      )}
+                      <RowMenu label={`Actions for ${s.user_name}`} items={menuItemsFor(s)} />
+                    </div>
+                  </div>
                 </div>
-              </td>
-              <td className="v2-dtable__actions">
-                <RowMenu label={`Actions for ${s.user_name}`} items={menuItemsFor(s)} />
-              </td>
-            </tr>
-          ))}
-          {pageRows.length === 0 && (
-            <tr className="v2-dtable__empty-row">
-              <td colSpan={COLUMN_COUNT} className="v2-dtable__empty">
-                {students.length ? 'No students match your search or filters.' : 'No students yet. Import a CSV or share an exam code to add students.'}
-              </td>
-            </tr>
-          )}
-        </tbody>
-      </table>
+              </div>
+            </div>
+          );
+        })}
+        {pageRows.length === 0 && (
+          <p className="v2-xlist__empty">
+            {students.length ? 'No students match your search or filters.' : 'No students yet. Import a CSV or share an exam code to add students.'}
+          </p>
+        )}
+      </div>
     );
   }
 
@@ -320,7 +330,7 @@ export default function StudentsTable({ search = '' }) {
         </div>
       </div>
 
-      <div className="v2-table-wrap v2-students__wrap">{body}</div>
+      <div className="v2-students__list">{body}</div>
 
       {!loading && rows.length > 0 && <Pagination page={current} pageSize={PAGE_SIZE} total={rows.length} onChange={setPage} />}
 

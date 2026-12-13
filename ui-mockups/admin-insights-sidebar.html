@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin · Insight cards + sidebar · options (mockup)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css">
+<style>
+  :root { --p: #174E4F; --w: #fff; --g50: #F3F4F6; --g100: #E5E7EB; --g200: #D1D5DC; --g400: #99A1AF; --g500: #6A7282; --k: #000; --ok: #00A63E; --warn: #FCC800; --bad: #E7000B; --p10: rgb(23 78 79 / 0.10); --ease: cubic-bezier(0.22, 1, 0.36, 1); }
+  body { margin: 0; background: var(--g50); font-family: 'Inter Tight', system-ui, sans-serif; color: var(--k); }
+  button { font: inherit; color: inherit; }
+  .wrap { max-width: 1320px; margin: 0 auto; padding: 28px 20px 140px; }
+  h1.pg { margin: 0; font-size: 26px; font-weight: 600; }
+  .lead { margin: 6px 0 0; color: var(--g500); max-width: 900px; }
+  section.blk { margin-top: 34px; }
+  section.blk > h2 { margin: 0; font-size: 20px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+  section.blk > h2 span { font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: var(--p); color: var(--w); }
+  section.blk > p { margin: 6px 0 0; color: var(--g500); font-size: 14px; max-width: 900px; }
+  .picker { display: flex; gap: 10px; margin: 16px 0 6px; flex-wrap: wrap; }
+  .picker button { display: flex; align-items: center; gap: 10px; padding: 10px 16px 10px 10px; border-radius: 14px; border: 1px solid var(--g100); background: var(--w); cursor: pointer; text-align: left; transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease); }
+  .picker b { display: block; font-size: 14px; } .picker small { display: block; font-size: 12px; color: var(--g500); }
+  .picker .tag { width: 30px; height: 30px; border-radius: 9px; background: var(--g50); display: inline-flex; align-items: center; justify-content: center; font-weight: 700; }
+  .picker button[aria-pressed='true'] { border-color: var(--p); box-shadow: 0 0 0 3px var(--p10); }
+  .picker button[aria-pressed='true'] .tag { background: var(--p); color: var(--w); }
+  .desc { font-size: 14px; color: var(--g500); max-width: 900px; margin: 8px 0 16px; } .desc b { color: var(--k); }
+  .stage { background: var(--g50); border: 1px dashed var(--g200); border-radius: 20px; padding: 22px; }
+  .fade { animation: fade 0.35s var(--ease) both; } @keyframes fade { from { opacity: 0; transform: translateY(6px); } }
+
+  /* ============ insight cards ============ */
+  .ins-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; max-width: 760px; }
+  .ic { background: var(--w); border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 14px; min-width: 0; transition: transform 0.25s var(--ease), box-shadow 0.25s var(--ease); }
+  .ic:hover { transform: translateY(-2px); box-shadow: 0 12px 26px -16px rgb(0 0 0 / .3); }
+  .ic .hd { display: flex; align-items: center; gap: 10px; }
+  .ic .hd h4 { margin: 0; font-size: 15px; font-weight: 600; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ic .go { width: 32px; height: 32px; border-radius: 50%; background: var(--g50); display: inline-flex; align-items: center; justify-content: center; flex: none; transition: background-color .2s var(--ease), color .2s var(--ease); cursor: pointer; }
+  .ic:hover .go { background: var(--p); color: var(--w); }
+  .ico { width: 36px; height: 36px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex: none; font-size: 16px; }
+  .ico.t { background: var(--p10); color: var(--p); } .ico.r { background: rgb(231 0 11 / .1); color: var(--bad); }
+  .big { font-size: 34px; font-weight: 600; letter-spacing: -0.02em; line-height: 1; }
+  .big.r { color: var(--bad); }
+  .cap { font-size: 13px; color: var(--g500); }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .chip.t { background: var(--p10); color: var(--p); } .chip.ok { background: rgb(0 166 62 / .12); color: var(--ok); }
+  .chip.ok::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); animation: pulse 1.6s var(--ease) infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .tile { background: var(--g50); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .tile .v { font-size: 26px; font-weight: 600; letter-spacing: -0.02em; line-height: 1; } .tile .v.r { color: var(--bad); }
+  .tile .l { font-size: 12px; color: var(--g500); }
+  .bar { height: 8px; border-radius: 4px; background: var(--g100); overflow: hidden; }
+  .bar i { display: block; height: 100%; border-radius: 4px; background: var(--p); transform: scaleX(var(--v)); transform-origin: left; animation: grow .9s var(--ease) both; }
+  .bar.r i { background: var(--bad); }
+  @keyframes grow { from { transform: scaleX(0); } }
+  .foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 12px; border-top: 1px solid var(--g100); font-size: 13px; color: var(--g500); flex-wrap: wrap; }
+  .foot b { color: var(--k); }
+  .ring { position: relative; width: 76px; height: 76px; flex: none; } .ring svg { transform: rotate(-90deg); }
+  .ring circle.v { stroke-dasharray: 201; animation: rv 1.1s var(--ease) both; } @keyframes rv { from { stroke-dashoffset: 201; } }
+  .ring span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 17px; }
+  .rowx { display: flex; align-items: center; gap: 14px; }
+
+  /* ============ sidebar ============ */
+  .sb-stage { display: flex; gap: 22px; align-items: flex-start; flex-wrap: wrap; }
+  .sb { width: 252px; flex: none; background: var(--w); border-radius: 18px; padding: 18px 16px; display: flex; flex-direction: column; height: 760px; position: relative; box-shadow: 0 10px 30px -18px rgb(0 0 0 / .25); }
+  .sb .srch { margin-top: 16px; height: 38px; border-radius: 10px; border: 1px solid var(--g100); background: var(--g50); display: flex; align-items: center; gap: 8px; padding: 0 10px; font-size: 13px; color: var(--g400); }
+  .sb .srch kbd { margin-left: auto; font: inherit; font-size: 11px; padding: 1px 6px; border-radius: 6px; background: var(--w); border: 1px solid var(--g100); color: var(--g500); }
+  .sb h6 { margin: 18px 0 6px; font-size: 12px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; }
+  .sb a { display: flex; align-items: center; gap: 12px; padding: 9px 12px; border-radius: 10px; font-size: 14px; color: var(--k); text-decoration: none; cursor: pointer; transition: background-color .2s var(--ease); }
+  .sb a:hover:not(.on) { background: var(--g50); }
+  .sb a.on { background: var(--p); color: var(--w); }
+  .sb a .i { width: 18px; text-align: center; } .sb a .bdg { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--bad); color: var(--w); font-size: 11px; display: inline-flex; align-items: center; justify-content: center; }
+  .sb .sp { flex: 1; }
+  /* brand blocks */
+  .br { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .br .lg { width: 40px; height: 40px; border-radius: 10px; flex: none; display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px; color: var(--w); background: var(--p); }
+  .br .lg.col { background: var(--w); border: 1px solid var(--g100); color: #8B1C2B; font-family: Georgia, serif; font-size: 14px; border-radius: 50%; }
+  .br .tx { min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+  .br .tx b { font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .br .tx small { font-size: 11px; color: var(--g500); }
+  .br.big .tx b { font-size: 22px; letter-spacing: -0.02em; }
+  .brcard { border-radius: 14px; background: var(--p); color: var(--w); padding: 12px; }
+  .brcard .tx small { color: rgb(255 255 255 / .7); }
+  .brcard .lg.col { border-color: transparent; }
+  .brcard .role { margin-top: 10px; display: flex; justify-content: space-between; font-size: 11px; color: rgb(255 255 255 / .75); padding-top: 10px; border-top: 1px solid rgb(255 255 255 / .15); }
+  .stack { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+  .stack .lg.col { width: 56px; height: 56px; font-size: 18px; }
+  .powered { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--g400); }
+  .powered i { width: 14px; height: 14px; border-radius: 4px; background: var(--p); }
+  /* profile */
+  .prof { margin-top: 12px; display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 14px; background: var(--g50); border: 0; width: 100%; cursor: pointer; text-align: left; transition: background-color .2s var(--ease), box-shadow .2s var(--ease); }
+  .prof:hover { background: var(--g100); }
+  .prof[aria-expanded='true'] { box-shadow: inset 0 0 0 1.5px var(--p); background: var(--w); }
+  .av { width: 40px; height: 40px; border-radius: 50%; background: #9B4DCA; color: var(--w); display: inline-flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 600; flex: none; }
+  .prof .tx { flex: 1; min-width: 0; } .prof .tx b { display: block; font-size: 14px; } .prof .tx small { display: block; font-size: 12px; color: var(--g500); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .prof .chev { transition: transform .25s var(--ease); } .prof[aria-expanded='true'] .chev { transform: rotate(180deg); }
+  /* menu: popover upward */
+  .menu { position: absolute; left: 16px; right: 16px; bottom: 84px; background: var(--w); border: 1px solid var(--g100); border-radius: 16px; box-shadow: 0 18px 40px -16px rgb(0 0 0 / .35); padding: 6px; opacity: 0; transform: translateY(8px) scale(.98); pointer-events: none; transition: opacity .2s var(--ease), transform .2s var(--ease); z-index: 3; }
+  .menu.on { opacity: 1; transform: none; pointer-events: auto; }
+  .menu.side { left: calc(100% + 10px); right: auto; width: 240px; bottom: 16px; transform: translateX(-8px) scale(.98); }
+  .menu.side.on { transform: none; }
+  .menu .mh { padding: 10px; display: flex; gap: 10px; align-items: center; border-bottom: 1px solid var(--g100); margin-bottom: 4px; }
+  .menu .mh .av { width: 34px; height: 34px; font-size: 15px; } .menu .mh b { display: block; font-size: 14px; } .menu .mh small { font-size: 12px; color: var(--g500); }
+  .menu .mh .role { margin-left: auto; }
+  .mi { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 10px; border-radius: 10px; border: 0; background: none; font-size: 14px; cursor: pointer; text-align: left; transition: background-color .15s var(--ease); }
+  .mi:hover { background: var(--g50); } .mi.danger { color: var(--bad); } .mi.danger:hover { background: rgb(231 0 11 / .08); }
+  .mi + .sep { height: 1px; background: var(--g100); margin: 4px 6px; }
+  .menu.solo { padding: 6px; bottom: 82px; }
+  .menu.solo .mi { justify-content: center; font-weight: 600; }
+  /* D: flip */
+  .flip { margin-top: 12px; position: relative; height: 60px; perspective: 800px; }
+  .flip .face { position: absolute; inset: 0; backface-visibility: hidden; transition: transform .45s var(--ease); }
+  .flip .face.prof { margin: 0; }
+  .flip .back { transform: rotateX(180deg); display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+  .flip.on .front { transform: rotateX(-180deg); } .flip.on .back { transform: rotateX(0); }
+  .lo { height: 60px; border-radius: 14px; border: 0; background: rgb(231 0 11 / .08); color: var(--bad); font-weight: 600; font-size: 14px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: background-color .2s var(--ease); }
+  .lo:hover { background: rgb(231 0 11 / .14); }
+  .lo.x { width: 48px; background: var(--g50); color: var(--g500); font-size: 18px; } .lo.x:hover { background: var(--g100); }
+  /* E: profile card */
+  .pcard { margin-top: 12px; border-radius: 16px; background: var(--p); color: var(--w); overflow: hidden; }
+  .pcard .prof { margin: 0; background: transparent; color: var(--w); border-radius: 0; }
+  .pcard .prof:hover { background: rgb(255 255 255 / .06); } .pcard .prof[aria-expanded='true'] { box-shadow: none; background: transparent; }
+  .pcard .prof .tx small { color: rgb(255 255 255 / .7); }
+  .pcard .expand .in { padding: 0 10px 10px; }
+  .pcard .lo { height: 40px; width: 100%; background: var(--w); }
+  .pcard .lo:hover { background: rgb(255 255 255 / .9); }
+  /* inline expand (S2) */
+  .expand { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .3s var(--ease); }
+  .expand.on { grid-template-rows: 1fr; } .expand > div { overflow: hidden; }
+  .expand .in { padding: 6px 0 0; display: grid; gap: 2px; }
+  .note { flex: 1 1 320px; max-width: 520px; font-size: 14px; color: var(--g500); }
+  .note b { color: var(--k); } .note ul { padding-left: 18px; margin: 8px 0; } .note li { margin: 5px 0; }
+  .brandsw { display: inline-flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--w); border: 1px solid var(--g100); margin-top: 12px; }
+  .brandsw button { border: 0; background: none; padding: 6px 12px; border-radius: 9px; font-size: 13px; cursor: pointer; }
+  .brandsw button[aria-pressed='true'] { background: var(--p); color: var(--w); }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 class="pg">Admin · two mockups</h1>
+  <p class="lead">Pick one design for the two Dashboard insight cards, and one for the sidebar. Same data, same colours; nothing removed. The sidebar stays 252px wide with every option; only "Log Out" moves into the profile menu.</p>
+
+  <section class="blk">
+    <h2><span>1</span> Dashboard insight cards</h2>
+    <p>Today: titles wrap onto two lines, labels and numbers are mixed on one line ("Most Skipped Questions : 31"), and "C++" floats on its own. All three options keep the same numbers: questions skipped by most students, their subject, the skip rate, and cheating confirmed in the Review Queue, plus the ↗ link on each card.</p>
+    <div class="picker" role="group" aria-label="Insight cards">
+      <button type="button" data-ins="1" aria-pressed="true"><span class="tag">1</span><span><b>Number tiles</b><small>Two small tiles per card</small></span></button>
+      <button type="button" data-ins="2" aria-pressed="false"><span class="tag">2</span><span><b>Big number + bar</b><small>One headline number, a bar under it</small></span></button>
+      <button type="button" data-ins="3" aria-pressed="false"><span class="tag">3</span><span><b>Ring + facts</b><small>Ring like the rest of the dashboard</small></span></button>
+    </div>
+    <p class="desc" id="insDesc"></p>
+    <div class="stage"><div class="ins-row fade" id="ins"></div></div>
+  </section>
+
+  <section class="blk">
+    <h2><span>2</span> Sidebar: college branding + Log Out in the profile menu</h2>
+    <p>Branding comes from <b>Settings → institution name and logo</b> (the same ones the student pages already show). With nothing set, it shows Examlytic as today. Click the profile box at the bottom to open its menu.</p>
+    <div class="picker" role="group" aria-label="Sidebar">
+      <button type="button" data-sb="A" aria-pressed="true"><span class="tag">A</span><span><b>Pop-up above</b><small>College on top · Log Out pops up</small></span></button>
+      <button type="button" data-sb="B" aria-pressed="false"><span class="tag">B</span><span><b>Slide down</b><small>Brand card · Log Out slides out</small></span></button>
+      <button type="button" data-sb="C" aria-pressed="false"><span class="tag">C</span><span><b>Beside</b><small>Big logo · Log Out to the right</small></span></button>
+      <button type="button" data-sb="D" aria-pressed="false"><span class="tag">D</span><span><b>Flip</b><small>Profile box turns into Log Out</small></span></button>
+      <button type="button" data-sb="E" aria-pressed="false"><span class="tag">E</span><span><b>Profile card</b><small>Name in a teal card · Log Out bar</small></span></button>
+    </div>
+    <p class="desc" id="sbDesc"></p>
+    <div class="brandsw" role="group" aria-label="Branding preview"><button type="button" data-brand="1" aria-pressed="true">With college branding</button><button type="button" data-brand="0" aria-pressed="false">No branding set</button></div>
+    <div class="stage" style="margin-top:12px"><div class="sb-stage">
+      <div id="sb"></div>
+      <div class="note"><b>Same in every sidebar option</b>
+        <ul>
+          <li>Width stays 252px; search, all three sections and every link stay, including the Review Queue count.</li>
+          <li><b>Log Out</b> leaves the list. Clicking the profile box at the bottom shows <b>only Log Out</b>, nothing else.</li>
+          <li>The menu closes on Escape, a click outside, or choosing an item; it works with the keyboard.</li>
+          <li>"Powered by Examlytic" shows under the college name, so the product is still credited.</li>
+        </ul>
+      </div>
+    </div></div>
+  </section>
+</div>
+
+<div class="mockbar">Insight cards 1/2/3 · Sidebar A/B/C<a href="index.html">All screens</a></div>
+
+<script>
+/* ---------- insight cards ---------- */
+const INS_DESC = {
+  1: '<b>1 · Number tiles.</b> One-line title with a small icon. Each number sits in its own grey tile with its label under it; the subject shows as a chip. The proctoring card adds a green "AI proctoring on" status.',
+  2: '<b>2 · Big number + bar.</b> One headline number per card with a plain caption, a bar showing the share, and the second fact in a footer line.',
+  3: '<b>3 · Ring + facts.</b> The skip rate becomes a small ring (like the Result Overview and Live Exams rings); the facts sit beside it. The proctoring card uses the same layout with the cheating count in red.',
+};
+const go = '<span class="go" title="Open">↗</span>';
+const ring = (v, col) => `<div class="ring"><svg width="76" height="76"><circle cx="38" cy="38" r="32" fill="none" stroke="#E5E7EB" stroke-width="8"/><circle class="v" cx="38" cy="38" r="32" fill="none" stroke="${col}" stroke-width="8" stroke-linecap="round" stroke-dashoffset="${201 * (1 - v)}"/></svg><span style="color:${col}">${Math.round(v * 100)}%</span></div>`;
+const INS = {
+  1: () => `<article class="ic"><div class="hd"><span class="ico t">?</span><h4>Questions Performance</h4>${go}</div>
+      <div class="tiles"><div class="tile"><span class="v">31</span><span class="l">Skipped by most students</span><span><span class="chip t">Mostly C++</span></span></div><div class="tile"><span class="v">46%</span><span class="l">Skip rate</span><span class="bar"><i style="--v:.46"></i></span></div></div></article>
+    <article class="ic"><div class="hd"><span class="ico r">⛨</span><h4>AI Proctoring</h4>${go}</div>
+      <div class="tiles"><div class="tile"><span class="v r">15</span><span class="l">Cheating confirmed</span></div><div class="tile" style="justify-content:center"><span class="chip ok">AI proctoring on</span><span class="l">Flags go to the Review Queue</span></div></div></article>`,
+  2: () => `<article class="ic"><div class="hd"><h4>Questions Performance</h4>${go}</div>
+      <div><div class="big">46%</div><div class="cap" style="margin-top:6px">of answers were skipped</div></div><span class="bar"><i style="--v:.46"></i></span>
+      <div class="foot"><span><b>31</b> questions skipped by most students</span><span class="chip t">C++</span></div></article>
+    <article class="ic"><div class="hd"><h4>AI Proctoring</h4><span class="chip ok">On</span>${go}</div>
+      <div><div class="big r">15</div><div class="cap" style="margin-top:6px">students confirmed cheating</div></div><span class="bar r"><i style="--v:.36"></i></span>
+      <div class="foot"><span>Confirmed in the <b>Review Queue</b></span><span class="cap">of 42 students</span></div></article>`,
+  3: () => `<article class="ic"><div class="hd"><h4>Questions Performance</h4>${go}</div>
+      <div class="rowx">${ring(0.46, '#174E4F')}<div style="display:grid;gap:6px;min-width:0"><span class="cap">Skip rate</span><span><b style="font-size:22px">31</b> <span class="cap">questions skipped by most</span></span><span><span class="chip t">Mostly C++</span></span></div></div></article>
+    <article class="ic"><div class="hd"><h4>AI Proctoring</h4><span class="chip ok">On</span>${go}</div>
+      <div class="rowx">${ring(0.36, '#E7000B')}<div style="display:grid;gap:6px;min-width:0"><span class="cap">Of tested students</span><span><b style="font-size:22px;color:#E7000B">15</b> <span class="cap">cheating confirmed</span></span><span class="cap">From the Review Queue</span></div></div></article>`,
+};
+let ins = '1';
+
+/* ---------- sidebar ---------- */
+const SB_DESC = {
+  A: '<b>A · Pop-up above.</b> College logo and name at the top with "Powered by Examlytic". Clicking the profile box pops up one red <b>Log Out</b> button just above it.',
+  B: '<b>B · Slide down.</b> The college sits in a teal card at the top. Clicking the profile box slides a <b>Log Out</b> button open right above it; nothing covers the menu.',
+  C: '<b>C · Beside.</b> A larger college logo with the name under it. Clicking the profile box opens a small <b>Log Out</b> button to its right, over the page.',
+  D: '<b>D · Flip.</b> College on top. Clicking the profile box flips it over to show <b>Log Out</b> and a ✕ to flip back. Nothing opens over anything.',
+  E: '<b>E · Profile card.</b> College on top; your name sits in a teal card at the bottom. Clicking it opens a white <b>Log Out</b> bar inside the card.',
+};
+const NAV = [['Main Menu', [['⌂', 'Dashboard', 1], ['✎', 'Exams'], ['☺', 'Students'], ['▭', 'Live Monitor'], ['?', 'Question Bank']]], ['Management', [['▥', 'Results & Analytics'], ['⛨', 'Review Queue', 0, 4]]], ['Setting & Others', [['⚙', 'Setting'], ['ⓘ', 'Help & Support']]]];
+const nav = () => NAV.map(([h, items]) => `<h6>${h}</h6>${items.map(([i, l, on, b]) => `<a class="${on ? 'on' : ''}"><span class="i">${i}</span>${l}${b ? `<span class="bdg">${b}</span>` : ''}</a>`).join('')}`).join('');
+const srch = '<div class="srch">⌕ Search… <kbd>⌘K</kbd></div>';
+let branded = true;
+const COL = 'ITM Skills University';
+const exam = '<div class="br"><span class="lg">E</span><span class="tx"><b style="font-size:22px">Examlytic</b></span></div>';
+const brandTop = () => (branded ? `<div class="br"><span class="lg col">itm</span><span class="tx"><b>${COL}</b><small>Powered by Examlytic</small></span></div>` : exam);
+const logout = '<button class="mi danger" data-close role="menuitem">⇥ Log Out</button>';
+const prof = (open) => `<button class="prof" data-prof aria-expanded="${open}" aria-haspopup="menu"><span class="av">S</span><span class="tx"><b>Shlok Kadam</b><small>shlokkadam46@gmail.com</small></span><span class="chev">⌄</span></button>`;
+let open = false;
+const SB = {
+  A: () => `<aside class="sb">${brandTop()}${srch}${nav()}<div class="sp"></div>${prof(open)}<div class="menu solo ${open ? 'on' : ''}" role="menu">${logout}</div></aside>`,
+  B: () => `<aside class="sb">${branded ? `<div class="brcard"><div class="br"><span class="lg col">itm</span><span class="tx"><b>${COL}</b><small>Admin console</small></span></div><div class="role"><span>Powered by Examlytic</span><span>●</span></div></div>` : exam}${srch}${nav()}<div class="sp"></div>
+    <div class="expand ${open ? 'on' : ''}"><div><div class="in">${logout}</div></div></div>${prof(open)}</aside>`,
+  C: () => `<aside class="sb">${branded ? `<div class="stack"><span class="br"><span class="lg col">itm</span></span><div class="br"><span class="tx"><b style="font-size:17px">${COL}</b><small>Admin</small></span></div></div>` : exam}${srch}${nav()}<div class="sp"></div>${prof(open)}
+    ${branded ? '<div class="powered" style="margin-top:10px;justify-content:center"><i></i>Powered by Examlytic</div>' : ''}
+    <div class="menu side solo ${open ? 'on' : ''}" role="menu" style="width:160px;bottom:${branded ? 40 : 16}px">${logout}</div></aside>`,
+  D: () => `<aside class="sb">${brandTop()}${srch}${nav()}<div class="sp"></div>
+    <div class="flip ${open ? 'on' : ''}"><div class="face front">${prof(open)}</div><div class="face back"><button class="lo" data-close>⇥ Log Out</button><button class="lo x" data-close aria-label="Back">✕</button></div></div></aside>`,
+  E: () => `<aside class="sb">${brandTop()}${srch}${nav()}<div class="sp"></div>
+    <div class="pcard">${prof(open)}<div class="expand ${open ? 'on' : ''}"><div><div class="in"><button class="lo" data-close>⇥ Log Out</button></div></div></div></div></aside>`,
+};
+let sb = 'A';
+
+function render() {
+  document.getElementById('ins').innerHTML = INS[ins]();
+  document.getElementById('insDesc').innerHTML = INS_DESC[ins];
+  document.getElementById('sb').innerHTML = SB[sb]();
+  document.getElementById('sbDesc').innerHTML = SB_DESC[sb];
+  document.querySelectorAll('[data-ins]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.ins === ins)));
+  document.querySelectorAll('[data-sb]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.sb === sb)));
+  document.querySelectorAll('[data-brand]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.brand === '1') === branded)));
+}
+document.addEventListener('click', (e) => {
+  const t = e.target;
+  const i = t.closest('[data-ins]'); if (i) { ins = i.dataset.ins; render(); document.getElementById('ins').classList.remove('fade'); void document.getElementById('ins').offsetWidth; document.getElementById('ins').classList.add('fade'); return; }
+  const s = t.closest('[data-sb]'); if (s) { sb = s.dataset.sb; open = false; render(); return; }
+  const br = t.closest('[data-brand]'); if (br) { branded = br.dataset.brand === '1'; render(); return; }
+  if (t.closest('[data-prof]')) { open = !open; render(); return; }
+  if (open && (t.closest('[data-close]') || !t.closest('.menu, .expand, .flip'))) { open = false; render(); }
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && open) { open = false; render(); } });
+render();
+</script>
+</body>
+</html>

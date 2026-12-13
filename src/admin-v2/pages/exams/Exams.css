@@ -5,21 +5,22 @@
   gap: var(--space-4);
 }
 
-/* Proportions from the reference: main 72% / side 28% */
-.admin-v2 .v2-exams__grid {
+/* Two columns: stats, banner and exam list on the left; the three subject
+   charts stacked on the right. align-items: start so neither column stretches
+   the other's cards (the banner keeps its own height). */
+.admin-v2 .v2-exams__layout {
   display: grid;
-  grid-template-columns: minmax(0, 2.55fr) minmax(300px, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 380px);
   gap: var(--space-4);
-  align-items: stretch;
+  align-items: start;
 }
-
 .admin-v2 .v2-exams__main,
-.admin-v2 .v2-exams__side {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  min-width: 0;
-}
+.admin-v2 .v2-exams__side { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+.admin-v2 .v2-exams__main > *,
+.admin-v2 .v2-exams__side > * { min-width: 0; }
+.admin-v2 .v2-exams__main .v2-hero,
+.admin-v2 .v2-exams__main .v2-hero__content { min-height: 220px; }
+.admin-v2 .v2-exams__main .v2-hero__title { font-size: var(--fs-h2); margin: var(--space-3) 0 var(--space-5); }
 
 .admin-v2 .v2-exams .v2-card { padding: var(--space-6); }
 .admin-v2 .v2-exams .v2-stat { padding: var(--space-4) var(--space-5) var(--space-5); }
@@ -164,6 +165,7 @@
 
 .admin-v2 .v2-manage__viewport {
   margin-top: var(--space-4);
+  margin-right: var(--space-6);
   overflow: hidden;
 }
 
@@ -209,6 +211,8 @@
 
 /* ---- List view ---- */
 .admin-v2 .v2-exams-table__wrap { margin-top: var(--space-4); padding-right: var(--space-6); }
+.admin-v2 .v2-manage__pager { padding-right: var(--space-6); }
+.admin-v2 .v2-exams-table__wrap .v2-xlist { margin-top: 0; }
 .admin-v2 .v2-exams-table__status { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .admin-v2 .v2-exams-table__status .v2-status { font-size: 11px; }
 
@@ -381,69 +385,92 @@
   margin: var(--space-6) 0 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   row-gap: var(--space-3);
+  width: 100%;
 }
 
 .admin-v2 .v2-interest__legend li {
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  min-width: 0;
   white-space: nowrap;
 }
-.admin-v2 .v2-interest__legend li:nth-child(even) {
-  padding-left: var(--space-4);
-  border-left: 1px solid var(--border-strong);
-}
+.admin-v2 .v2-interest__legend .v2-swatch { flex: none; }
 
 .admin-v2 .v2-interest__legend-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: var(--fs-body-3);
   font-weight: var(--fw-regular);
   color: var(--text-secondary);
 }
 
 .admin-v2 .v2-interest__legend-value {
+  flex: none;
   font-size: var(--fs-body-1);
   font-weight: var(--fw-medium);
+  font-variant-numeric: tabular-nums;
 }
 
 /* ---- Question pattern ticks ---- */
+.admin-v2 .v2-exams .v2-pattern-card { display: flex; flex-direction: column; }
 .admin-v2 .v2-pattern {
+  flex: 1;
   display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-4);
   margin-top: var(--space-6);
 }
 
-.admin-v2 .v2-pattern__col {
+.admin-v2 .v2-pattern__lead {
+  margin: 0;
   display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  min-width: 0;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-size: var(--fs-body-1);
+  color: var(--text-secondary);
 }
+
+.admin-v2 .v2-pattern__bar { display: flex; gap: 4px; }
 
 .admin-v2 .v2-pattern__pct {
   font-size: var(--fs-h2);
   font-weight: var(--fw-medium);
   letter-spacing: var(--ls-heading);
   line-height: 1;
+  color: var(--color-black);
 }
 
 .admin-v2 .v2-pattern__ticks {
   display: block;
+  flex: 1 1 0;
+  min-width: 6px;
   height: 56px;
   background: repeating-linear-gradient(90deg, var(--tick-color) 0 2px, transparent 2px 6px);
+  transform-origin: left center;
+  animation: v2-pattern-fill 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
+@keyframes v2-pattern-fill { from { transform: scaleX(0); } }
 
-.admin-v2 .v2-pattern__legend {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
+.admin-v2 .v2-pattern__key {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-5);
   font-size: var(--fs-body-3);
-  font-weight: var(--fw-regular);
 }
+.admin-v2 .v2-pattern__key li { display: inline-flex; align-items: center; gap: var(--space-2); white-space: nowrap; }
+.admin-v2 .v2-pattern__name { color: var(--text-secondary); }
+.admin-v2 .v2-pattern__key b { font-weight: var(--fw-medium); }
 
 /* ================= Side: subject scores radar ================= */
 .admin-v2 .v2-exams .v2-scores {
-  flex: 1;
   display: flex;
   flex-direction: column;
 }
@@ -473,18 +500,15 @@
 /* ================= Responsive ================= */
 @media (min-width: 1600px) {
   .admin-v2 .v2-exams,
-  .admin-v2 .v2-exams__grid,
+  .admin-v2 .v2-exams__layout,
   .admin-v2 .v2-exams__main,
   .admin-v2 .v2-exams__side,
   .admin-v2 .v2-exams .v2-stats { gap: var(--space-5); }
 }
 
-@media (max-width: 1279px) {
-  .admin-v2 .v2-exams__grid { grid-template-columns: minmax(0, 1fr); }
-  .admin-v2 .v2-exams__side {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+@media (max-width: 1100px) {
+  .admin-v2 .v2-exams__layout { grid-template-columns: minmax(0, 1fr); }
+  .admin-v2 .v2-exams__side { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 760px) {
@@ -496,6 +520,7 @@
 @media (prefers-reduced-motion: reduce) {
   .admin-v2 .v2-manage__track,
   .admin-v2 .v2-hero__cta-icon { transition: none; }
+  .admin-v2 .v2-pattern__ticks { animation: none; }
 }
 
 

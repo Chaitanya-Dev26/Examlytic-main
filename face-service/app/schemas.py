@@ -35,6 +35,31 @@ class StartCheckRequest(BaseModel):
     id_card: Optional[str] = Field(None, max_length=B64_MAX)
 
 
+class EnrollRequest(BaseModel):
+    """A student's own first reference photo: the front photo, the head-turn frames
+    (proof a live person is there) and, optionally, the ID card photo."""
+    token: str = Field(..., min_length=20, max_length=600)
+    photo: str = Field(..., max_length=B64_MAX)
+    frames: List[str] = Field(..., min_length=3, max_length=8)
+    id_card: Optional[str] = Field(None, max_length=B64_MAX)
+
+
+class EnrollmentResponse(BaseModel):
+    # True: the student has no reference photo yet and should take one.
+    needed: bool
+    # An ID card photo was registered with the first photo: only then does the
+    # identity check before an exam ask for the card.
+    id_card: bool = False
+
+
+class EnrollResponse(BaseModel):
+    # "enrolled": saved; "retry": take it again (message says why).
+    status: str
+    reason: str
+    message: str
+    id_card_saved: bool = False
+
+
 class StartCheckResponse(BaseModel):
     # "done": the face was captured (the student isn't told whether it matched);
     # "retry": no clear, live face was seen.

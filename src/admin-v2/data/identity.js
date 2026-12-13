@@ -5,7 +5,9 @@
  * Reads:
  *   - RPC admin_identity_checks_v1(p_attempt_id): the exam's setting, the
  *     student's reference photo and every check of the attempt;
- *   - RPC admin_face_profiles_v1(): who has a reference photo or identity photos.
+ *   - RPC admin_face_profiles_v2() (falls back to _v1): who has a reference photo or
+ *     identity photos, and (v2) whether the student took it themselves, with an ID card
+ *     (migration 20261216000100_face_photo_source.sql).
  *   Both in migration 20261213000100_identity_checks.sql (tables face_profiles,
  *   face_templates, attempt_identity_checks).
  *   - Storage bucket face-references: signed links (10 min) to the photos;
@@ -47,7 +49,13 @@ export const getIdentityChecks = defineQuery(
 export const getFaceProfiles = defineQuery(
   async function getFaceProfiles(enabled = true) {
     if (!enabled) return null; // Face photos not opened yet: no request
-    return mapFaceProfiles(await rpc('admin_face_profiles_v1'));
+    // v2 (migration 20261216000100) adds who took the photo; v1 where it isn't applied.
+    try {
+      return mapFaceProfiles(await rpc('admin_face_profiles_v2'));
+    } catch (err) {
+      if (err?.kind !== 'missing_rpc') throw err;
+      return mapFaceProfiles(await rpc('admin_face_profiles_v1'));
+    }
   },
   { tags: ['faces'], ttlMs: 30_000 },
 );
@@ -57,6 +65,12 @@ export async function referencePhotoUrls(userIds) {
   return signedUrls(userIds.map((id) => `${id}/reference.jpg`)).then((byPath) =>
     Object.fromEntries(userIds.map((id) => [id, byPath[`${id}/reference.jpg`]]).filter(([, url]) => url)),
   ).catch(() => ({}));
+}
+
+/** Signed link to the ID card photo a student took with their own first photo, or null. */
+export async function referenceIdCardUrl(userId) {
+  const path = `${userId}/reference-id.jpg`;
+  return signedUrls([path]).then((byPath) => byPath[path] || null).catch(() => null);
 }
 
 /** A photo file becomes the student's reference (the face service checks it has one clear face). */

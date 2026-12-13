@@ -53,7 +53,21 @@ export function matchPhotoFiles(files, students, { maxBytes = 15_000_000 } = {})
   });
 }
 
-/** admin_face_profiles_v1 rows -> Map(user_id -> { status, hasTemplate, checkPhotos, updatedAt, lastCheckAt }). */
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** ISO time -> "14 Dec 2026" (UTC date), or '' when missing. */
+export function shortDate(iso) {
+  const t = Date.parse(iso || '');
+  if (!Number.isFinite(t)) return '';
+  const d = new Date(t);
+  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+}
+
+/**
+ * admin_face_profiles_v2 (or v1) rows -> Map(user_id -> { status, hasTemplate,
+ * checkPhotos, updatedAt, lastCheckAt, selfTaken, idCard }). selfTaken / idCard
+ * are null with v1 (where it came from isn't known).
+ */
 export function mapFaceProfiles(rows) {
   const out = new Map();
   for (const r of Array.isArray(rows) ? rows : []) {
@@ -64,6 +78,8 @@ export function mapFaceProfiles(rows) {
       checkPhotos: Number(r.check_photos) || 0,
       updatedAt: r.updated_at || r.enrolled_at || null,
       lastCheckAt: r.last_check_at || null,
+      selfTaken: typeof r.self_taken === 'boolean' ? r.self_taken : null,
+      idCard: typeof r.id_card === 'boolean' ? r.id_card : null,
     });
   }
   return out;
@@ -74,9 +90,22 @@ export function faceStatus(profile) {
   if (!profile || profile.status === 'none') {
     return profile?.checkPhotos
       ? { key: 'checks', label: 'Identity photos only', tone: 'neutral' }
-      : { key: 'none', label: 'No photo', tone: 'neutral' };
+      : { key: 'none', label: 'Not added yet · asked at next sign-in', tone: 'neutral' };
   }
-  if (profile.status === 'enrolled') return { key: 'enrolled', label: 'Reference photo', tone: 'success' };
+  if (profile.status === 'enrolled') {
+    const when = shortDate(profile.updatedAt);
+    if (profile.selfTaken === true) {
+      return {
+        key: 'enrolled',
+        label: `Taken by the student${when ? ` · ${when}` : ''}`,
+        tone: 'success',
+        note: profile.idCard === true ? 'ID card added' : profile.idCard === false ? 'No ID card' : '',
+        selfTaken: true,
+      };
+    }
+    if (profile.selfTaken === false) return { key: 'enrolled', label: `Uploaded by an admin${when ? ` · ${when}` : ''}`, tone: 'success' };
+    return { key: 'enrolled', label: 'Reference photo', tone: 'success' };
+  }
   if (profile.status === 'revoked') return { key: 'revoked', label: 'Photo switched off', tone: 'warning' };
   return { key: profile.status, label: 'Pending', tone: 'neutral' };
 }

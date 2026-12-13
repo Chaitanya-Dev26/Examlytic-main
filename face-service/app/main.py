@@ -57,6 +57,9 @@ from .schemas import (
     DeleteResponse,
     DuringCheckRequest,
     DuringCheckResponse,
+    EnrollmentResponse,
+    EnrollRequest,
+    EnrollResponse,
     HealthResponse,
     IdCardRequest,
     IdCardResponse,
@@ -74,6 +77,17 @@ REFERENCE_MESSAGES = {
     "FACE_TOO_SMALL": "The face is too small. Use a photo where the face is at least 80 pixels wide.",
     "BLURRY_OR_LOW_QUALITY": "The photo is blurred or too dark.",
     "FACE_TURNED_AWAY": "The face is turned away. Use a photo where the student looks at the camera.",
+}
+
+# A student's own first photo (asked once, on the site's "Add your photo" page).
+# Its head-turn challenge is scoped to this, not to an exam.
+ENROLL_SCOPE = "enroll"
+ENROLL_MESSAGES = {
+    **REFERENCE_MESSAGES,
+    "MULTIPLE_FACES_DETECTED": "More than one face is in the photo. Make sure only you are in view.",
+    "FACE_TOO_SMALL": "Move a little closer to the camera.",
+    "FACE_TURNED_AWAY": "Look straight at the camera for the photo.",
+    "NOT_SAME_PERSON": "The photo and the head turn don't look like the same person. Take them again.",
 }
 
 
@@ -469,6 +483,88 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
                 "similarity": similarity, "threshold": cfg.match_threshold, "offset_seconds": offset,
             })
         return DuringCheckResponse(recorded=True, next_in_seconds=next_in)
+
+    # ---- a student's own first photo (asked once) -------------------------------
+
+    @application.get("/v1/identity/enrollment", response_model=EnrollmentResponse)
+    def enrollment_status(
+        caller: Caller = Depends(require_user),
+        store: BiometricStore = Depends(get_biometric_store),
+    ) -> EnrollmentResponse:
+        uid = caller.user_id
+        needed = not store.has_reference(uid)
+        return EnrollmentResponse(needed=needed, id_card=False if needed else store.has_reference_id_card(uid))
+
+    @application.post("/v1/identity/enroll/challenge", response_model=ChallengeResponse)
+    def enroll_challenge(
+        caller: Caller = Depends(require_user),
+        cfg: Settings = Depends(get_settings),
+        store: BiometricStore = Depends(get_biometric_store),
+    ) -> ChallengeResponse:
+        uid = caller.user_id
+        if not identity_calls.allow(f"id:{uid}"):
+            raise _error(status.HTTP_429_TOO_MANY_REQUESTS, "TOO_MANY_TRIES", "Too many tries. Wait a few minutes.")
+        if store.has_reference(uid):
+            raise _error(status.HTTP_409_CONFLICT, "ALREADY_ENROLLED", "Your photo is already saved.")
+        try:
+            issued = challenges.issue(cfg.face_challenge_secret, uid, ENROLL_SCOPE, cfg.challenge_ttl_seconds)
+        except challenges.ChallengeError as err:
+            raise _error(status.HTTP_503_SERVICE_UNAVAILABLE, err.code, err.message) from err
+        return ChallengeResponse(**issued)
+
+    @application.post("/v1/identity/enroll", response_model=EnrollResponse)
+    def enroll(
+        body: EnrollRequest,
+        caller: Caller = Depends(require_user),
+        cfg: Settings = Depends(get_settings),
+        store: BiometricStore = Depends(get_biometric_store),
+        pool: ModelPool = Depends(get_pool),
+    ) -> EnrollResponse:
+        """Saves the student's own reference photo, once. A second photo is refused
+        (ALREADY_ENROLLED) until an admin deletes their face data."""
+        uid = caller.user_id
+        if not identity_calls.allow(f"id:{uid}"):
+            raise _error(status.HTTP_429_TOO_MANY_REQUESTS, "TOO_MANY_TRIES", "Too many tries. Wait a few minutes.")
+        try:
+            challenge = challenges.verify(cfg.face_challenge_secret, body.token, uid, ENROLL_SCOPE)
+        except challenges.ChallengeError as err:
+            raise _error(status.HTTP_409_CONFLICT, err.code, err.message) from err
+        if not used_tokens.claim(body.token):
+            raise _error(status.HTTP_409_CONFLICT, "CHALLENGE_USED", "This check was already sent. Start it again.")
+        if store.has_reference(uid):
+            raise _error(status.HTTP_409_CONFLICT, "ALREADY_ENROLLED", "Your photo is already saved.")
+
+        photo = _decode(body.photo, cfg)
+        frames = [_decode(f, cfg) for f in body.frames]
+        id_card = _decode(body.id_card, cfg) if body.id_card else None
+
+        def retry(reason: str) -> EnrollResponse:
+            text = ENROLL_MESSAGES.get(reason) or start_message(reason)
+            return EnrollResponse(status="retry", reason=reason, message=text)
+
+        with pool.borrow() as (det, rec):
+            try:
+                embedding, _quality = _strict_reference(photo, det, rec, cfg)
+            except HTTPException as err:
+                detail = err.detail if isinstance(err.detail, dict) else {}
+                return retry(detail.get("code", "BLURRY_OR_LOW_QUALITY"))
+            # The head turn proves a live person, and must be the same person as the photo.
+            live = analyze_start(frames, challenge, det, rec, embedding, cfg)
+            if live.result == "unclear":
+                return retry(live.reason)
+            if live.result != "match":
+                return retry("NOT_SAME_PERSON")
+
+        if not store.save_self_reference(uid, embedding, to_jpeg(photo, 92)):
+            raise _error(status.HTTP_409_CONFLICT, "ALREADY_ENROLLED", "Your photo is already saved.")
+        id_saved = False
+        if id_card is not None:
+            try:
+                store.save_reference_id_card(uid, to_jpeg(id_card))
+                id_saved = True
+            except Exception as exc:  # noqa: BLE001 - the photo is saved; the card is a hint
+                print(f"[face-service] could not save the ID card of {uid}: {type(exc).__name__}")
+        return EnrollResponse(status="enrolled", reason="ENROLLED", message="Your photo is saved.", id_card_saved=id_saved)
 
     # ---- admins ----------------------------------------------------------------
 

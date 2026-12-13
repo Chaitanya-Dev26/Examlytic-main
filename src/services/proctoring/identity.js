@@ -164,6 +164,11 @@ export function createFaceClient({ baseUrl, getToken, fetchImpl, timeoutMs = 25_
       call('POST', '/v1/identity/id-card', { exam_id: examId, check_id: checkId, id_card: idCard }),
     during: ({ examId, attemptId, frame }) =>
       call('POST', '/v1/identity/during', { exam_id: examId, attempt_id: attemptId, frame }),
+    // A student's own first photo, asked once (src/student/pages/FirstPhoto.jsx).
+    enrollment: () => call('GET', '/v1/identity/enrollment'),
+    enrollChallenge: () => call('POST', '/v1/identity/enroll/challenge'),
+    enroll: ({ token, photo, frames, idCard }) =>
+      call('POST', '/v1/identity/enroll', { token, photo, frames, id_card: idCard || null }),
     addReference: (userId, image) => call('POST', '/v1/admin/references', { user_id: userId, image }),
     referenceFromCheck: (checkId) => call('POST', '/v1/admin/references/from-check', { check_id: checkId }),
     deleteFaceData: (userId) => call('DELETE', `/v1/admin/students/${encodeURIComponent(userId)}/face-data`),

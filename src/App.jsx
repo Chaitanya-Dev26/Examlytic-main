@@ -18,6 +18,8 @@ import Loader from "./Components/common/Loader";
 import AdminV2Routes from "./admin-v2/AdminV2Routes";
 import Landing from "./landing/Landing";
 import DesktopOnly from "./student/pages/DesktopOnly";
+import FirstPhoto from "./student/pages/FirstPhoto";
+import FirstPhotoGate from "./student/pages/FirstPhotoGate";
 import { RETURN_KEY, unpackReturn } from "./student/pages/returnPath.js";
 
 // Student UI kit gallery (student redesign, Phase 0). Development builds only.
@@ -111,7 +113,9 @@ function App() {
         element={
           <DesktopOnly>
             <ProtectedRoute>
-              <ExamStatusCheck />
+              <FirstPhotoGate>
+                <ExamStatusCheck />
+              </FirstPhotoGate>
             </ProtectedRoute>
           </DesktopOnly>
         }
@@ -191,7 +195,9 @@ function App() {
         element={
           <DesktopOnly>
             <ProtectedRoute requiredRole="student">
-              <Examcode />
+              <FirstPhotoGate>
+                <Examcode />
+              </FirstPhotoGate>
             </ProtectedRoute>
           </DesktopOnly>
         }
@@ -201,7 +207,20 @@ function App() {
         element={
           <DesktopOnly>
             <ProtectedRoute requiredRole="student">
-              <Diagnostics />
+              <FirstPhotoGate>
+                <Diagnostics />
+              </FirstPhotoGate>
+            </ProtectedRoute>
+          </DesktopOnly>
+        }
+      />
+      {/* "Add your photo": once, for a student with no reference photo (ui-mockups/first-photo.html, design A). */}
+      <Route
+        path="/welcome/photo"
+        element={
+          <DesktopOnly>
+            <ProtectedRoute requiredRole="student">
+              <FirstPhoto />
             </ProtectedRoute>
           </DesktopOnly>
         }

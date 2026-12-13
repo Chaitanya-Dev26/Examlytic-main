@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin · Students page layout · 3 options (mockup)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css">
+<style>
+  :root { --p: #174E4F; --w: #fff; --g50: #F3F4F6; --g100: #E5E7EB; --g200: #D1D5DC; --g400: #99A1AF; --g500: #6A7282; --k: #000; --ok: #00A63E; --warn: #FCC800; --bad: #E7000B; --p10: rgb(23 78 79 / 0.10); --ease: cubic-bezier(0.22, 1, 0.36, 1); }
+  body { margin: 0; background: var(--g50); font-family: 'Inter Tight', system-ui, sans-serif; color: var(--k); }
+  button { font: inherit; }
+  .wrap { max-width: 1480px; margin: 0 auto; padding: 28px 20px 140px; }
+  .intro h1 { margin: 0; font-size: 26px; font-weight: 600; }
+  .intro p { margin: 6px 0 0; color: var(--g500); max-width: 900px; }
+  .picker { display: flex; gap: 10px; margin: 20px 0 6px; flex-wrap: wrap; }
+  .picker button { display: flex; align-items: center; gap: 10px; padding: 10px 16px 10px 10px; border-radius: 14px; border: 1px solid var(--g100); background: var(--w); cursor: pointer; text-align: left; transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease); }
+  .picker b { display: block; font-size: 14px; } .picker small { display: block; font-size: 12px; color: var(--g500); }
+  .picker .tag { width: 30px; height: 30px; border-radius: 9px; background: var(--g50); display: inline-flex; align-items: center; justify-content: center; font-weight: 700; }
+  .picker button[aria-pressed='true'] { border-color: var(--p); box-shadow: 0 0 0 3px var(--p10); }
+  .picker button[aria-pressed='true'] .tag { background: var(--p); color: var(--w); }
+  .desc { font-size: 14px; color: var(--g500); max-width: 960px; margin: 8px 0 16px; } .desc b { color: var(--k); }
+
+  .frame { border-radius: 14px; overflow: hidden; border: 1px solid var(--g200); box-shadow: 0 20px 50px -20px rgb(0 0 0 / 0.25); background: var(--g50); }
+  .chrome { height: 34px; display: flex; align-items: center; gap: 6px; padding: 0 14px; background: var(--w); border-bottom: 1px solid var(--g100); font-size: 12px; color: var(--g400); }
+  .chrome i { width: 10px; height: 10px; border-radius: 50%; background: var(--g200); }
+  .chrome span { margin-left: 10px; padding: 3px 12px; border-radius: 999px; background: var(--g50); }
+  .app { display: grid; grid-template-columns: 230px minmax(0, 1fr); min-height: 900px; }
+  .nav { background: var(--w); border-right: 1px solid var(--g100); padding: 20px 16px; font-size: 14px; }
+  .nav .logo { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 20px; margin-bottom: 18px; }
+  .nav .logo i { width: 28px; height: 28px; border-radius: 8px; background: var(--p); }
+  .nav h6 { margin: 18px 0 6px; font-size: 11px; letter-spacing: 0.06em; color: var(--g500); }
+  .nav a { display: block; padding: 9px 12px; border-radius: 10px; color: var(--k); text-decoration: none; }
+  .nav a.on { background: var(--p); color: var(--w); }
+  .page { padding: 18px; min-width: 0; }
+  .col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .row { display: grid; gap: 16px; min-width: 0; }
+
+  .card { background: var(--w); border-radius: 20px; padding: 22px; min-width: 0; }
+  .head { display: flex; align-items: center; gap: 12px; padding: 16px 22px; flex-wrap: wrap; }
+  .head h2 { margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.02em; }
+  .head small { display: block; color: var(--g500); font-size: 14px; }
+  .head .search { margin-left: auto; flex: 1 1 260px; max-width: 380px; height: 42px; border-radius: 12px; background: var(--g50); display: flex; align-items: center; padding: 0 14px; color: var(--g400); font-size: 14px; }
+  .head .bell { width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--g100); flex: none; }
+  .head .tools { display: flex; gap: 8px; flex-wrap: wrap; }
+  .head.two .tools { width: 100%; padding-top: 12px; border-top: 1px solid var(--g100); }
+  .head.two .tools .btn:last-child { margin-left: auto; }
+  .btn { height: 40px; padding: 0 16px; border-radius: 12px; border: 0; background: var(--p); color: var(--w); font-weight: 600; cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 8px; transition: opacity 0.2s var(--ease), transform 0.15s var(--ease); }
+  .btn:hover { opacity: 0.9; } .btn:active { transform: scale(0.98); }
+  .btn.o { background: var(--w); color: var(--k); border: 1px solid var(--g200); font-weight: 500; }
+  .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  .stats.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stat { background: var(--w); border-radius: 18px; padding: 16px 18px 18px; transition: transform 0.25s var(--ease), box-shadow 0.25s var(--ease); }
+  .stat:hover { transform: translateY(-2px); box-shadow: 0 10px 24px -14px rgb(0 0 0 / 0.25); }
+  .stat .top { display: flex; justify-content: space-between; align-items: center; font-size: 14px; }
+  .stat .ic { width: 34px; height: 34px; border-radius: 50%; }
+  .stat .num { margin-top: 14px; font-size: 30px; font-weight: 500; letter-spacing: -0.02em; display: flex; align-items: baseline; gap: 6px; }
+  .stat .num span { font-size: 16px; } .stat .num em { font-style: normal; font-size: 13px; color: var(--ok); }
+  .live { display: inline-flex; align-items: center; gap: 6px; font-size: 13px !important; color: var(--ok); }
+  .live::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); animation: pulse 1.6s var(--ease) infinite; }
+  @keyframes pulse { 50% { opacity: 0.35; } }
+  .ttl { margin: 0; font-size: 18px; font-weight: 600; }
+  .meta { font-size: 13px; color: var(--g500); }
+  .h2row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+
+  /* table card */
+  .tabs { display: inline-flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--g50); margin-top: 16px; flex-wrap: wrap; }
+  .tab { padding: 7px 12px; border-radius: 9px; font-size: 13px; display: inline-flex; gap: 6px; align-items: center; cursor: pointer; transition: background-color 0.2s var(--ease); }
+  .tab b { font-weight: 500; font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--g100); }
+  .tab.on { background: var(--w); box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); font-weight: 600; }
+  .pill { height: 36px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--g100); display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+  .filters { display: flex; gap: 8px; }
+  .tablewrap { margin-top: 14px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; table-layout: fixed; min-width: 760px; }
+  th { text-align: left; font-weight: 500; color: var(--g500); padding: 10px 10px; border-bottom: 1px solid var(--g100); }
+  td { padding: 11px 10px; border-bottom: 1px solid var(--g100); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  tr { transition: background-color 0.15s var(--ease); } tbody tr:hover { background: var(--g50); }
+  .who { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .av { width: 32px; height: 32px; border-radius: 50%; background: var(--p10); color: var(--p); display: inline-flex; align-items: center; justify-content: center; font-weight: 600; flex: none; }
+  .who b { display: block; font-weight: 500; overflow: hidden; text-overflow: ellipsis; } .who small { display: block; color: var(--g500); overflow: hidden; text-overflow: ellipsis; }
+  .badge { padding: 3px 8px; border-radius: 8px; background: var(--g50); font-size: 12px; }
+  .sbar { display: flex; align-items: center; gap: 8px; } .sbar i { flex: 1; height: 6px; border-radius: 3px; background: var(--g100); overflow: hidden; }
+  .sbar i::after { content: ''; display: block; height: 100%; width: 100%; background: var(--p); transform: scaleX(var(--v)); transform-origin: left; animation: grow 0.8s var(--ease) both; }
+  @keyframes grow { from { transform: scaleX(0); } }
+  .ip { padding: 3px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+  .ip.h { background: rgb(0 166 62 / 0.12); color: var(--ok); } .ip.m { background: rgb(252 200 0 / 0.2); } .ip.l { background: rgb(231 0 11 / 0.1); color: var(--bad); }
+  .st { font-size: 12px; } .st.live2 { color: var(--ok); font-weight: 600; } .st.off { color: var(--g500); }
+  .pager { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; font-size: 13px; color: var(--g500); }
+  .pager span.b { display: inline-flex; gap: 6px; } .pager span.b i { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--g100); display: inline-flex; align-items: center; justify-content: center; font-style: normal; color: var(--k); }
+  .pager span.b i.on { background: var(--p); color: var(--w); border-color: var(--p); }
+
+  /* integrity ring */
+  .integ { display: flex; align-items: center; gap: 22px; margin-top: 16px; flex-wrap: wrap; justify-content: center; }
+  .ring { position: relative; width: 150px; height: 150px; flex: none; }
+  .ring line { animation: tick 0.6s var(--ease) both; }
+  @keyframes tick { from { opacity: 0; } }
+  .ring .c { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .ring .c b { font-size: 30px; font-weight: 600; } .ring .c small { font-size: 13px; color: var(--g500); }
+  .ilegend { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; font-size: 13px; min-width: 150px; }
+  .ilegend li { padding-left: 12px; border-left: 3px solid var(--c); } .ilegend b { font-size: 15px; }
+  .ilegend small { display: block; color: var(--g500); }
+  /* violations */
+  .viol { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 12px; font-size: 13px; }
+  .viol .r { display: flex; justify-content: space-between; margin-bottom: 6px; }
+  .viol .t { display: block; height: 6px; border-radius: 3px; background: var(--g100); overflow: hidden; }
+  .viol .t::after { content: ''; display: block; height: 100%; background: var(--bad); transform: scaleX(var(--v)); transform-origin: left; animation: grow 0.8s var(--ease) both; }
+  /* performers */
+  .perf { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 4px; }
+  .perf li { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 12px; font-size: 13px; transition: background-color 0.2s var(--ease); }
+  .perf li:hover { background: var(--g50); }
+  .perf .rk { width: 22px; height: 22px; border-radius: 50%; background: var(--g50); display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 600; flex: none; }
+  .perf .rk.first { background: var(--warn); }
+  .perf .nm { flex: 1; min-width: 0; } .perf .nm b { display: block; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .perf .nm small { color: var(--g500); }
+  .perf .sc { font-weight: 600; }
+
+  .rules { margin-top: 28px; background: var(--w); border: 1px solid var(--g100); border-radius: 16px; padding: 18px 22px; max-width: 1000px; font-size: 14px; color: var(--g500); }
+  .rules b { color: var(--k); } .rules ul { margin: 8px 0 0; padding-left: 18px; } .rules li { margin: 5px 0; }
+  .fade { animation: fade 0.35s var(--ease) both; } @keyframes fade { from { opacity: 0; transform: translateY(6px); } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="intro">
+    <h1>Admin · Students page: 3 arrangements</h1>
+    <p>Same parts, same look, same animations: the header with search and its 4 buttons (Face photos, Import CSV, Export CSV, Invite Students), the 4 stat cards, the All Students table with its filters, tabs and pages, Integrity Overview (tick ring), Top Violations and Top Performers. Only where they sit changes. The sidebar is not touched.</p>
+  </div>
+  <div class="picker" role="group" aria-label="Arrangement">
+    <button type="button" data-pick="A" aria-pressed="true"><span class="tag">A</span><span><b>Same columns, tidied</b><small>Closest to today</small></span></button>
+    <button type="button" data-pick="B" aria-pressed="false"><span class="tag">B</span><span><b>Insights row</b><small>Table full width, 3 cards below (like Exams)</small></span></button>
+    <button type="button" data-pick="C" aria-pressed="false"><span class="tag">C</span><span><b>Overview first</b><small>Stats + integrity on top, table, then 2 cards</small></span></button>
+  </div>
+  <p class="desc" id="desc"></p>
+
+  <div class="frame">
+    <div class="chrome"><i></i><i></i><i></i><span>localhost:5173/admin/students</span></div>
+    <div class="app">
+      <nav class="nav"><div class="logo"><i></i>Examlytic</div>
+        <h6>MAIN MENU</h6><a>Dashboard</a><a>Exams</a><a class="on">Students</a><a>Live Monitor</a><a>Question Bank</a>
+        <h6>MANAGEMENT</h6><a>Results &amp; Analytics</a><a>Review Queue</a>
+        <h6>SETTING &amp; OTHERS</h6><a>Setting</a><a>Help &amp; Support</a></nav>
+      <main class="page" id="page"></main>
+    </div>
+  </div>
+
+  <div class="rules">
+    <b>In every option</b>
+    <ul>
+      <li><b>Header:</b> the title, search and bell on the first line; the 4 buttons on a second line (Invite Students on the right). Today all six squeeze into one row and wrap unevenly.</li>
+      <li><b>Table:</b> in B and C it gets the full width, so all 7 columns show without scrolling sideways. In A it keeps today's width.</li>
+      <li><b>Integrity Overview:</b> ring and its legend side by side when there's room, stacked when not.</li>
+      <li>Nothing removed: same stats, table, filters, tabs, pages, row menus, ring, bars, list, colours and animations. Sidebar untouched.</li>
+    </ul>
+  </div>
+</div>
+
+<div class="mockbar">Admin Students layout · pick A, B or C<a href="index.html">All screens</a></div>
+
+<script>
+const DESC = {
+  A: '<b>A · Same columns, tidied.</b> Table on the left, the three cards in the right column as today. Only the header is split into two lines. The table still scrolls sideways on smaller laptops.',
+  B: '<b>B · Insights row</b> (same idea as the Exams page you approved). Stats, then the All Students table full width, then Integrity Overview, Top Violations and Top Performers side by side.',
+  C: '<b>C · Overview first.</b> Stats (2 × 2) beside Integrity Overview at the top, so the health of the class is seen first. Then the table full width, then Top Violations and Top Performers side by side.',
+};
+const head = () => `<div class="card head two"><div><h2>Students</h2><small>13th December, 2026</small></div><div class="search">⌕ &nbsp;Search by name, email or roll no...</div><span class="bell"></span>
+  <div class="tools"><button class="btn o">☺ Face photos</button><button class="btn o">⇪ Import CSV</button><button class="btn o">⇩ Export CSV</button><button class="btn">Invite Students ⊕</button></div></div>`;
+const stat = (l, n, u, e, c, live) => `<div class="stat"><div class="top">${l}<span class="ic" style="background:${c}"></span></div><div class="num">${n} ${live ? '<span class="live">Live in exam</span>' : `<span>${u}</span>`}${e ? `<em>${e} ↗</em>` : ''}</div></div>`;
+const stats = (two) => `<div class="stats${two ? ' two' : ''}">${stat('Total Students', 42, 'Enrolled', '+12%', 'rgb(23 78 79 / .1)')}${stat('Active Now', 3, '', '', 'rgb(0 166 62 / .12)', true)}${stat('Average Score', '68%', 'Marks', '+4%', 'rgb(252 200 0 / .2)')}${stat('Flagged Students (30d)', 5, 'Students', '', 'rgb(231 0 11 / .1)')}</div>`;
+const S = [['Aarav Mehta', 'aarav.m@college.edu', 'BCA-2A', 4, 86, 96, 'Live', 'live2'], ['Diya Kapoor', 'diya.k@college.edu', 'BCA-2A', 3, 74, 91, 'Active', ''], ['Kabir Rao', 'kabir.r@college.edu', 'BSc-CS', 5, 62, 78, 'Active', ''], ['Meera Iyer', 'meera.i@college.edu', 'BCA-2B', 2, 91, 99, 'Active', ''], ['Rohan Desai', 'rohan.d@college.edu', 'BSc-CS', 4, 55, 64, 'Live', 'live2'], ['Sara Khan', 'sara.k@college.edu', '—', 0, null, null, 'Not signed in', 'off']];
+const table = () => `<div class="card"><div class="h2row"><h3 class="ttl" style="font-size:22px">All Students</h3><div class="filters"><span class="pill">All classes ▾</span><span class="pill">Name A–Z ▾</span></div></div>
+  <div class="tabs"><span class="tab on">All <b>42</b></span><span class="tab">Live <b>3</b></span><span class="tab">Flagged <b>5</b></span><span class="tab">Inactive <b>4</b></span><span class="tab">Not signed in <b>6</b></span></div>
+  <div class="tablewrap"><table><colgroup><col style="width:36px"><col><col style="width:130px"><col style="width:64px"><col style="width:120px"><col style="width:84px"><col style="width:120px"><col style="width:40px"></colgroup>
+  <thead><tr><th>☐</th><th>Student</th><th>Class</th><th>Exams</th><th>Avg Score</th><th>Integrity</th><th>Status</th><th></th></tr></thead><tbody>
+  ${S.map(([n, e, c, x, sc, ig, st, cl]) => `<tr><td>☐</td><td><div class="who"><span class="av">${n[0]}</span><span style="min-width:0"><b>${n}</b><small>${e}</small></span></div></td><td><span class="badge">${c}</span></td><td>${x}</td>
+    <td>${sc == null ? '—' : `<div class="sbar">${sc}%<i style="--v:${sc / 100}"></i></div>`}</td><td>${ig == null ? '—' : `<span class="ip ${ig >= 90 ? 'h' : ig >= 70 ? 'm' : 'l'}">${ig}</span>`}</td><td><span class="st ${cl}">${st}</span></td><td>⋯</td></tr>`).join('')}
+  </tbody></table></div><div class="pager"><span>Showing 1–10 of 42</span><span class="b"><i>‹</i><i class="on">1</i><i>2</i><i>3</i><i>›</i></span></div></div>`;
+function ring() {
+  const N = 60, c = 75, ro = 73, ri = 57, cuts = [0.62, 0.86, 1], col = ['#174E4F', '#FCC800', '#E7000B'];
+  return `<div class="ring"><svg width="150" height="150">${Array.from({ length: N }, (_, i) => { const t = i / N, a = (t * 360 - 90) * Math.PI / 180, k = cuts.findIndex((x) => t < x);
+    return `<line x1="${c + ri * Math.cos(a)}" y1="${c + ri * Math.sin(a)}" x2="${c + ro * Math.cos(a)}" y2="${c + ro * Math.sin(a)}" stroke="${col[k]}" stroke-width="4" stroke-linecap="round" style="animation-delay:${i * 8}ms"/>`; }).join('')}</svg>
+    <div class="c"><b>21</b><small>Tested</small></div></div>`;
+}
+const integrity = () => `<div class="card"><h4 class="ttl">Integrity Overview</h4><div class="integ">${ring()}<ul class="ilegend">
+  <li style="--c:#174E4F">High <b>13</b><small>90 – 100</small></li><li style="--c:#FCC800">Medium <b>5</b><small>70 – 89</small></li><li style="--c:#E7000B">Low <b>3</b><small>Below 70</small></li></ul></div></div>`;
+const V = [['Tab switch', 24], ['Window blur', 17], ['Fullscreen exit', 9], ['Face not visible', 6], ['Multiple faces', 2]];
+const violations = () => `<div class="card"><div class="h2row"><h4 class="ttl">Top Violations</h4><span class="meta">Last 30 days</span></div><ul class="viol">${V.map(([n, x]) => `<li><div class="r"><span>${n}</span><b>${x}</b></div><span class="t" style="--v:${x / 24}"></span></li>`).join('')}</ul></div>`;
+const P = [['Meera Iyer', 'BCA-2B', 91], ['Aarav Mehta', 'BCA-2A', 86], ['Diya Kapoor', 'BCA-2A', 74], ['Kabir Rao', 'BSc-CS', 62], ['Rohan Desai', 'BSc-CS', 55]];
+const performers = () => `<div class="card"><h4 class="ttl">Top Performers</h4><ol class="perf">${P.map(([n, c, s], i) => `<li><span class="rk ${i ? '' : 'first'}">${i + 1}</span><span class="av">${n[0]}</span><span class="nm"><b>${n}</b><small>${c}</small></span><span class="sc">${s}%</span></li>`).join('')}</ol></div>`;
+
+const LAYOUT = {
+  A: () => `${head()}${stats()}<div class="row" style="grid-template-columns:minmax(0,2.55fr) minmax(300px,1fr);align-items:start">${table()}<div class="col">${integrity()}${violations()}${performers()}</div></div>`,
+  B: () => `${head()}${stats()}${table()}<div class="row" style="grid-template-columns:repeat(3,minmax(0,1fr));align-items:stretch">${integrity()}${violations()}${performers()}</div>`,
+  C: () => `${head()}<div class="row" style="grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:stretch">${stats(true)}${integrity()}</div>${table()}<div class="row" style="grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch">${violations()}${performers()}</div>`,
+};
+let pick = 'A';
+function render() {
+  document.getElementById('page').innerHTML = `<div class="col fade">${LAYOUT[pick]()}</div>`;
+  document.getElementById('desc').innerHTML = DESC[pick];
+  document.querySelectorAll('[data-pick]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.pick === pick)));
+}
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-pick]'); if (b) { pick = b.dataset.pick; render(); } });
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin · Dashboard layout · 3 options (mockup)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css">
+<style>
+  :root { --p: #174E4F; --w: #fff; --g50: #F3F4F6; --g100: #E5E7EB; --g200: #D1D5DC; --g400: #99A1AF; --g500: #6A7282; --k: #000; --ok: #00A63E; --warn: #FCC800; --bad: #E7000B; --p10: rgb(23 78 79 / 0.10); --ease: cubic-bezier(0.22, 1, 0.36, 1); }
+  body { margin: 0; background: var(--g50); font-family: 'Inter Tight', system-ui, sans-serif; color: var(--k); }
+  button { font: inherit; }
+  .wrap { max-width: 1480px; margin: 0 auto; padding: 28px 20px 140px; }
+  .intro h1 { margin: 0; font-size: 26px; font-weight: 600; }
+  .intro p { margin: 6px 0 0; color: var(--g500); max-width: 920px; }
+  .picker { display: flex; gap: 10px; margin: 20px 0 6px; flex-wrap: wrap; }
+  .picker button { display: flex; align-items: center; gap: 10px; padding: 10px 16px 10px 10px; border-radius: 14px; border: 1px solid var(--g100); background: var(--w); cursor: pointer; text-align: left; transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease); }
+  .picker b { display: block; font-size: 14px; } .picker small { display: block; font-size: 12px; color: var(--g500); }
+  .picker .tag { width: 30px; height: 30px; border-radius: 9px; background: var(--g50); display: inline-flex; align-items: center; justify-content: center; font-weight: 700; }
+  .picker button[aria-pressed='true'] { border-color: var(--p); box-shadow: 0 0 0 3px var(--p10); }
+  .picker button[aria-pressed='true'] .tag { background: var(--p); color: var(--w); }
+  .desc { font-size: 14px; color: var(--g500); max-width: 960px; margin: 8px 0 16px; } .desc b { color: var(--k); }
+
+  .frame { border-radius: 14px; overflow: hidden; border: 1px solid var(--g200); box-shadow: 0 20px 50px -20px rgb(0 0 0 / 0.25); background: var(--g50); }
+  .chrome { height: 34px; display: flex; align-items: center; gap: 6px; padding: 0 14px; background: var(--w); border-bottom: 1px solid var(--g100); font-size: 12px; color: var(--g400); }
+  .chrome i { width: 10px; height: 10px; border-radius: 50%; background: var(--g200); }
+  .chrome span { margin-left: 10px; padding: 3px 12px; border-radius: 999px; background: var(--g50); }
+  .app { display: grid; grid-template-columns: 230px minmax(0, 1fr); min-height: 900px; }
+  .nav { background: var(--w); border-right: 1px solid var(--g100); padding: 20px 16px; font-size: 14px; }
+  .nav .logo { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 20px; margin-bottom: 18px; }
+  .nav .logo i { width: 28px; height: 28px; border-radius: 8px; background: var(--p); }
+  .nav h6 { margin: 18px 0 6px; font-size: 11px; letter-spacing: 0.06em; color: var(--g500); }
+  .nav a { display: block; padding: 9px 12px; border-radius: 10px; color: var(--k); text-decoration: none; }
+  .nav a.on { background: var(--p); color: var(--w); }
+  .page { padding: 18px; min-width: 0; }
+  .col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .row { display: grid; gap: 16px; min-width: 0; align-items: stretch; }
+
+  .card { background: var(--w); border-radius: 20px; padding: 22px; min-width: 0; }
+  .head { display: flex; align-items: center; gap: 12px; padding: 16px 22px; }
+  .head h2 { margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.02em; }
+  .head small { display: block; color: var(--g500); font-size: 14px; }
+  .head .ics { margin-left: auto; display: flex; gap: 10px; }
+  .head .ics i { width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--g100); display: inline-flex; align-items: center; justify-content: center; font-style: normal; color: var(--g500); }
+  .ttl { margin: 0; font-size: 18px; font-weight: 600; }
+  .h2row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .pill { height: 34px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--g100); display: inline-flex; align-items: center; gap: 6px; font-size: 13px; white-space: nowrap; }
+  .round { width: 34px; height: 34px; border-radius: 50%; background: var(--g50); display: inline-flex; align-items: center; justify-content: center; flex: none; }
+  .btn { height: 34px; padding: 0 14px; border-radius: 10px; border: 0; background: var(--p); color: var(--w); font-weight: 600; font-size: 13px; cursor: pointer; white-space: nowrap; transition: opacity 0.2s var(--ease); } .btn:hover { opacity: 0.9; }
+
+  .stats { display: grid; gap: 16px; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); }
+  .stat { background: var(--w); border-radius: 18px; padding: 16px 18px 18px; min-width: 0; transition: transform 0.25s var(--ease), box-shadow 0.25s var(--ease); }
+  .stat:hover { transform: translateY(-2px); box-shadow: 0 10px 24px -14px rgb(0 0 0 / 0.25); }
+  .stat .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 14px; }
+  .stat .ic { width: 34px; height: 34px; border-radius: 50%; flex: none; }
+  .stat .num { margin-top: 14px; font-size: 30px; font-weight: 500; letter-spacing: -0.02em; display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+  .stat .num span { font-size: 15px; } .stat .num em { font-style: normal; font-size: 13px; color: var(--ok); }
+  .live { display: inline-flex; align-items: center; gap: 6px; font-size: 13px !important; color: var(--ok); }
+  .live::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); animation: pulse 1.6s var(--ease) infinite; }
+  @keyframes pulse { 50% { opacity: 0.35; } }
+
+  /* insight cards */
+  .ins { background: var(--w); border-radius: 18px; padding: 16px 18px; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+  .ins .h2row h4 { margin: 0; font-size: 15px; font-weight: 600; }
+  .ins p { margin: 0; font-size: 13px; color: var(--g500); } .ins p b { font-size: 22px; color: var(--k); font-weight: 600; }
+  .ins p.bad b { color: var(--bad); }
+
+  /* attendance chart */
+  .avg { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 10px; font-size: 13px; color: var(--g500); flex-wrap: wrap; }
+  .avg b { font-size: 24px; color: var(--k); font-weight: 600; margin-left: 6px; }
+  .lg { display: flex; gap: 14px; } .lg span { display: inline-flex; gap: 6px; align-items: center; } .lg i { width: 10px; height: 10px; border-radius: 3px; }
+  .chart svg { width: 100%; height: 220px; display: block; margin-top: 10px; overflow: visible; }
+  .chart rect { transform-box: fill-box; transform-origin: bottom; animation: rise 0.8s var(--ease) both; }
+  @keyframes rise { from { transform: scaleY(0); } }
+  .chart path { stroke-dasharray: 1400; animation: draw 1.4s var(--ease) both; } @keyframes draw { from { stroke-dashoffset: 1400; } }
+  .chart text { font-size: 11px; fill: var(--g500); }
+
+  /* live exams */
+  .lnav { display: flex; gap: 6px; }
+  .lcards { display: grid; gap: 14px; margin-top: 14px; grid-template-columns: repeat(var(--n, 1), minmax(0, 1fr)); }
+  .lcard { border-radius: 18px; padding: 16px; background: var(--g50); display: flex; flex-direction: column; gap: 8px; transition: transform 0.25s var(--ease), box-shadow 0.25s var(--ease); }
+  .lcard:hover { transform: translateY(-2px); box-shadow: 0 12px 26px -16px rgb(0 0 0 / 0.35); }
+  .lcard.on { background: var(--p); color: var(--w); }
+  .lcard .t { display: flex; justify-content: space-between; } .lcard .t i { width: 34px; height: 34px; border-radius: 50%; background: rgb(255 255 255 / 0.15); }
+  .lcard:not(.on) .t i { background: var(--p10); }
+  .lcard h5 { margin: 0; font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lcard .s { font-size: 12px; display: inline-flex; gap: 6px; align-items: center; } .lcard .s::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); animation: pulse 1.6s var(--ease) infinite; }
+  .lcard .b { display: flex; justify-content: space-between; align-items: flex-end; gap: 8px; font-size: 12px; opacity: 0.9; }
+  .lcard .b ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+  .ring { position: relative; width: 84px; height: 84px; flex: none; }
+  .ring svg { width: 84px; height: 84px; transform: rotate(-90deg); }
+  .ring circle.v { stroke-dasharray: 226; animation: ringv 1.2s var(--ease) both; } @keyframes ringv { from { stroke-dashoffset: 226; } }
+  .ring span { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 11px; } .ring b { font-size: 18px; }
+
+  /* result overview */
+  .res { display: flex; align-items: center; justify-content: center; gap: 22px; margin-top: 12px; flex-wrap: wrap; }
+  .gauge { position: relative; width: 170px; height: 170px; flex: none; }
+  .gauge line { animation: tk 0.5s var(--ease) both; } @keyframes tk { from { opacity: 0; } }
+  .gauge span { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 12px; color: var(--g500); } .gauge b { font-size: 30px; color: var(--k); font-weight: 600; }
+  .rleg { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; font-size: 13px; min-width: 150px; }
+  .rleg li { padding-left: 10px; border-left: 3px solid var(--c); } .rleg small { display: block; color: var(--g500); } .rleg b { font-size: 15px; }
+  .cg { font-size: 13px; color: var(--g500); margin-top: 6px; } .cg b { color: var(--k); font-size: 16px; }
+
+  /* upcoming table */
+  .utools { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+  .utabs { display: inline-flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--g50); }
+  .utabs span { padding: 6px 12px; border-radius: 9px; font-size: 13px; } .utabs span.on { background: var(--w); font-weight: 600; box-shadow: 0 1px 2px rgb(0 0 0 / 0.08); }
+  .search { height: 34px; border-radius: 10px; background: var(--g50); display: inline-flex; align-items: center; padding: 0 12px; color: var(--g400); font-size: 13px; min-width: 160px; }
+  .tw { margin-top: 12px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 760px; }
+  th { text-align: left; font-weight: 500; color: var(--g500); padding: 9px 10px; border-bottom: 1px solid var(--g100); white-space: nowrap; }
+  td { padding: 11px 10px; border-bottom: 1px solid var(--g100); white-space: nowrap; }
+  tbody tr { transition: background-color 0.15s var(--ease); } tbody tr:hover { background: var(--g50); }
+  .bd { padding: 3px 8px; border-radius: 8px; background: var(--g50); font-size: 12px; }
+  .soon { color: var(--p); font-weight: 600; }
+
+  /* Upcoming Exams: shared header (title + count left, Add exam top right) */
+  .uhead { display: flex; align-items: center; gap: 12px; }
+  .uhead h3 { margin: 0; font-size: 20px; font-weight: 600; }
+  .uhead .cnt { padding: 2px 9px; border-radius: 999px; background: var(--g50); font-size: 12px; color: var(--g500); }
+  .uhead .btn { margin-left: auto; height: 38px; display: inline-flex; align-items: center; gap: 6px; }
+  .ubar { display: flex; align-items: center; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+  .ubar .grow { flex: 1; }
+  .ubar .search { min-width: 200px; height: 36px; }
+  .ubar .pill { height: 36px; }
+  /* 1 · clean table */
+  .ut { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 12px; min-width: 0; table-layout: fixed; }
+  .ut th { padding: 10px 12px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--g400); font-weight: 500; border-bottom: 1px solid var(--g100); }
+  .ut td { padding: 12px; border-bottom: 1px solid var(--g100); vertical-align: middle; white-space: normal; }
+  .ut tbody tr:last-child td { border-bottom: 0; }
+  .ut .two b { display: block; font-weight: 500; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ut .two small { display: flex; gap: 6px; align-items: center; color: var(--g500); margin-top: 3px; font-size: 12px; white-space: nowrap; }
+  .ut .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .chipc { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; background: var(--p10); color: var(--p); white-space: nowrap; }
+  .chipc.soon2 { background: rgb(252 200 0 / .22); color: var(--k); }
+  .ibtn { width: 32px; height: 32px; border-radius: 9px; border: 1px solid var(--g100); background: var(--w); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; transition: background-color 0.2s var(--ease), color 0.2s var(--ease), border-color 0.2s var(--ease); }
+  .ibtn:hover { background: var(--p); color: var(--w); border-color: var(--p); }
+  /* 2 · schedule rows */
+  .sched { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 10px; }
+  .sched li { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto auto auto; gap: 16px; align-items: center; padding: 10px 12px; border: 1px solid var(--g100); border-radius: 16px; transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease), transform 0.2s var(--ease); }
+  .sched li:hover { border-color: var(--g200); box-shadow: 0 10px 22px -16px rgb(0 0 0 / .35); transform: translateY(-1px); }
+  .dt { width: 56px; height: 56px; border-radius: 14px; background: var(--g50); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
+  .dt b { font-size: 20px; } .dt small { font-size: 11px; color: var(--g500); margin-top: 3px; text-transform: uppercase; }
+  .sched li:first-child .dt { background: var(--p); color: var(--w); } .sched li:first-child .dt small { color: rgb(255 255 255 / .75); }
+  .sched .nm b { display: block; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sched .nm small { display: flex; gap: 6px; margin-top: 4px; color: var(--g500); font-size: 12px; flex-wrap: wrap; }
+  .sched .mt { font-size: 12px; color: var(--g500); white-space: nowrap; } .sched .mt b { display: block; color: var(--k); font-size: 14px; font-weight: 500; }
+  /* 3 · grouped by day */
+  .grp h6 { margin: 18px 0 6px; font-size: 12px; letter-spacing: .05em; text-transform: uppercase; color: var(--g400); display: flex; align-items: center; gap: 10px; }
+  .grp h6::after { content: ''; flex: 1; height: 1px; background: var(--g100); }
+  .grow2 { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto auto auto; gap: 16px; align-items: center; padding: 10px 8px; border-radius: 12px; transition: background-color 0.2s var(--ease); font-size: 13px; }
+  .grow2:hover { background: var(--g50); }
+  .grow2 .tm { font-weight: 600; font-variant-numeric: tabular-nums; } .grow2 .tm small { display: block; font-weight: 400; color: var(--g500); font-size: 11px; }
+  .grow2 .nm b { font-weight: 500; font-size: 14px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .grow2 .nm small { color: var(--g500); font-size: 12px; }
+  .grow2 .mt { color: var(--g500); white-space: nowrap; }
+  /* new Upcoming styles */
+  .uc-meta { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; opacity: .85; }
+  .uc-sub { font-size: 12px; opacity: .8; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .uc-chip { padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; background: var(--w); color: var(--p); white-space: nowrap; }
+  .uc-chip.dim { background: var(--p10); }
+  /* 1 spotlight */
+  .spot { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 14px; margin-top: 16px; }
+  .spot .hero2 { border-radius: 18px; background: var(--p); color: var(--w); padding: 18px; display: flex; flex-direction: column; gap: 10px; position: relative; overflow: hidden; }
+  .spot .hero2::after { content: ''; position: absolute; right: -40px; top: -40px; width: 160px; height: 160px; border-radius: 50%; background: rgb(255 255 255 / .06); }
+  .spot .hero2 h5 { margin: 0; font-size: 20px; font-weight: 600; }
+  .spot .hero2 .lbl { font-size: 12px; opacity: .75; text-transform: uppercase; letter-spacing: .06em; }
+  .spot .hero2 .bt { display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; margin-top: auto; }
+  .spot .hero2 .go { align-self: flex-start; height: 34px; padding: 0 14px; border-radius: 999px; border: 0; background: var(--w); color: var(--k); font-weight: 500; cursor: pointer; transition: transform .2s var(--ease); }
+  .spot .hero2 .go:hover { transform: translateX(2px); }
+  .mini { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; align-content: start; }
+  .mini li { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px 10px; border-radius: 14px; background: var(--g50); transition: transform .2s var(--ease), box-shadow .2s var(--ease); }
+  .mini li:hover { transform: translateY(-1px); box-shadow: 0 10px 22px -16px rgb(0 0 0 / .35); }
+  .mini .dt { width: 48px; height: 48px; border-radius: 12px; background: var(--w); }
+  .mini b.n { display: block; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mini small { color: var(--g500); font-size: 12px; }
+  /* 2 exam cards */
+  .ecards { display: grid; gap: 14px; margin-top: 16px; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+  .ec { border-radius: 18px; background: var(--g50); padding: 14px; display: flex; flex-direction: column; gap: 10px; transition: transform .25s var(--ease), box-shadow .25s var(--ease); }
+  .ec:hover { transform: translateY(-2px); box-shadow: 0 12px 26px -16px rgb(0 0 0 / .35); }
+  .ec.on { background: var(--p); color: var(--w); }
+  .ec .tp { display: flex; justify-content: space-between; align-items: center; }
+  .ec .dt { width: 46px; height: 46px; border-radius: 12px; background: var(--w); color: var(--k); }
+  .ec.on .dt small { color: var(--g500); }
+  .ec h5 { margin: 0; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ec .ft { display: flex; justify-content: space-between; align-items: center; margin-top: auto; padding-top: 8px; border-top: 1px solid rgb(0 0 0 / .06); }
+  .ec.on .ft { border-top-color: rgb(255 255 255 / .15); }
+  .ec .ibtn { width: 30px; height: 30px; border-radius: 50%; }
+  .ec.on .ibtn { background: rgb(255 255 255 / .15); color: var(--w); border-color: transparent; }
+  /* 3 countdown tiles */
+  .ctiles { display: grid; gap: 12px; margin-top: 16px; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+  .ct { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 12px 14px; border-radius: 18px; background: var(--g50); transition: transform .2s var(--ease), box-shadow .2s var(--ease); }
+  .ct:hover { transform: translateY(-1px); box-shadow: 0 10px 22px -16px rgb(0 0 0 / .35); }
+  .ring.sm { width: 72px; height: 72px; } .ring.sm svg { width: 72px; height: 72px; }
+  .ct h5 { margin: 0 0 4px; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ct .uc-sub, .ct .uc-meta { color: var(--g500); opacity: 1; }
+  /* 4 week strip */
+  .week { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 6px; margin-top: 16px; }
+  .day { border-radius: 14px; padding: 8px 0; text-align: center; background: var(--g50); font-size: 11px; color: var(--g500); position: relative; cursor: pointer; transition: background-color .2s var(--ease), color .2s var(--ease); }
+  .day b { display: block; font-size: 16px; color: var(--k); margin-top: 2px; }
+  .day.has::after { content: ''; position: absolute; left: 50%; bottom: 5px; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--warn); }
+  .day.today { box-shadow: inset 0 0 0 1.5px var(--p); }
+  .day.sel { background: var(--p); color: rgb(255 255 255 / .8); } .day.sel b { color: var(--w); }
+  .day:hover:not(.sel) { background: var(--g100); }
+  .wlist { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; }
+  .wlist li { display: grid; grid-template-columns: 4px 70px minmax(0, 1fr) auto auto auto; gap: 14px; align-items: center; padding: 10px 12px 10px 0; border-radius: 14px; background: var(--g50); font-size: 13px; }
+  .wlist li i { align-self: stretch; border-radius: 0 4px 4px 0; background: var(--p); } .wlist li.later i { background: var(--g200); }
+  .wlist .tm { font-weight: 600; } .wlist .tm small { display: block; font-weight: 400; color: var(--g500); font-size: 11px; }
+  .wlist .nm b { display: block; font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .wlist .nm small { color: var(--g500); font-size: 12px; }
+  .wlist .mt { color: var(--g500); white-space: nowrap; }
+  @media (max-width: 1200px) { .spot { grid-template-columns: minmax(0, 1fr); } }
+  .rules { margin-top: 28px; background: var(--w); border: 1px solid var(--g100); border-radius: 16px; padding: 18px 22px; max-width: 1000px; font-size: 14px; color: var(--g500); }
+  .rules b { color: var(--k); } .rules ul { margin: 8px 0 0; padding-left: 18px; } .rules li { margin: 5px 0; }
+  .fade { animation: fade 0.35s var(--ease) both; } @keyframes fade { from { opacity: 0; transform: translateY(6px); } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="intro">
+    <h1>Admin · Dashboard: 3 arrangements</h1>
+    <p><b>Two choices:</b> a layout (A, B or C) and a style for Upcoming Exams (1, 2 or 3); any pair works. Same parts, same look, same animations: the greeting header with its 3 icons, the 3 stat cards (Ongoing Exam, Overall Enroll, Overall Pass Rate), Total Attendance vs Total Pass (bars + line), Live Exams Monitoring (cards with time rings), the 2 insight cards (Questions Performance, Advanced AI Proctoring), Upcoming Exams (table with search, date range, type tabs, "Add exam") and Result Overview (tick gauge). Only where they sit changes. The sidebar is not touched.</p>
+  </div>
+  <div class="picker" role="group" aria-label="Arrangement">
+    <button type="button" data-pick="A" aria-pressed="true"><span class="tag">A</span><span><b>Same rows, tidied</b><small>Closest to today</small></span></button>
+    <button type="button" data-pick="B" aria-pressed="false"><span class="tag">B</span><span><b>Overview strip</b><small>5 small cards on top, full-width rows below</small></span></button>
+    <button type="button" data-pick="C" aria-pressed="false"><span class="tag">C</span><span><b>Live first</b><small>Live exams lead, results beside the chart</small></span></button>
+  </div>
+  <p class="desc" id="desc"></p>
+  <div class="picker" role="group" aria-label="Upcoming Exams style" style="margin-top:0">
+    <button type="button" data-up="1" aria-pressed="true"><span class="tag">1</span><span><b>Next up + list</b><small>Teal spotlight card, the rest beside it</small></span></button>
+    <button type="button" data-up="2" aria-pressed="false"><span class="tag">2</span><span><b>Exam cards</b><small>Like the Live Exams cards</small></span></button>
+    <button type="button" data-up="3" aria-pressed="false"><span class="tag">3</span><span><b>Countdown tiles</b><small>Grey tiles with a ring each</small></span></button>
+    <button type="button" data-up="4" aria-pressed="false"><span class="tag">4</span><span><b>Week strip</b><small>Two weeks of days, exams under</small></span></button>
+  </div>
+  <p class="desc" id="desc2"></p>
+
+  <div class="frame">
+    <div class="chrome"><i></i><i></i><i></i><span>localhost:5173/admin</span></div>
+    <div class="app">
+      <nav class="nav"><div class="logo"><i></i>Examlytic</div>
+        <h6>MAIN MENU</h6><a class="on">Dashboard</a><a>Exams</a><a>Students</a><a>Live Monitor</a><a>Question Bank</a>
+        <h6>MANAGEMENT</h6><a>Results &amp; Analytics</a><a>Review Queue</a>
+        <h6>SETTING &amp; OTHERS</h6><a>Setting</a><a>Help &amp; Support</a></nav>
+      <main class="page" id="page"></main>
+    </div>
+  </div>
+
+  <div class="rules">
+    <b>In every option</b>
+    <ul>
+      <li><b>Stat card label:</b> "Overall Pass Rate" on one line when it fits (today it's always forced onto two lines, so that card sits taller than the others).</li>
+      <li><b>Insight cards:</b> same height as each other, numbers lined up.</li>
+      <li><b>Upcoming Exams:</b> "Add exam" sits beside the title, not squeezed under the filters; tabs, search and date range share one toolbar; nothing is cut or scrolls sideways (pick style 1, 2 or 3).</li>
+      <li><b>Live Exams:</b> shows as many whole cards as fit (one in A, two or three in B and C), arrows move a page.</li>
+      <li>Nothing removed: same cards, chart, rings, gauge, table, filters, colours and animations. Sidebar untouched.</li>
+    </ul>
+  </div>
+</div>
+
+<div class="mockbar">Admin Dashboard layout · pick A, B or C<a href="index.html">All screens</a></div>
+
+<script>
+const DESC = {
+  A: '<b>A · Same rows, tidied.</b> Today\'s arrangement: stats and the chart on the left, Live Exams and the insight cards on the right; Upcoming Exams beside Result Overview at the bottom. Only the tidy-ups listed below. The Upcoming table still scrolls sideways on smaller laptops.',
+  B: '<b>B · Overview strip.</b> All the numbers first: the 3 stats and 2 insight cards in one strip of 5. Then the attendance chart beside Result Overview, Live Exams full width (3 cards at once), and Upcoming Exams full width.',
+  C: '<b>C · Live first.</b> What\'s happening now leads: Live Exams (2 cards) beside the 3 stats stacked with the insight cards. Then the attendance chart beside Result Overview, then Upcoming Exams full width.',
+};
+const head = () => `<div class="card head"><div><h2>Good Evening, Shlok</h2><small>13th December, 2026</small></div><div class="ics"><i>🔔︎</i><i>✉︎</i><i>◍</i></div></div>`;
+const stat = (l, n, u, e, c, live) => `<div class="stat"><div class="top">${l}<span class="ic" style="background:${c}"></span></div><div class="num">${n} ${live ? `<span class="live">${u}</span>` : `<span>${u}</span>`}${e ? `<em>${e} ↗</em>` : ''}</div></div>`;
+const S = [stat('Ongoing Exam', 2, 'Live Exams', '', 'rgb(0 166 62 / .12)', true), stat('Overall Enroll', 42, 'Candidates', '+12%', 'rgb(252 200 0 / .2)'), stat('Overall Pass Rate', '71%', 'Passed', '+6%', 'rgb(23 78 79 / .1)')];
+const I = [`<div class="ins"><div class="h2row"><h4>Questions Performance</h4><span class="round">↗</span></div><p>Most Skipped Questions : <b>04</b> Physics</p><p>Skip Rate <b>12%</b></p></div>`,
+  `<div class="ins"><div class="h2row"><h4>Advanced AI Proctoring Enabled</h4><span class="round">↗</span></div><p>Students Flagged for Cheating</p><p class="bad">Cheating Detected : <b>3</b></p></div>`];
+const strip = (items, n) => `<div class="stats" style="--n:${n}">${items.join('')}</div>`;
+function chart() {
+  const M = ['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], A = [30, 44, 38, 52, 47, 60], P = [20, 31, 27, 40, 33, 45], W = 600, H = 200, bw = 26, x = (i) => 40 + i * ((W - 60) / 5);
+  const y = (v) => H - 20 - v * 2.6;
+  const bars = A.map((v, i) => `<rect x="${x(i) - bw / 2}" y="${y(v)}" width="${bw}" height="${H - 20 - y(v)}" rx="8" fill="${i === 5 ? '#174E4F' : 'rgb(23 78 79 / .14)'}" style="animation-delay:${i * 60}ms"/>`).join('');
+  const line = P.map((v, i) => `${i ? 'L' : 'M'}${x(i)},${y(v)}`).join(' ');
+  return `<div class="chart"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${[0, 25, 50].map((t) => `<line x1="30" x2="${W}" y1="${y(t)}" y2="${y(t)}" stroke="#E5E7EB"/><text x="0" y="${y(t) + 4}">${t}</text>`).join('')}${bars}
+    <path d="${line}" fill="none" stroke="#174E4F" stroke-width="2"/>${P.map((v, i) => `<circle cx="${x(i)}" cy="${y(v)}" r="4" fill="#fff" stroke="#174E4F" stroke-width="2"/>`).join('')}${M.map((m, i) => `<text x="${x(i)}" y="${H - 2}" text-anchor="middle">${m}</text>`).join('')}</svg></div>`;
+}
+const attendance = () => `<div class="card"><div class="h2row"><h3 class="ttl" style="font-size:20px">Total Attendance vs Total Pass</h3><span class="pill">Monthly ▾</span></div>
+  <div class="avg"><span>Avg Passing Rate<b>71%</b></span><span class="lg"><span><i style="background:#174E4F"></i>Attendance</span><span><i style="background:rgb(23 78 79 / .25)"></i>Pass</span></span></div>${chart()}</div>`;
+const L = [['React Mid Term', '10:00 - 11:00', 18, 0.6], ['Physics 2', '10:30 - 12:00', 9, 0.8], ['Backend 1', 'Open anytime', 4, 1]];
+const ring = (v, on) => `<div class="ring"><svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="36" fill="none" stroke="${on ? '#fff' : '#174E4F'}" stroke-opacity=".25" stroke-width="7"/><circle class="v" cx="42" cy="42" r="36" fill="none" stroke="#00A63E" stroke-width="7" stroke-linecap="round" stroke-dashoffset="${226 * (1 - v)}"/></svg><span>${v < 1 ? `<b>${Math.round(v * 60)}</b>min left` : 'Open'}</span></div>`;
+const live = (n) => `<div class="card"><div class="h2row"><h3 class="ttl" style="font-size:20px">Live Exams Monitoring</h3><span class="lnav"><span class="round">‹</span><span class="round">›</span></span></div>
+  <div class="lcards" style="--n:${n}">${L.slice(0, n).map(([t, w, s, v], i) => `<article class="lcard ${i ? '' : 'on'}"><div class="t"><i></i><span class="round" style="background:${i ? '' : 'rgb(255 255 255 / .15)'}">↗</span></div><h5>${t}</h5><span class="s">Live Now</span>
+    <div class="b"><ul><li>◷ ${w}</li><li>☺ ${s} Students in exam</li></ul>${ring(v, !i)}</div></article>`).join('')}</div></div>`;
+function gauge() {
+  const N = 64, c = 85, ro = 83, ri = 65;
+  return `<div class="gauge"><svg width="170" height="170">${Array.from({ length: N }, (_, i) => { const t = i / N, a = ((-60 + t * 360 - 90) * Math.PI) / 180, col = t < 0.48 ? '#174E4F' : t < 0.78 ? 'rgb(252 200 0 / .45)' : '#E7000B';
+    return `<line x1="${c + ri * Math.cos(a)}" y1="${c + ri * Math.sin(a)}" x2="${c + ro * Math.cos(a)}" y2="${c + ro * Math.sin(a)}" stroke="${col}" stroke-width="4" stroke-linecap="round" style="animation-delay:${i * 7}ms"/>`; }).join('')}</svg><span>Total Students<b>42</b></span></div>`;
+}
+const results = () => `<div class="card"><div class="h2row"><h3 class="ttl" style="font-size:20px">Result Overview</h3><span class="round">↗</span></div><p class="cg">Average Score : <b>68%</b></p>
+  <div class="res">${gauge()}<ul class="rleg"><li style="--c:#174E4F">Top Result <b>48%</b><small>20 students</small></li><li style="--c:#FCC800">Average Result <b>30%</b><small>13 students</small></li><li style="--c:#E7000B">Fail <b>22%</b><small>9 students</small></li></ul></div></div>`;
+const U = [['React Mid Term', 'BCA-2A', 'React', 'MCQ', 15, 'Dec', 'Mon', '10:00', '1 hour', 42, 'in 2 days', 'Tomorrow'], ['Physics 2', 'BSc-CS', 'Physics', 'Written', 16, 'Dec', 'Tue', '09:30', '1.5 hours', 38, 'in 3 days', 'This week'], ['DSA Weekly', 'BCA-2B', 'Dsa', 'MCQ', 18, 'Dec', 'Thu', '14:00', '45 min', 40, 'in 5 days', 'This week'], ['English Grammar', 'BCA-1A', 'English', 'Viva', 22, 'Dec', 'Mon', '11:00', '30 min', 35, 'in 9 days', 'Later']];
+const uhead = () => `<div class="uhead"><h3>Upcoming Exams</h3><span class="cnt">${U.length}</span><button class="btn">+ Add exam</button></div>
+  <div class="ubar"><span class="utabs"><span class="on">All</span><span>MCQ</span><span>Written</span><span>Viva</span></span><span class="grow"></span><span class="search">⌕ Search exam</span><span class="pill">Next 30 days ▾</span></div>`;
+const days = (rel) => parseInt(rel.replace(/\D/g, ''), 10) || 0;
+const cring = (rel, on, cls = '') => { const d = days(rel), v = Math.max(0.08, 1 - d / 14); return `<div class="ring ${cls}"><svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="36" fill="none" stroke="${on ? '#fff' : '#174E4F'}" stroke-opacity=".2" stroke-width="7"/><circle class="v" cx="42" cy="42" r="36" fill="none" stroke="${on ? '#FCC800' : '#174E4F'}" stroke-width="7" stroke-linecap="round" stroke-dashoffset="${226 * (1 - v)}"/></svg><span><b>${d}</b>days</span></div>`; };
+const edit = '<span class="ibtn" title="Edit exam">✎</span>';
+const STYLE = {
+  1: () => { const [f, ...rest] = U; const [e, c, sub, ty, d, m, wd, t, du, n, rel] = f;
+    return `<div class="spot"><div class="hero2"><span class="lbl">Next up</span><h5>${e}</h5><span class="uc-sub"><span class="uc-chip">${c}</span>${sub} · ${ty}</span>
+      <div class="bt"><div class="uc-meta" style="flex-direction:column;gap:4px"><span>▣ ${wd} ${d} ${m}, ${t}</span><span>◷ ${du}</span><span>☺ ${n} candidates</span></div>${cring(rel, true)}</div><button class="go">Edit exam ›</button></div>
+      <ul class="mini">${rest.map(([e2, c2, s2, t2, d2, m2, w2, tm2, du2, n2, r2]) => `<li><span class="dt"><b>${d2}</b><small>${m2}</small></span><span><b class="n">${e2}</b><small>${c2} · ${s2} · ${t2} · ${w2} ${tm2} · ${du2} · ${n2} candidates</small></span><span style="display:flex;gap:8px;align-items:center"><span class="uc-chip dim">${r2}</span>${edit}</span></li>`).join('')}</ul></div>`; },
+  2: () => `<div class="ecards">${U.map(([e, c, sub, ty, d, m, wd, t, du, n, rel], i) => `<article class="ec ${i ? '' : 'on'}"><div class="tp"><span class="dt"><b>${d}</b><small>${m}</small></span><span class="uc-chip ${i ? 'dim' : ''}">${rel}</span></div>
+      <h5>${e}</h5><span class="uc-sub"><span class="bd" style="${i ? '' : 'background:rgb(255 255 255 / .15);color:#fff'}">${c}</span>${sub} · ${ty}</span>
+      <div class="ft"><span class="uc-meta"><span>◷ ${wd} ${t}</span><span>${du}</span><span>☺ ${n}</span></span><span class="ibtn">✎</span></div></article>`).join('')}</div>`,
+  3: () => `<div class="ctiles">${U.map(([e, c, sub, ty, d, m, wd, t, du, n, rel]) => `<div class="ct">${cring(rel, false, 'sm')}<div style="min-width:0"><h5>${e}</h5><span class="uc-sub"><span class="bd" style="background:#fff">${c}</span>${sub} · ${ty}</span>
+      <span class="uc-meta" style="margin-top:6px"><span>▣ ${wd} ${d} ${m}, ${t}</span><span>◷ ${du}</span><span>☺ ${n}</span></span></div>${edit}</div>`).join('')}</div>`,
+  4: () => { const wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']; const has = U.map((u) => u[4]);
+    const strip = Array.from({ length: 14 }, (_, i) => { const dd = 13 + i; return `<span class="day ${dd === 13 ? 'today' : ''} ${dd === 15 ? 'sel' : ''} ${has.includes(dd) ? 'has' : ''}">${wd[(6 + i) % 7]}<b>${dd}</b></span>`; }).join('');
+    return `<div class="week">${strip}</div><ul class="wlist">${U.map(([e, c, sub, ty, d, m, w, t, du, n, rel], i) => `<li class="${i ? 'later' : ''}"><i></i><span class="tm">${t}<small>${w} ${d} ${m}</small></span><span class="nm"><b>${e}</b><small>${c} · ${sub} · ${ty}</small></span><span class="mt">◷ ${du}</span><span class="mt">☺ ${n}</span><span style="display:flex;gap:8px;align-items:center"><span class="uc-chip dim">${rel}</span>${edit}</span></li>`).join('')}</ul>`; },
+};
+const DESC2 = {
+  1: '<b>Upcoming 1 · Next up + list.</b> The next exam gets a teal spotlight card (same style as the active Live Exams card) with a countdown ring; the other exams sit beside it as soft grey rows with a date tile.',
+  2: '<b>Upcoming 2 · Exam cards.</b> Every upcoming exam is a small card in the same shape as the Live Exams cards: date tile and countdown on top, name, class · subject · type, then time, duration, candidates and edit. The next one is teal.',
+  3: '<b>Upcoming 3 · Countdown tiles.</b> Grey rounded tiles, two per row, each with a ring showing days left (the same ring as Live Exams and Result Overview), then the exam details and edit.',
+  4: '<b>Upcoming 4 · Week strip.</b> Two weeks of days across the top (today outlined, days with exams marked with a yellow dot, click a day to pick it), and that period\'s exams below as soft rows with a teal edge for the next one.',
+};
+let up = '1';
+const upcoming = () => `<div class="card">${uhead()}${STYLE[up]()}</div>`;
+
+const LAYOUT = {
+  A: () => `${head()}<div class="row" style="grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)"><div class="col">${strip(S, 3)}${attendance()}</div><div class="col">${live(1)}<div class="stats" style="--n:2">${I.join('')}</div></div></div>
+    <div class="row" style="grid-template-columns:minmax(0,1.9fr) minmax(0,1fr)">${upcoming()}${results()}</div>`,
+  B: () => `${head()}${strip([...S, ...I], 5)}<div class="row" style="grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)">${attendance()}${results()}</div>${live(3)}${upcoming()}`,
+  C: () => `${head()}<div class="row" style="grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)">${live(2)}<div class="col">${strip(S, 3)}<div class="stats" style="--n:2;flex:1">${I.join('')}</div></div></div>
+    <div class="row" style="grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)">${attendance()}${results()}</div>${upcoming()}`,
+};
+let pick = 'A';
+function render() {
+  document.getElementById('page').innerHTML = `<div class="col fade">${LAYOUT[pick]()}</div>`;
+  document.getElementById('desc').innerHTML = DESC[pick];
+  document.getElementById('desc2').innerHTML = DESC2[up];
+  document.querySelectorAll('[data-up]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.up === up)));
+  document.querySelectorAll('[data-pick]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.pick === pick)));
+}
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-pick]'); if (b) { pick = b.dataset.pick; render(); }
+  const u = e.target.closest('[data-up]'); if (u) { up = u.dataset.up; render(); } });
+render();
+</script>
+</body>
+</html>

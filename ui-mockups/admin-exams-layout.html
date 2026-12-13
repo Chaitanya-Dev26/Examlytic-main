@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin · Exams page layout · 3 options (mockup)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css">
+<style>
+  :root { --p: #174E4F; --w: #fff; --g50: #F3F4F6; --g100: #E5E7EB; --g200: #D1D5DC; --g400: #99A1AF; --g500: #6A7282; --k: #000; --ok: #00A63E; --warn: #FCC800; --bad: #E7000B; --p10: rgb(23 78 79 / 0.10); --ease: cubic-bezier(0.22, 1, 0.36, 1); }
+  body { margin: 0; background: var(--g50); font-family: 'Inter Tight', system-ui, sans-serif; color: var(--k); }
+  button { font: inherit; }
+  .wrap { max-width: 1480px; margin: 0 auto; padding: 28px 20px 140px; }
+  .intro h1 { margin: 0; font-size: 26px; font-weight: 600; }
+  .intro p { margin: 6px 0 0; color: var(--g500); max-width: 900px; }
+  .picker { display: flex; gap: 10px; margin: 20px 0 6px; flex-wrap: wrap; }
+  .picker button { display: flex; align-items: center; gap: 10px; padding: 10px 16px 10px 10px; border-radius: 14px; border: 1px solid var(--g100); background: var(--w); cursor: pointer; text-align: left; transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease); }
+  .picker b { display: block; font-size: 14px; } .picker small { display: block; font-size: 12px; color: var(--g500); }
+  .picker .tag { width: 30px; height: 30px; border-radius: 9px; background: var(--g50); display: inline-flex; align-items: center; justify-content: center; font-weight: 700; }
+  .picker button[aria-pressed='true'] { border-color: var(--p); box-shadow: 0 0 0 3px var(--p10); }
+  .picker button[aria-pressed='true'] .tag { background: var(--p); color: var(--w); }
+  .desc { font-size: 14px; color: var(--g500); max-width: 960px; margin: 8px 0 16px; }
+  .desc b { color: var(--k); }
+
+  /* app frame */
+  .frame { border-radius: 14px; overflow: hidden; border: 1px solid var(--g200); box-shadow: 0 20px 50px -20px rgb(0 0 0 / 0.25); background: var(--g50); }
+  .chrome { height: 34px; display: flex; align-items: center; gap: 6px; padding: 0 14px; background: var(--w); border-bottom: 1px solid var(--g100); font-size: 12px; color: var(--g400); }
+  .chrome i { width: 10px; height: 10px; border-radius: 50%; background: var(--g200); }
+  .chrome span { margin-left: 10px; padding: 3px 12px; border-radius: 999px; background: var(--g50); }
+  .app { display: grid; grid-template-columns: 230px minmax(0, 1fr); min-height: 900px; }
+  .nav { background: var(--w); border-right: 1px solid var(--g100); padding: 20px 16px; font-size: 14px; }
+  .nav .logo { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 20px; margin-bottom: 18px; }
+  .nav .logo i { width: 28px; height: 28px; border-radius: 8px; background: var(--p); }
+  .nav h6 { margin: 18px 0 6px; font-size: 11px; letter-spacing: 0.06em; color: var(--g500); }
+  .nav a { display: block; padding: 9px 12px; border-radius: 10px; color: var(--k); text-decoration: none; }
+  .nav a.on { background: var(--p); color: var(--w); }
+  .page { padding: 18px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+  /* shared admin pieces */
+  .card { background: var(--w); border-radius: 20px; padding: 22px; min-width: 0; }
+  .head { display: flex; align-items: center; gap: 16px; padding: 16px 22px; }
+  .head h2 { margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.02em; }
+  .head small { display: block; color: var(--g500); font-size: 14px; }
+  .head .search { margin-left: auto; width: min(420px, 40%); height: 42px; border-radius: 12px; background: var(--g50); display: flex; align-items: center; padding: 0 14px; color: var(--g400); font-size: 14px; }
+  .head .bell { width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--g100); }
+  .btn { height: 42px; padding: 0 18px; border-radius: 12px; border: 0; background: var(--p); color: var(--w); font-weight: 600; cursor: pointer; white-space: nowrap; transition: opacity 0.2s var(--ease), transform 0.15s var(--ease); }
+  .btn:hover { opacity: 0.9; } .btn:active { transform: scale(0.98); }
+  .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  .stats.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stat { background: var(--w); border-radius: 18px; padding: 16px 18px 18px; transition: transform 0.25s var(--ease), box-shadow 0.25s var(--ease); }
+  .stat:hover { transform: translateY(-2px); box-shadow: 0 10px 24px -14px rgb(0 0 0 / 0.25); }
+  .stat .top { display: flex; justify-content: space-between; align-items: center; font-size: 14px; }
+  .stat .ic { width: 34px; height: 34px; border-radius: 50%; }
+  .stat .num { margin-top: 14px; font-size: 30px; font-weight: 500; letter-spacing: -0.02em; }
+  .stat .num span { font-size: 18px; } .stat .num em { font-style: normal; font-size: 13px; color: var(--ok); margin-left: 6px; }
+  .hero { position: relative; overflow: hidden; border-radius: 20px; background: var(--p); color: var(--w); padding: 26px 28px; display: flex; flex-direction: column; justify-content: center; }
+  .hero svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .hero p { position: relative; margin: 0; font-size: 15px; opacity: 0.85; }
+  .hero h3 { position: relative; margin: 8px 0 18px; font-size: 30px; line-height: 1.12; font-weight: 600; letter-spacing: -0.02em; }
+  .hero .cta { position: relative; align-self: flex-start; display: inline-flex; align-items: center; gap: 14px; padding: 5px 5px 5px 20px; border-radius: 999px; background: var(--w); color: var(--k); font-weight: 500; }
+  .hero .cta i { width: 36px; height: 36px; border-radius: 50%; background: var(--p); color: var(--w); display: inline-flex; align-items: center; justify-content: center; font-style: normal; transition: transform 0.25s var(--ease); }
+  .hero .cta:hover i { transform: translateX(3px); }
+  .hero.compact { padding: 22px 24px; } .hero.compact h3 { font-size: 24px; margin: 6px 0 14px; }
+  .hero.tall { min-height: 250px; }
+  .ttl { margin: 0; font-size: 18px; font-weight: 600; }
+  hr.div { border: 0; border-top: 1px solid var(--g100); margin: 20px 0; }
+
+  /* gauge + legend (fixed: one subject per row, name shortened, value right) */
+  .gauge { position: relative; display: flex; justify-content: center; margin-top: 10px; }
+  .gauge svg { width: 100%; max-width: 250px; }
+  .gauge path { transform-origin: 130px 140px; animation: grow 0.8s var(--ease) both; }
+  .gauge path:nth-child(2) { animation-delay: 0.08s; } .gauge path:nth-child(3) { animation-delay: 0.16s; } .gauge path:nth-child(4) { animation-delay: 0.24s; }
+  @keyframes grow { from { opacity: 0; transform: scale(0.85); } }
+  .gauge .c { position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; }
+  .gauge .c small { display: block; font-size: 14px; } .gauge .c b { font-size: 34px; font-weight: 600; }
+  .legend { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; }
+  .legend li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: 13px; }
+  .legend .sw { width: 10px; height: 6px; border-radius: 3px; }
+  .legend .nm { color: var(--g500); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .legend b { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  /* question pattern (fixed: one bar; labels in a legend under it, never overlapping) */
+  .pbar { display: flex; height: 52px; margin-top: 16px; gap: 4px; }
+  .pbar span { display: block; min-width: 6px; background: repeating-linear-gradient(90deg, var(--c) 0 2px, transparent 2px 6px); animation: fill 0.9s var(--ease) both; transform-origin: left; }
+  @keyframes fill { from { transform: scaleX(0); } }
+  .plegend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 12px; font-size: 13px; }
+  .plegend span { display: inline-flex; align-items: center; gap: 8px; color: var(--g500); }
+  .plegend i { width: 10px; height: 6px; border-radius: 3px; } .plegend b { color: var(--k); font-weight: 600; }
+
+  /* radar (fixed: room for long names, wrapped onto two lines) */
+  .radar { display: flex; justify-content: center; margin-top: 8px; }
+  .radar svg { width: 100%; max-width: 320px; overflow: visible; }
+  .radar polygon.area { fill: rgb(23 78 79 / 0.18); stroke: var(--p); stroke-width: 2; animation: grow2 0.9s var(--ease) both; transform-origin: 160px 150px; }
+  @keyframes grow2 { from { transform: scale(0.2); opacity: 0; } }
+  .radar text { font-size: 11px; fill: var(--g500); }
+  .head2 { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .round { width: 38px; height: 38px; border-radius: 50%; background: var(--g50); display: inline-flex; align-items: center; justify-content: center; flex: none; }
+
+  /* manage exams (fixed: toolbar in two groups that wrap; only whole cards shown) */
+  .mhead { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .mhead h3 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
+  .mhead .ico { width: 40px; height: 40px; border-radius: 50%; background: var(--g50); }
+  .mhead .btn { margin-left: auto; }
+  .tools { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; margin-top: 18px; }
+  .tools .grp { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 14px; }
+  .chip { height: 38px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--g100); background: var(--w); display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+  .chip.on { border-color: var(--p); box-shadow: inset 0 0 0 1px var(--p); }
+  .chip.sq { width: 38px; padding: 0; justify-content: center; }
+  .chip.dark { background: var(--p); color: var(--w); border-color: var(--p); }
+  .cards { display: grid; gap: 16px; margin-top: 18px; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); }
+  .ecard { border: 1px solid var(--g100); border-radius: 18px; padding: 8px 8px 14px; transition: transform 0.25s var(--ease), box-shadow 0.25s var(--ease); }
+  .ecard:hover { transform: translateY(-3px); box-shadow: 0 14px 30px -18px rgb(0 0 0 / 0.35); }
+  .cover { position: relative; height: 130px; border-radius: 14px; background: radial-gradient(circle at 70% 60%, rgb(255 255 255 / 0.10), transparent 60%), var(--p); overflow: hidden; }
+  .cover .pill { position: absolute; left: 10px; top: 10px; padding: 3px 10px; border-radius: 999px; background: var(--w); color: var(--ok); font-size: 12px; font-weight: 600; }
+  .cover .acc { position: absolute; left: 10px; bottom: 10px; padding: 3px 10px; border-radius: 999px; background: var(--w); font-size: 12px; }
+  .cover .pen { position: absolute; right: 22%; top: 50%; transform: translateY(-50%) rotate(-20deg); width: 54px; height: 54px; border: 4px solid var(--w); border-radius: 8px 8px 30px 30px; opacity: 0.9; }
+  .meta { display: flex; gap: 10px; font-size: 12px; color: var(--g500); margin: 12px 6px 0; white-space: nowrap; overflow: hidden; }
+  .etitle { margin: 8px 6px 0; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .more { margin: 12px 6px 0; height: 36px; width: calc(100% - 12px); border-radius: 10px; border: 1px solid var(--g200); background: var(--w); font-weight: 500; cursor: pointer; transition: background-color 0.2s var(--ease), color 0.2s var(--ease); }
+  .more:hover { background: var(--p); color: var(--w); border-color: var(--p); }
+
+  /* layouts */
+  .row { display: grid; gap: 16px; }
+  .rules { margin-top: 28px; background: var(--w); border: 1px solid var(--g100); border-radius: 16px; padding: 18px 22px; max-width: 1000px; font-size: 14px; color: var(--g500); }
+  .rules b { color: var(--k); } .rules ul { margin: 8px 0 0; padding-left: 18px; } .rules li { margin: 5px 0; }
+  .fade { animation: fade 0.35s var(--ease) both; } @keyframes fade { from { opacity: 0; transform: translateY(6px); } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="intro">
+    <h1>Admin · Exams page: 3 arrangements</h1>
+    <p>Same parts, same look, same animations: the 4 stat cards, the "Manage Exams Like a Pro" banner, Most Interested Subjects (gauge), Comfortable Question Pattern, Subject Wise Average Score (radar) and the exam list. Only where they sit changes, plus the fixes listed at the bottom (in every option).</p>
+  </div>
+  <div class="picker" role="group" aria-label="Arrangement">
+    <button type="button" data-pick="A" aria-pressed="true"><span class="tag">A</span><span><b>Same columns, tidied</b><small>Closest to today</small></span></button>
+    <button type="button" data-pick="B" aria-pressed="false"><span class="tag">B</span><span><b>Insights row</b><small>Exams full width, charts in a row below</small></span></button>
+    <button type="button" data-pick="C" aria-pressed="false"><span class="tag">C</span><span><b>Exams first</b><small>Banner becomes a small card on the side</small></span></button>
+  </div>
+  <p class="desc" id="desc"></p>
+
+  <div class="frame">
+    <div class="chrome"><i></i><i></i><i></i><span>localhost:5173/admin/exams</span></div>
+    <div class="app">
+      <nav class="nav"><div class="logo"><i></i>Examlytic</div>
+        <h6>MAIN MENU</h6><a>Dashboard</a><a class="on">Exams</a><a>Students</a><a>Live Monitor</a><a>Question Bank</a>
+        <h6>MANAGEMENT</h6><a>Results &amp; Analytics</a><a>Review Queue</a>
+        <h6>SETTING &amp; OTHERS</h6><a>Setting</a><a>Help &amp; Support</a></nav>
+      <main class="page" id="page"></main>
+    </div>
+  </div>
+
+  <div class="rules">
+    <b>Fixed in every option</b> (what made it look cluttered):
+    <ul>
+      <li><b>Question pattern:</b> one bar split by share, with the names and % in a legend under it. Small shares (Written 9%, Viva 0%) no longer print on top of each other ("9%0%", "V..tteViva").</li>
+      <li><b>Subject legend:</b> one subject per row, long names shortened with "…" (full name on hover), % on the right. Nothing runs out of the card.</li>
+      <li><b>Exam list:</b> shows only whole cards (as many as fit), never half a card at the edge; the arrows move one page.</li>
+      <li><b>Toolbar:</b> filters on the left, view and arrows on the right; wraps neatly on smaller screens.</li>
+      <li><b>Radar:</b> long subject names wrap onto two lines and stay inside the card.</li>
+      <li>Nothing removed: same stats, banner, gauge, pattern, radar, cards, colours and animations.</li>
+    </ul>
+  </div>
+</div>
+
+<div class="mockbar">Admin Exams layout · pick A, B or C<a href="index.html">All screens</a></div>
+
+<script>
+const DESC = {
+  A: '<b>A · Same columns, tidied.</b> The layout you know: main column and the chart column on the right. The banner is shorter (180 px, was 250), the right column\'s charts no longer overflow, and the exam list shows 3 whole cards.',
+  B: '<b>B · Insights row.</b> Stats and a shorter banner share the top. The exam list goes full width (4 whole cards). The three charts sit side by side underneath, each in its own card, so nothing is squeezed into a narrow column.',
+  C: '<b>C · Exams first.</b> The exam list comes straight after the stats in the main column. The banner shrinks to a small "Schedule an Exam" card at the top of the right column, above the charts.',
+};
+const sparkles = `<svg viewBox="0 0 800 250" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">${[[415,45,64,.35],[590,125,150,.45],[490,232,46,.18],[770,222,52,.22],[730,20,60,.12]].map(([x,y,s,o])=>{const h=s/2,w=s/14;return `<path d="M${x},${y-h} C${x+w},${y-w} ${x+w},${y-w} ${x+h},${y} C${x+w},${y+w} ${x+w},${y+w} ${x},${y+h} C${x-w},${y+w} ${x-w},${y+w} ${x-h},${y} C${x-w},${y-w} ${x-w},${y-w} ${x},${y-h} Z" fill="#fff" fill-opacity="${o}"/>`}).join('')}</svg>`;
+const head = () => `<div class="card head"><div><h2>Manage Exams</h2><small>13th December, 2026</small></div><div class="search">⌕ &nbsp;eg; search exam…</div><span class="bell"></span><button class="btn">+ Add New Exam</button></div>`;
+const stat = (l, n, u, e, c) => `<div class="stat"><div class="top">${l}<span class="ic" style="background:${c}"></span></div><div class="num">${n} <span>${u}</span>${e ? `<em>${e} ↗</em>` : ''}</div></div>`;
+const stats = (two) => `<div class="stats${two ? ' two' : ''}">${stat('Total Exams', 18, '', '+800%', 'rgb(0 166 62 / .12)')}${stat('Total Students', 9, 'Tested', '+50%', 'rgb(252 200 0 / .2)')}${stat('Upcoming Exam', 0, 'Exams', '', 'rgb(231 0 11 / .1)')}${stat('Exam Reviews', '42%', 'Flagged', '', 'rgb(23 78 79 / .1)')}</div>`;
+const hero = (cls = '') => `<section class="hero ${cls}">${sparkles}<p>Manage Exams Like a Pro</p><h3>From creation to<br>results—handle it all here.</h3><span class="cta">Schedule an Exam <i>›</i></span></section>`;
+
+const SUBJ = [['C++', 42, '#174E4F'], ['Morden System Design', 26, '#FCC800'], ['Dsa', 16, '#99A1AF'], ['Physics', 16, '#E5E7EB']];
+function gauge() {
+  const CX = 130, CY = 140, RO = 118, RI = 78, S = 195, E = -15, G = 5;
+  const pt = (r, d) => { const a = d * Math.PI / 180; return [CX + r * Math.cos(a), CY - r * Math.sin(a)]; };
+  const span = S - E - G * (SUBJ.length - 1); let cur = S;
+  const paths = SUBJ.map(([, p, c]) => { const sw = p / 100 * span, f = cur, t = cur - sw; cur = t - G;
+    const [x1, y1] = pt(RO, f), [x2, y2] = pt(RO, t), [x3, y3] = pt(RI, t), [x4, y4] = pt(RI, f), L = Math.abs(f - t) > 180 ? 1 : 0;
+    return `<path d="M${x1},${y1} A${RO},${RO} 0 ${L} 1 ${x2},${y2} L${x3},${y3} A${RI},${RI} 0 ${L} 0 ${x4},${y4} Z" fill="${c}" stroke="${c}" stroke-width="8" stroke-linejoin="round"/>`; }).join('');
+  return `<div class="gauge"><svg viewBox="-6 -6 272 182">${paths}</svg><div class="c"><small>Total Enroll</small><b>9</b></div></div>
+    <ul class="legend">${SUBJ.map(([n, p, c]) => `<li title="${n} — ${p}%"><span class="sw" style="background:${c}"></span><span class="nm">${n}</span><b>${p}%</b></li>`).join('')}</ul>`;
+}
+const PAT = [['MCQ', 91, '#174E4F'], ['Written', 9, '#FCC800'], ['Viva', 0, '#D1D5DC']];
+const pattern = () => `<div class="pbar">${PAT.map(([, p, c]) => `<span style="--c:${c};flex:${Math.max(p, 1)} 1 0"></span>`).join('')}</div>
+  <div class="plegend">${PAT.map(([n, p, c]) => `<span><i style="background:${c}"></i>${n} <b>${p}%</b></span>`).join('')}</div>`;
+const interests = (split) => split
+  ? [`<div class="card"><h4 class="ttl">Most Interested Subjects</h4>${gauge()}</div>`, `<div class="card"><h4 class="ttl">Comfortable Question Pattern</h4>${pattern()}</div>`]
+  : [`<div class="card"><h4 class="ttl">Most Interested Subjects</h4>${gauge()}<hr class="div"><h4 class="ttl">Comfortable Question Pattern</h4>${pattern()}</div>`];
+function radar() {
+  const L = ['C++', 'Morden System|Design', 'Physics', 'Dsa', 'Mathematics'], V = [100, 72, 64, 80, 58];
+  const c = 160, cy = 150, r = 92, pts = (k) => L.map((_, i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / L.length; return [c + r * k(i) * Math.cos(a), cy + r * k(i) * Math.sin(a)]; });
+  const ring = (f) => pts(() => f).map((p) => p.join(',')).join(' ');
+  const labels = pts(() => 1.22).map(([x, y], i) => { const anchor = Math.abs(x - c) < 8 ? 'middle' : x > c ? 'start' : 'end';
+    return `<text x="${x}" y="${y}" text-anchor="${anchor}">${L[i].split('|').map((t, j) => `<tspan x="${x}" dy="${j ? 13 : 0}">${t}</tspan>`).join('')}</text>`; }).join('');
+  return `<div class="radar"><svg viewBox="0 0 320 300">${[1, .66, .33].map((f) => `<polygon points="${ring(f)}" fill="none" stroke="#E5E7EB"/>`).join('')}
+    <polygon class="area" points="${pts((i) => V[i] / 100).map((p) => p.join(',')).join(' ')}"/>${labels}</svg></div>`;
+}
+const scores = () => `<div class="card"><div class="head2"><h4 class="ttl">Subject Wise Average Score</h4><span class="round">↗</span></div>${radar()}</div>`;
+const EX = [['Large Language Models (LLMs) and RAG Midterm', 'Assigned', '1 hour', 16], ['Backend 1', 'Open', '0.5 hours', 1], ['IIT-JEE Test No - 1', 'Open', '0.3 hours', 10], ['physics LOF', 'Open', '1 hour', 12], ['Biology – Cell Structure', 'Open', '0.5 hours', 8]];
+const manage = (n) => `<div class="card"><div class="mhead"><span class="ico"></span><h3>Manage All Exams in One Place</h3><button class="btn">Invite Students ⊕</button></div>
+  <div class="tools"><div class="grp">Sort <span class="chip sq">⇅</span><span class="chip on">▤ MCQ</span><span class="chip">✎ Written</span><span class="chip">∿ Viva</span><span class="chip">▦ All statuses ▾</span></div>
+  <div class="grp"><span class="chip sq on">▦</span><span class="chip sq">☰</span><span class="chip sq">‹</span><span class="chip sq dark">›</span></div></div>
+  <div class="cards" style="--n:${n}">${EX.slice(0, n).map(([t, a, d, q]) => `<article class="ecard"><div class="cover"><span class="pill">Open</span><span class="pen"></span><span class="acc">${a}</span></div>
+    <div class="meta"><span>▣ Anytime</span><span>◷ ${d}</span><span>${q} Qs</span></div><div class="etitle">${t}</div><button class="more">View More</button></article>`).join('')}</div></div>`;
+
+const LAYOUT = {
+  A: () => `${head()}<div class="row" style="grid-template-columns:minmax(0,2.55fr) minmax(300px,1fr);align-items:start">
+      <div class="row">${stats()}${hero('')}${manage(3)}</div>
+      <div class="row">${interests(false).join('')}${scores()}</div></div>`,
+  B: () => `${head()}<div class="row" style="grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)">${stats(true)}${hero('compact')}</div>
+      ${manage(4)}
+      <div class="row" style="grid-template-columns:repeat(3,minmax(0,1fr));align-items:start">${interests(true).join('')}${scores()}</div>`,
+  C: () => `${head()}<div class="row" style="grid-template-columns:minmax(0,2.55fr) minmax(300px,1fr);align-items:start">
+      <div class="row">${stats()}${manage(3)}</div>
+      <div class="row">${hero('compact')}${interests(false).join('')}${scores()}</div></div>`,
+};
+let pick = 'A';
+function render() {
+  const page = document.getElementById('page');
+  page.innerHTML = `<div class="fade" style="display:flex;flex-direction:column;gap:16px">${LAYOUT[pick]()}</div>`;
+  document.querySelectorAll('.hero').forEach((h) => { if (pick === 'A') h.style.minHeight = '180px'; });
+  document.getElementById('desc').innerHTML = DESC[pick];
+  document.querySelectorAll('[data-pick]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.pick === pick)));
+}
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-pick]'); if (b) { pick = b.dataset.pick; render(); } });
+render();
+</script>
+</body>
+</html>

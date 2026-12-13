@@ -6,6 +6,20 @@ import { useElementWidth } from '../../components/useElementWidth';
 
 const LEVELS = 5;
 
+// Split a subject name into lines of about 13 characters (at most 2; the
+// second is shortened with "…") so long names stay inside the card.
+function labelLines(label, max = 13) {
+  const words = String(label).split(/\s+/);
+  const lines = [];
+  for (const w of words) {
+    const last = lines[lines.length - 1];
+    if (last !== undefined && (last + ' ' + w).length <= max) lines[lines.length - 1] = `${last} ${w}`;
+    else lines.push(w);
+  }
+  if (lines.length > 2) lines.splice(1, lines.length - 1, lines.slice(1).join(' '));
+  return lines.map((l) => (l.length > max + 4 ? `${l.slice(0, max + 2)}…` : l));
+}
+
 function Radar({ scores, width }) {
   // Leave ~66px each side for the subject labels; cap the radius so it stays tidy on wide cards.
   const r = Math.max(60, Math.min(width / 2 - 66, 118));
@@ -51,9 +65,17 @@ function Radar({ scores, width }) {
         const [x, y] = point(i, 1.14);
         const cos = Math.cos(angle(i));
         const anchor = Math.abs(cos) < 0.2 ? 'middle' : cos > 0 ? 'start' : 'end';
+        const lines = labelLines(s.label);
+        // Labels above the centre grow upwards, so they never cover the chart.
+        const top = Math.sin(angle(i)) < -0.2 ? y + 4 - (lines.length - 1) * 14 : y + 4;
         return (
-          <text key={s.label} x={x} y={y + 4} textAnchor={anchor} className="v2-radar__label">
-            {s.label}
+          <text key={s.label} x={x} y={top} textAnchor={anchor} className="v2-radar__label">
+            <title>{s.label}</title>
+            {lines.map((line, j) => (
+              <tspan key={j} x={x} dy={j ? 14 : 0}>
+                {line}
+              </tspan>
+            ))}
           </text>
         );
       })}
@@ -89,9 +111,9 @@ export default function SubjectScores() {
           ) : (
             <ul className="v2-interest__legend">
               {data.map((s) => (
-                <li key={s.label}>
+                <li key={s.label} title={`${s.label}: ${s.score}%`}>
                   <span className="v2-interest__legend-label">{s.label}</span>
-                  <span className="v2-interest__legend-value">— {s.score}%</span>
+                  <span className="v2-interest__legend-value">{s.score}%</span>
                 </li>
               ))}
             </ul>
