@@ -15,17 +15,17 @@
 /* ---- Teal hero (st-panel look from brand-panel.css) ---- */
 .student .st-dc__hero { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-6); padding: 30px 32px; border-radius: 24px; }
 .student .st-dc__hero > .st-dc__rings { position: absolute; right: -200px; top: 50%; bottom: auto; margin-top: -280px; pointer-events: none; }
-.student .st-dc__tag { display: inline-flex; padding: 6px 12px; border-radius: var(--radius-full); background: rgb(255 255 255 / 0.14); font-size: 13px; font-weight: var(--fw-medium); }
+.student .st-dc__tag { display: inline-flex; padding: 6px 12px; border-radius: var(--radius-full); background: var(--color-white-16); font-size: 13px; font-weight: var(--fw-medium); }
 .student .st-dc__hero h1 { margin: 14px 0 6px; font-size: var(--fs-h1); line-height: var(--lh-tight); font-weight: var(--fw-medium); letter-spacing: var(--ls-heading); color: var(--color-white); }
-.student .st-dc__hero p { margin: 0; max-width: 520px; color: rgb(255 255 255 / 0.75); }
+.student .st-dc__hero p { margin: 0; max-width: 520px; color: var(--color-white-75); }
 
-.student .st-dc__overall { display: flex; align-items: center; gap: var(--space-4); padding: 12px 22px 12px 12px; border-radius: 20px; background: rgb(255 255 255 / 0.1); backdrop-filter: blur(6px); }
+.student .st-dc__overall { display: flex; align-items: center; gap: var(--space-4); padding: 12px 22px 12px 12px; border-radius: 20px; background: var(--color-white-10); backdrop-filter: blur(6px); }
 .student .st-dc__overall b { display: block; font-size: 20px; font-weight: var(--fw-semibold); font-variant-numeric: tabular-nums; }
-.student .st-dc__overall span { font-size: 13px; color: rgb(255 255 255 / 0.7); }
+.student .st-dc__overall span { font-size: 13px; color: var(--color-white-75); }
 .student .st-dc__ring { position: relative; width: 68px; height: 68px; }
 .student .st-dc__ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
 .student .st-dc__ring circle { fill: none; stroke-width: 6; }
-.student .st-dc__ring .track { stroke: rgb(255 255 255 / 0.18); }
+.student .st-dc__ring .track { stroke: var(--color-white-16); }
 .student .st-dc__ring .val { stroke: var(--color-white); stroke-linecap: round; stroke-dasharray: 138; transition: stroke-dashoffset 0.6s var(--ease); }
 .student .st-dc__ring-tick { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; opacity: 0; transform: scale(0.5); transition: opacity 0.3s, transform 0.4s var(--ease); }
 .student .st-dc__ring-tick svg { width: 24px; height: 24px; }
@@ -34,18 +34,19 @@
 /* ---- Camera ---- */
 .student .st-dc__cam { position: relative; flex: 1; min-height: 280px; border-radius: 16px; overflow: hidden; background: var(--color-black); }
 .student .st-dc__cam video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); display: block; }
-.student .st-dc__frame { position: absolute; left: 50%; top: 46%; width: 40%; aspect-ratio: 3 / 4; transform: translate(-50%, -50%); border-radius: 50%; border: 2px dashed rgb(255 255 255 / 0.45); pointer-events: none; }
-.student .st-dc__corner { position: absolute; width: 22px; height: 22px; border: 2px solid rgb(255 255 255 / 0.7); pointer-events: none; }
+.student .st-dc__frame { position: absolute; left: 50%; top: 46%; width: 40%; aspect-ratio: 3 / 4; transform: translate(-50%, -50%); border-radius: 50%; border: 2px dashed var(--color-white-50); pointer-events: none; }
+.student .st-dc__corner { position: absolute; width: 22px; height: 22px; border: 2px solid var(--color-white-75); pointer-events: none; }
 .student .st-dc__corner.c1 { top: 14px; left: 14px; border-right: 0; border-bottom: 0; border-radius: 6px 0 0 0; }
 .student .st-dc__corner.c2 { top: 14px; right: 14px; border-left: 0; border-bottom: 0; border-radius: 0 6px 0 0; }
 .student .st-dc__corner.c3 { bottom: 14px; left: 14px; border-right: 0; border-top: 0; border-radius: 0 0 0 6px; }
 .student .st-dc__corner.c4 { bottom: 14px; right: 14px; border-left: 0; border-top: 0; border-radius: 0 0 6px 0; }
 .student .st-dc__scan { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.student .st-dc__scan::after { content: ''; position: absolute; left: 0; right: 0; height: 35%; background: linear-gradient(to bottom, transparent, rgb(255 255 255 / 0.07), transparent); animation: st-dc-scan 3.4s ease-in-out infinite; }
+.student .st-dc__scan::after { content: ''; position: absolute; left: 0; right: 0; height: 35%; background: linear-gradient(to bottom, transparent, var(--color-white-08), transparent); animation: st-dc-scan 3.4s ease-in-out infinite; }
 .student .st-dc__chip { position: absolute; display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: var(--radius-full); background: rgb(0 0 0 / 0.5); color: var(--color-white); font-size: 12px; font-weight: var(--fw-medium); backdrop-filter: blur(6px); white-space: nowrap; }
 .student .st-dc__chip--tl { top: 44px; left: 44px; }
 .student .st-dc__chip--bl { bottom: 44px; left: 50%; transform: translateX(-50%); }
-.student .st-dc__rec { width: 8px; height: 8px; border-radius: 50%; background: var(--color-success); animation: st-dc-live 1.4s ease-in-out infinite; }
+/* A still grey dot: nothing is recorded during the device check (a blinking green dot reads as "recording"). */
+.student .st-dc__rec { width: 8px; height: 8px; border-radius: 50%; background: var(--color-gray-400); }
 .student .st-dc__cam-msg { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: var(--space-6); color: var(--color-white); text-align: center; }
 .student .st-dc__cam-msg small { max-width: 320px; font-size: 13px; opacity: 0.8; }
 .student .st-dc__cam-msg svg { width: 34px; height: 34px; }

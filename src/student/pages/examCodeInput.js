@@ -50,6 +50,23 @@ export function formatCode(raw) {
   return { value: head.length === 3 ? `${head}-${tail}` : head, chars };
 }
 
+/**
+ * The input after the student typed or deleted: formatCode, except that
+ * deleting the dash (Backspace right after "PHY-") would only put it straight
+ * back, so the letter before the dash goes with it.
+ */
+export function nextCodeValue(previous, typed) {
+  const prev = String(previous || '');
+  const text = String(typed || '');
+  const next = formatCode(text);
+  if (text.length < prev.length && next.value === formatCode(prev).value) {
+    let i = 0;
+    while (i < text.length && text[i] === prev[i]) i += 1;
+    if (prev[i] === '-' && i > 0) return formatCode(prev.slice(0, i - 1) + prev.slice(i + 1));
+  }
+  return next;
+}
+
 /** What to send to resolve_exam_code_v1 for the current input, or an error message. */
 export function codeToSubmit({ value, link }) {
   if (link) {

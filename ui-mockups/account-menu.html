@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Account menu · 3 options · Examlytic (mockup)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css">
+<style>
+  body { background: var(--color-gray-50); font-family: 'Inter Tight', system-ui, sans-serif; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 32px 20px 120px; }
+  .intro h1 { margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.01em; }
+  .intro p { margin: 6px 0 0; color: var(--color-gray-500); max-width: 640px; }
+  .opt { margin-top: 28px; background: var(--color-white); border: 1px solid var(--color-gray-100); border-radius: 22px; overflow: hidden; }
+  .opt-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding: 20px 24px 0; flex-wrap: wrap; }
+  .opt-head h2 { margin: 0; font-size: 18px; font-weight: 600; }
+  .opt-head h2 span { display: inline-flex; width: 26px; height: 26px; border-radius: 8px; align-items: center; justify-content: center; margin-right: 8px; background: var(--color-primary); color: var(--color-white); font-size: 13px; }
+  .opt-head p { margin: 6px 0 0; font-size: 14px; color: var(--color-gray-500); max-width: 560px; }
+  .opt-head ul { margin: 8px 0 0; padding-left: 18px; font-size: 13px; color: var(--color-gray-500); }
+
+  /* fake page: header + a bit of content, so the menu is seen in place */
+  .stage { margin: 18px 24px 24px; border: 1px solid var(--color-gray-100); border-radius: 16px; background: var(--color-gray-50); height: 330px; overflow: hidden; }
+  .hdr { height: 64px; padding: 0 20px; display: flex; align-items: center; justify-content: space-between; background: var(--color-white); border-bottom: 1px solid var(--color-gray-100); }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand i { width: 32px; height: 32px; border-radius: 9px; background: var(--color-primary); }
+  .brand b { font-size: 15px; font-weight: 600; }
+  .brand small { display: block; font-size: 12px; color: var(--color-gray-500); }
+  .body { padding: 26px 20px; display: grid; gap: 10px; }
+  .body i { display: block; height: 12px; border-radius: 6px; background: var(--color-gray-100); }
+  .body i:nth-child(1) { width: 40%; height: 18px; }
+  .body i:nth-child(2) { width: 70%; } .body i:nth-child(3) { width: 55%; }
+
+  .av { width: 32px; height: 32px; flex: none; border-radius: 50%; background: var(--color-primary); color: var(--color-white); display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; }
+  .ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .chev { width: 16px; height: 16px; flex: none; color: var(--color-gray-500); transition: transform 0.3s var(--ease); }
+  .is-open .chev { transform: rotate(180deg); }
+  button { font: inherit; color: inherit; }
+  .item { display: flex; align-items: center; gap: 10px; width: 100%; height: 40px; padding: 0 12px; border: 0; border-radius: 10px; background: none; cursor: pointer; font-size: 14px; text-align: left; transition: background-color 0.2s; }
+  .item:hover { background: var(--color-gray-50); }
+  .item svg { width: 16px; height: 16px; color: var(--color-gray-500); }
+  .item.out { color: var(--color-danger); }
+  .item.out svg { color: var(--color-danger); }
+
+  /* ===== A · one block: button and menu share the same width ===== */
+  .a { position: relative; width: 248px; }
+  .a-btn { width: 100%; height: 44px; display: flex; align-items: center; gap: 10px; padding: 0 12px 0 6px; border: 1px solid var(--color-gray-100); border-radius: 22px; background: var(--color-white); cursor: pointer; transition: border-radius 0.25s var(--ease), border-color 0.2s; }
+  .a-btn:hover { border-color: var(--color-gray-200); }
+  .a-name { flex: 1; min-width: 0; text-align: left; font-size: 14px; font-weight: 500; }
+  .a.is-open .a-btn { border-radius: 16px 16px 0 0; border-color: var(--color-gray-200); border-bottom-color: var(--color-gray-100); }
+  .a-menu { position: absolute; left: 0; right: 0; top: 43px; z-index: 5; background: var(--color-white); border: 1px solid var(--color-gray-200); border-top: 0; border-radius: 0 0 16px 16px; box-shadow: 0 14px 30px rgb(0 0 0 / 0.08); padding: 10px 6px 6px; transform-origin: top; transform: scaleY(0.6); opacity: 0; pointer-events: none; transition: transform 0.25s var(--ease), opacity 0.2s; }
+  .a.is-open .a-menu { transform: none; opacity: 1; pointer-events: auto; }
+  .a-mail { padding: 0 8px 10px; font-size: 12px; color: var(--color-gray-500); border-bottom: 1px solid var(--color-gray-100); margin-bottom: 6px; }
+
+  /* ===== B · avatar only, small card with a pointer ===== */
+  .b { position: relative; }
+  .b-btn { height: 44px; display: flex; align-items: center; gap: 6px; padding: 0 8px 0 6px; border: 1px solid var(--color-gray-100); border-radius: 22px; background: var(--color-white); cursor: pointer; transition: border-color 0.2s, box-shadow 0.2s; }
+  .b-btn:hover, .b.is-open .b-btn { border-color: var(--color-gray-200); }
+  .b.is-open .b-btn { box-shadow: 0 0 0 3px rgb(23 78 79 / 0.12); }
+  .b-menu { position: absolute; right: 0; top: 54px; z-index: 5; width: 240px; background: var(--color-white); border: 1px solid var(--color-gray-100); border-radius: 16px; box-shadow: 0 14px 30px rgb(0 0 0 / 0.1); padding: 6px; transform-origin: top right; transform: translateY(-6px) scale(0.96); opacity: 0; pointer-events: none; transition: transform 0.22s var(--ease), opacity 0.18s; }
+  .b-menu::before { content: ''; position: absolute; right: 22px; top: -6px; width: 10px; height: 10px; background: var(--color-white); border-left: 1px solid var(--color-gray-100); border-top: 1px solid var(--color-gray-100); transform: rotate(45deg); }
+  .b.is-open .b-menu { transform: none; opacity: 1; pointer-events: auto; }
+  .b-who { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; padding: 14px 10px 12px; border-bottom: 1px solid var(--color-gray-100); margin-bottom: 6px; }
+  .b-who .av { width: 44px; height: 44px; font-size: 15px; margin-bottom: 6px; }
+  .b-who b { font-size: 14px; font-weight: 600; max-width: 100%; }
+  .b-who span { font-size: 12px; color: var(--color-gray-500); max-width: 100%; }
+
+  /* ===== C · fixed pill that grows down into a card ===== */
+  .c { position: relative; width: 232px; height: 44px; }
+  .c-card { position: absolute; right: 0; top: 0; z-index: 5; width: 232px; height: 44px; overflow: hidden; background: var(--color-white); border: 1px solid var(--color-gray-100); border-radius: 22px; transition: height 0.32s var(--ease), border-radius 0.32s var(--ease), box-shadow 0.32s; }
+  .c.is-open .c-card { height: 168px; border-radius: 18px; box-shadow: 0 16px 34px rgb(0 0 0 / 0.1); border-color: var(--color-gray-200); }
+  .c-btn { width: 100%; height: 42px; display: flex; align-items: center; gap: 10px; padding: 0 12px 0 5px; border: 0; background: none; cursor: pointer; }
+  .c-txt { flex: 1; min-width: 0; text-align: left; line-height: 1.15; }
+  .c-txt b { display: block; font-size: 13px; font-weight: 600; }
+  .c-txt span { display: block; font-size: 11px; color: var(--color-gray-500); }
+  .c-in { padding: 6px; opacity: 0; transform: translateY(-6px); transition: opacity 0.2s, transform 0.3s var(--ease); }
+  .c.is-open .c-in { opacity: 1; transform: none; transition-delay: 0.08s; }
+  .c-in hr { border: 0; border-top: 1px solid var(--color-gray-100); margin: 0 6px 6px; }
+  .c-row { display: flex; justify-content: space-between; align-items: center; padding: 6px 12px 10px; font-size: 12px; color: var(--color-gray-500); }
+  .c-row b { color: var(--color-success); font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+  .c-row b::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--color-success); }
+
+  .pick { display: inline-flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--color-gray-50); }
+  .pick button { height: 30px; padding: 0 12px; border: 0; border-radius: 9px; background: none; font-size: 13px; color: var(--color-gray-500); cursor: pointer; }
+  .pick button[aria-pressed='true'] { background: var(--color-white); color: var(--color-black); font-weight: 600; box-shadow: var(--shadow-sm); }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="intro">
+    <h1>Account menu: 3 options</h1>
+    <p>Click the name in each header to open its menu (all three start open). Use the switch at the bottom to try a short and a long name. In every option the menu opens directly under the button and keeps one fixed size.</p>
+  </div>
+
+  <!-- A -->
+  <section class="opt">
+    <div class="opt-head">
+      <div>
+        <h2><span>A</span>One block</h2>
+        <p>The button and the menu are the same width. When it opens, the button's bottom corners square off and the menu continues straight down from it, so they look like one piece.</p>
+        <ul><li>Fixed width 248px, whatever the name</li><li>Long names end in "…"</li></ul>
+      </div>
+    </div>
+    <div class="stage"><div class="hdr"><div class="brand"><i></i><div><b>Itm Skills University</b><small>Powered by Examlytic</small></div></div>
+      <div class="a is-open" data-menu>
+        <button class="a-btn" data-toggle><span class="av" data-ini></span><span class="a-name ell" data-name></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></button>
+        <div class="a-menu"><div class="a-mail ell" data-mail></div>
+          <button class="item out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>Sign out</button></div>
+      </div></div>
+      <div class="body"><i></i><i></i><i></i></div></div>
+  </section>
+
+  <!-- B -->
+  <section class="opt">
+    <div class="opt-head">
+      <div>
+        <h2><span>B</span>Avatar button, small card</h2>
+        <p>The header shows only the round avatar (no name), so the button is always the same small size. The menu is a neat card with a little pointer up to the avatar, and shows the full name and email in the middle.</p>
+        <ul><li>Button never changes size; card fixed at 240px</li><li>Cleanest header, works the same on phones</li></ul>
+      </div>
+    </div>
+    <div class="stage"><div class="hdr"><div class="brand"><i></i><div><b>Itm Skills University</b><small>Powered by Examlytic</small></div></div>
+      <div class="b is-open" data-menu>
+        <button class="b-btn" data-toggle><span class="av" data-ini></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></button>
+        <div class="b-menu"><div class="b-who"><span class="av" data-ini></span><b class="ell" data-name></b><span class="ell" data-mail></span></div>
+          <button class="item out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>Sign out</button></div>
+      </div></div>
+      <div class="body"><i></i><i></i><i></i></div></div>
+  </section>
+
+  <!-- C -->
+  <section class="opt">
+    <div class="opt-head">
+      <div>
+        <h2><span>C</span>Pill that grows into a card</h2>
+        <p>A fixed pill with the name and "Student" under it. Clicking it makes the pill itself grow downward into a card (same width, same corner), showing the email, a "Signed in" status and Sign out. Nothing pops up separately.</p>
+        <ul><li>Fixed width 232px, open or closed</li><li>Smooth grow animation (off when the computer asks for less motion)</li></ul>
+      </div>
+    </div>
+    <div class="stage"><div class="hdr"><div class="brand"><i></i><div><b>Itm Skills University</b><small>Powered by Examlytic</small></div></div>
+      <div class="c is-open" data-menu><div class="c-card">
+        <button class="c-btn" data-toggle><span class="av" data-ini></span><span class="c-txt"><b class="ell" data-name></b><span>Student</span></span><svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg></button>
+        <div class="c-in"><hr><div class="c-row"><span class="ell" data-mail style="max-width:130px"></span><b>Signed in</b></div>
+          <button class="item out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>Sign out</button></div>
+      </div></div></div>
+      <div class="body"><i></i><i></i><i></i></div></div>
+  </section>
+</div>
+
+<div class="mockbar">
+  Name
+  <select id="who" aria-label="Name">
+    <option value="short">Short: Raj</option>
+    <option value="mid">Normal: Shlok Kadam</option>
+    <option value="long">Long: Venkata Subrahmanya Lakshminarayana</option>
+  </select>
+  <a href="index.html">All screens</a>
+</div>
+<script>
+  const PEOPLE = {
+    short: ['Raj', 'raj@itm.edu'],
+    mid: ['Shlok Kadam', 'shlok.kadam@itmskills.edu'],
+    long: ['Venkata Subrahmanya Lakshminarayana', 'venkata.subrahmanya.lakshminarayana@students.itmskillsuniversity.edu'],
+  };
+  const ini = (n) => n.split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+  function apply(k) {
+    const [name, mail] = PEOPLE[k];
+    document.querySelectorAll('[data-name]').forEach((e) => { e.textContent = name; e.title = name; });
+    document.querySelectorAll('[data-mail]').forEach((e) => { e.textContent = mail; e.title = mail; });
+    document.querySelectorAll('[data-ini]').forEach((e) => { e.textContent = ini(name); });
+  }
+  document.getElementById('who').addEventListener('change', (e) => apply(e.target.value));
+  document.querySelectorAll('[data-toggle]').forEach((b) => b.addEventListener('click', () => b.closest('[data-menu]').classList.toggle('is-open')));
+  document.getElementById('who').value = 'mid';
+  apply('mid');
+</script>
+</body>
+</html>

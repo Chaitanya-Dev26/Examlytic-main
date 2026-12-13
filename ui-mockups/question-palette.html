@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Question palette · 3 options · Examlytic (mockup)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css">
+<style>
+  body { margin: 0; background: var(--color-gray-50); font-family: 'Inter Tight', system-ui, sans-serif; color: var(--color-black); }
+  button { font: inherit; color: inherit; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 32px 20px 120px; }
+  .intro h1 { margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.01em; }
+  .intro p { margin: 6px 0 0; color: var(--color-gray-500); max-width: 720px; }
+  .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; margin-top: 26px; align-items: start; }
+  @media (max-width: 1000px) { .row { grid-template-columns: 1fr; justify-items: center; } }
+  .opt h2 { margin: 0 0 4px; font-size: 17px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .opt h2 span { display: inline-flex; width: 24px; height: 24px; border-radius: 7px; align-items: center; justify-content: center; background: var(--color-primary); color: var(--color-white); font-size: 12px; }
+  .opt > p { margin: 0 0 12px; font-size: 13px; color: var(--color-gray-500); min-height: 54px; }
+  /* same size as the real panel: 288px column, 18px padding, 20px corners */
+  .panel { width: 288px; box-sizing: border-box; background: var(--color-white); border: 1px solid var(--color-gray-100); border-radius: 20px; padding: 18px; }
+
+  /* ---------- shared ---------- */
+  .tile { position: relative; border: 1px solid var(--color-gray-200); background: var(--color-white); font-size: 13px; font-weight: 500; cursor: pointer; transition: transform 0.18s var(--ease), background-color 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s; }
+  .tile:hover { transform: translateY(-1px); border-color: var(--color-primary); }
+  .tile.done { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-white); }
+  .tile.now { box-shadow: 0 0 0 2px var(--color-white), 0 0 0 4px var(--color-primary); }
+  .empty { grid-column: 1 / -1; padding: 18px 8px; text-align: center; font-size: 13px; color: var(--color-gray-500); }
+  .scroll { overflow: auto; padding: 4px; margin: -4px; scrollbar-width: thin; }
+  .fade { position: relative; }
+  .fade.more::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 26px; background: linear-gradient(transparent, var(--color-white)); pointer-events: none; }
+  .tile { animation: pop 0.25s var(--ease) both; }
+  @keyframes pop { from { opacity: 0; transform: scale(0.85); } }
+
+  /* ===== A · count chips ===== */
+  .a-head { display: flex; justify-content: space-between; align-items: baseline; }
+  .a-head h3 { margin: 0; font-size: 15px; font-weight: 600; }
+  .a-head b { font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .a-head b small { color: var(--color-gray-500); font-weight: 400; }
+  .a-bar { height: 4px; border-radius: 4px; background: var(--color-gray-100); margin: 10px 0 12px; overflow: hidden; }
+  .a-bar i { display: block; height: 100%; background: var(--color-primary); border-radius: 4px; transition: width 0.5s var(--ease); }
+  .a-chips { display: flex; gap: 6px; margin-bottom: 12px; }
+  .a-chip { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 7px 8px; border: 1px solid var(--color-gray-100); border-radius: 10px; background: var(--color-white); cursor: pointer; text-align: left; transition: border-color 0.2s, background-color 0.2s; }
+  .a-chip:hover { border-color: var(--color-gray-200); }
+  .a-chip[aria-pressed='true'] { border-color: var(--color-primary); background: rgb(23 78 79 / 0.06); }
+  .a-chip b { font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+  .a-chip b i { width: 9px; height: 9px; border-radius: 3px; border: 1px solid var(--color-gray-200); }
+  .a-chip b i.done { background: var(--color-primary); border-color: var(--color-primary); }
+  .a-chip b i.flag { background: var(--color-warning); border: 0; border-radius: 50%; }
+  .a-chip span { font-size: 11px; color: var(--color-gray-500); white-space: nowrap; }
+  .a-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; max-height: 252px; }
+  .a-grid .tile { aspect-ratio: 1; border-radius: 9px; }
+  .a-grid .tile.flag::after { content: ''; position: absolute; top: 4px; right: 4px; width: 7px; height: 7px; border-radius: 50%; background: var(--color-warning); }
+
+  /* ===== B · stacked status bar ===== */
+  .b-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .b-head h3 { margin: 0; font-size: 15px; font-weight: 600; }
+  .b-head span { font-size: 12px; color: var(--color-gray-500); }
+  .b-bar { display: flex; height: 10px; border-radius: 6px; overflow: hidden; background: var(--color-gray-100); gap: 2px; }
+  .b-bar i { display: block; height: 100%; transition: flex-grow 0.5s var(--ease); }
+  .b-bar .done { background: var(--color-primary); }
+  .b-bar .flag { background: var(--color-warning); }
+  .b-bar .left { background: var(--color-gray-200); }
+  .b-keys { display: flex; justify-content: space-between; margin: 10px 0 14px; }
+  .b-key { display: flex; align-items: center; gap: 6px; padding: 4px 6px; margin: -4px -6px; border: 0; border-radius: 8px; background: none; cursor: pointer; font-size: 12px; color: var(--color-gray-500); transition: background-color 0.2s, color 0.2s; }
+  .b-key b { color: var(--color-black); font-weight: 600; }
+  .b-key i { width: 8px; height: 8px; border-radius: 50%; }
+  .b-key:hover { background: var(--color-gray-50); }
+  .b-key[aria-pressed='true'] { background: rgb(23 78 79 / 0.08); color: var(--color-primary); }
+  .b-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; max-height: 236px; }
+  .b-grid .tile { aspect-ratio: 1; border-radius: 50%; font-size: 12px; }
+  .b-grid .tile.flag { border-color: var(--color-warning); border-width: 2px; }
+  .b-grid .tile.done.flag { box-shadow: inset 0 0 0 2px var(--color-warning); }
+  .b-grid .tile.now { box-shadow: 0 0 0 2px var(--color-white), 0 0 0 4px var(--color-primary); }
+
+  /* ===== C · underline tabs + "now" card ===== */
+  .c-now { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--color-gray-50); margin-bottom: 14px; }
+  .c-now .num { width: 34px; height: 34px; flex: none; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; background: var(--color-black); color: var(--color-white); font-weight: 600; font-size: 14px; }
+  .c-now div { flex: 1; min-width: 0; line-height: 1.25; }
+  .c-now b { display: block; font-size: 13px; font-weight: 600; }
+  .c-now span { font-size: 12px; color: var(--color-gray-500); }
+  .c-now em { font-style: normal; font-size: 12px; font-weight: 600; color: var(--color-primary); font-variant-numeric: tabular-nums; }
+  .c-tabs { display: flex; border-bottom: 1px solid var(--color-gray-100); margin-bottom: 12px; }
+  .c-tab { flex: 1; position: relative; padding: 8px 0 10px; border: 0; background: none; cursor: pointer; font-size: 12px; color: var(--color-gray-500); display: inline-flex; justify-content: center; gap: 5px; transition: color 0.2s; }
+  .c-tab em { font-style: normal; font-size: 11px; font-weight: 600; padding: 0 6px; border-radius: 99px; background: var(--color-gray-50); color: var(--color-gray-500); }
+  .c-tab::after { content: ''; position: absolute; left: 10%; right: 10%; bottom: -1px; height: 2px; border-radius: 2px; background: var(--color-primary); transform: scaleX(0); transition: transform 0.25s var(--ease); }
+  .c-tab[aria-selected='true'] { color: var(--color-black); font-weight: 600; }
+  .c-tab[aria-selected='true']::after { transform: scaleX(1); }
+  .c-tab[aria-selected='true'] em { background: rgb(23 78 79 / 0.1); color: var(--color-primary); }
+  .c-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; max-height: 260px; }
+  .c-grid .tile { height: 38px; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; line-height: 1; }
+  .c-grid .tile i { width: 14px; height: 3px; border-radius: 2px; background: var(--color-gray-100); }
+  .c-grid .tile.done i { background: rgb(255 255 255 / 0.55); }
+  .c-grid .tile.flag i { background: var(--color-warning); }
+
+  .ctrl { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
+  .ctrl .btn-sm { height: 32px; }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="intro">
+    <h1>Question palette: 3 options</h1>
+    <p>Each panel is the real size (the exam page's left column). Click a number to go to it, use the filters, and try the buttons under each panel. Use the switch at the bottom for a short (10), normal (30) or long (60) exam.</p>
+  </div>
+
+  <div class="row">
+    <section class="opt">
+      <h2><span>A</span>Count chips</h2>
+      <p>Thin progress bar, then three chips that are both the key and the filter (click one to show only those, again for all). 6 square tiles per row; the review dot sits inside the tile.</p>
+      <div class="panel" id="A"></div>
+    </section>
+    <section class="opt">
+      <h2><span>B</span>Status bar</h2>
+      <p>One bar split into answered / for review / not answered: the whole exam at a glance. The key under it filters. 7 round tiles per row; review shown as a yellow ring.</p>
+      <div class="panel" id="B"></div>
+    </section>
+    <section class="opt">
+      <h2><span>C</span>Tabs + current question</h2>
+      <p>A small card for the question you're on, then tabs with counts (All / Left / Review). 5 tiles per row, each with a small status line under the number.</p>
+      <div class="panel" id="C"></div>
+    </section>
+  </div>
+
+  <div class="ctrl">
+    <button class="btn btn-outline btn-sm" id="flagNow">Mark current for review</button>
+    <button class="btn btn-outline btn-sm" id="answerNow">Answer current question</button>
+    <button class="btn btn-outline btn-sm" id="next">Next question</button>
+  </div>
+</div>
+
+<div class="mockbar">
+  Exam
+  <select id="size" aria-label="Exam size">
+    <option value="10">Short · 10 questions</option>
+    <option value="30" selected>Normal · 30 questions</option>
+    <option value="60">Long · 60 questions</option>
+  </select>
+  <a href="index.html">All screens</a>
+</div>
+
+<script>
+  const S = { n: 30, now: 3, done: new Set(), flag: new Set(), fA: 'all', fB: 'all', fC: 'all' };
+  function seed(n) {
+    S.n = n; S.now = Math.min(3, n - 1); S.done = new Set(); S.flag = new Set();
+    for (let i = 0; i < n; i += 1) if ((i * 7) % 10 < 7) S.done.add(i);
+    [2, 9, 17, 33].filter((i) => i < n).forEach((i) => S.flag.add(i));
+  }
+  const counts = () => ({ done: S.done.size, left: S.n - S.done.size, flag: S.flag.size, total: S.n });
+  const keep = (f, i) => f === 'all' || (f === 'left' && !S.done.has(i)) || (f === 'flag' && S.flag.has(i)) || (f === 'done' && S.done.has(i));
+  const tileCls = (i) => `tile${S.done.has(i) ? ' done' : ''}${S.flag.has(i) ? ' flag' : ''}${i === S.now ? ' now' : ''}`;
+  const label = (i) => `Question ${i + 1}, ${S.done.has(i) ? 'answered' : 'not answered'}${S.flag.has(i) ? ', for review' : ''}`;
+  const emptyText = (f) => (f === 'flag' ? 'Nothing marked for review' : f === 'left' ? 'All questions answered' : 'No answered questions yet');
+  const tiles = (f, inner) => {
+    const list = Array.from({ length: S.n }, (_, i) => i).filter((i) => keep(f, i));
+    if (!list.length) return `<div class="empty">${emptyText(f)}</div>`;
+    return list.map((i) => `<button type="button" class="${tileCls(i)}" data-go="${i}" aria-label="${label(i)}"${i === S.now ? ' aria-current="step"' : ''}>${inner ? inner(i) : i + 1}</button>`).join('');
+  };
+
+  function renderA() {
+    const c = counts();
+    const chip = (key, n, text, dot) => `<button type="button" class="a-chip" data-fa="${key}" aria-pressed="${S.fA === key}"><b><i class="${dot}"></i>${n}</b><span>${text}</span></button>`;
+    document.getElementById('A').innerHTML = `
+      <div class="a-head"><h3>Questions</h3><b>${c.done} <small>/ ${c.total}</small></b></div>
+      <div class="a-bar"><i style="width:${(c.done / c.total) * 100}%"></i></div>
+      <div class="a-chips">${chip('done', c.done, 'Answered', 'done')}${chip('left', c.left, 'Not answered', '')}${chip('flag', c.flag, 'Review', 'flag')}</div>
+      <div class="fade"><div class="a-grid scroll">${tiles(S.fA)}</div></div>`;
+  }
+  function renderB() {
+    const c = counts();
+    const doneNoFlag = [...S.done].filter((i) => !S.flag.has(i)).length;
+    const key = (k, n, text, color) => `<button type="button" class="b-key" data-fb="${k}" aria-pressed="${S.fB === k}"><i style="background:${color}"></i><b>${n}</b>${text}</button>`;
+    document.getElementById('B').innerHTML = `
+      <div class="b-head"><h3>Questions</h3><span>${Math.round((c.done / c.total) * 100)}% answered</span></div>
+      <div class="b-bar" aria-hidden="true"><i class="done" style="flex-grow:${doneNoFlag}"></i><i class="flag" style="flex-grow:${c.flag}"></i><i class="left" style="flex-grow:${Math.max(0, c.total - doneNoFlag - c.flag)}"></i></div>
+      <div class="b-keys">${key('done', c.done, 'Answered', 'var(--color-primary)')}${key('flag', c.flag, 'Review', 'var(--color-warning)')}${key('left', c.left, 'Left', 'var(--color-gray-200)')}</div>
+      <div class="fade"><div class="b-grid scroll">${tiles(S.fB)}</div></div>`;
+  }
+  function renderC() {
+    const c = counts();
+    const tab = (k, text, n) => `<button type="button" role="tab" class="c-tab" data-fc="${k}" aria-selected="${S.fC === k}">${text}<em>${n}</em></button>`;
+    const st = S.flag.has(S.now) ? 'Marked for review' : S.done.has(S.now) ? 'Answered' : 'Not answered yet';
+    document.getElementById('C').innerHTML = `
+      <div class="c-now"><span class="num">${S.now + 1}</span><div><b>You're on question ${S.now + 1}</b><span>${st}</span></div><em>${c.done}/${c.total}</em></div>
+      <div class="c-tabs" role="tablist">${tab('all', 'All', c.total)}${tab('left', 'Left', c.left)}${tab('flag', 'Review', c.flag)}</div>
+      <div class="fade"><div class="c-grid scroll">${tiles(S.fC, (i) => `${i + 1}<i></i>`)}</div></div>`;
+  }
+  function render() {
+    renderA(); renderB(); renderC();
+    document.querySelectorAll('.scroll').forEach((g) => {
+      const now = g.querySelector('.now');
+      if (now) g.scrollTop = Math.max(0, now.offsetTop - g.clientHeight / 2);
+      const upd = () => g.parentElement.classList.toggle('more', g.scrollHeight - g.scrollTop - g.clientHeight > 4);
+      upd(); g.onscroll = upd;
+    });
+  }
+  document.addEventListener('click', (e) => {
+    const t = e.target.closest('button'); if (!t) return;
+    if (t.dataset.go) S.now = Number(t.dataset.go);
+    else if (t.dataset.fa) S.fA = S.fA === t.dataset.fa ? 'all' : t.dataset.fa;
+    else if (t.dataset.fb) S.fB = S.fB === t.dataset.fb ? 'all' : t.dataset.fb;
+    else if (t.dataset.fc) S.fC = t.dataset.fc;
+    else if (t.id === 'flagNow') S.flag.has(S.now) ? S.flag.delete(S.now) : S.flag.add(S.now);
+    else if (t.id === 'answerNow') S.done.has(S.now) ? S.done.delete(S.now) : S.done.add(S.now);
+    else if (t.id === 'next') S.now = (S.now + 1) % S.n;
+    else return;
+    render();
+  });
+  document.getElementById('size').addEventListener('change', (e) => { seed(Number(e.target.value)); render(); });
+  seed(30); render();
+</script>
+</body>
+</html>

@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Narrow screens · Batch 4 · Examlytic (mockup)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css">
+<style>
+  body { margin: 0; background: var(--color-gray-50); font-family: 'Inter Tight', system-ui, sans-serif; color: var(--color-black); }
+  button { font: inherit; color: inherit; }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 32px 20px 140px; }
+  .intro h1 { margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.01em; }
+  .intro p { margin: 6px 0 0; color: var(--color-gray-500); max-width: 780px; }
+  .sec { margin-top: 44px; }
+  .sec > h2 { margin: 0; font-size: 20px; font-weight: 600; display: flex; gap: 10px; align-items: center; }
+  .sec > h2 .num { display: inline-flex; width: 26px; height: 26px; border-radius: 8px; background: var(--color-black); color: var(--color-white); font-size: 13px; align-items: center; justify-content: center; }
+  .sec > p.why { margin: 6px 0 14px; color: var(--color-gray-500); font-size: 14px; max-width: 820px; }
+  .tabs { display: inline-flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--color-white); border: 1px solid var(--color-gray-100); margin-bottom: 12px; flex-wrap: wrap; }
+  .tabs button { border: 0; background: none; padding: 7px 14px; border-radius: 9px; cursor: pointer; font-size: 13px; color: var(--color-gray-500); transition: background-color 0.2s, color 0.2s; }
+  .tabs button[aria-selected='true'] { background: var(--color-primary); color: var(--color-white); font-weight: 600; }
+  .optnote { font-size: 13px; color: var(--color-gray-500); margin: 0 0 12px; max-width: 820px; min-height: 36px; }
+  .optnote b { color: var(--color-black); }
+  .frame { border: 1px solid var(--color-gray-200); border-radius: 14px; overflow: hidden; background: var(--color-gray-50); box-shadow: var(--shadow-md); margin: 0 auto 0 0; }
+  .frame .chrome { height: 26px; background: var(--color-white); border-bottom: 1px solid var(--color-gray-100); display: flex; align-items: center; gap: 6px; padding: 0 10px; font-size: 11px; color: var(--color-gray-400); }
+  .frame .chrome i { width: 8px; height: 8px; border-radius: 50%; background: var(--color-gray-100); }
+  .frame .chrome span { margin-left: 8px; }
+  .screen { overflow: auto; position: relative; }
+  .opt { display: none; }
+  .opt.on { display: block; animation: in 0.3s var(--ease) both; }
+  @keyframes in { from { opacity: 0; transform: translateY(6px); } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+  /* ---------- shared bits of the exam page ---------- */
+  .x-bar { position: sticky; top: 0; z-index: 3; background: var(--color-white); border-bottom: 1px solid var(--color-gray-100); }
+  .x-row { display: flex; align-items: center; gap: 10px; padding: 0 16px; height: 60px; }
+  .x-logo { width: 30px; height: 30px; border-radius: 9px; background: var(--color-primary); color: var(--color-white); font-weight: 600; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+  .x-title { min-width: 0; flex: 1; line-height: 1.2; }
+  .x-title small { display: block; font-size: 11px; color: var(--color-gray-500); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .x-title b { display: block; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 999px; background: var(--color-gray-50); font-size: 12px; white-space: nowrap; flex: none; }
+  .chip .d { width: 7px; height: 7px; border-radius: 50%; background: var(--color-success); }
+  .chip.warn { background: var(--warning-25); }
+  .chip.warn .d { background: var(--color-warning); }
+  .timer { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 10px; background: var(--color-black); color: var(--color-white); font-weight: 600; font-variant-numeric: tabular-nums; font-size: 14px; flex: none; }
+  .sbtn { height: 34px; padding: 0 14px; border-radius: 10px; border: 0; background: var(--color-primary); color: var(--color-white); font-weight: 600; font-size: 13px; flex: none; cursor: pointer; }
+  .strip { display: flex; align-items: center; gap: 8px; padding: 8px 16px; font-size: 12px; background: var(--warning-15); border-top: 1px solid var(--warning-25); }
+  .panel { background: var(--color-white); border: 1px solid var(--color-gray-100); border-radius: 16px; padding: 14px; }
+  .qcard { background: var(--color-white); border: 1px solid var(--color-gray-100); border-radius: 18px; padding: 18px; }
+  .qcard .qh { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--color-gray-500); margin-bottom: 10px; }
+  .qcard h3 { margin: 0 0 14px; font-size: 17px; font-weight: 600; line-height: 1.35; }
+  .optn { display: flex; gap: 10px; align-items: center; padding: 11px 12px; border: 1px solid var(--color-gray-100); border-radius: 12px; margin-bottom: 8px; font-size: 14px; }
+  .optn .k { width: 26px; height: 26px; border-radius: 8px; background: var(--color-gray-50); display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; flex: none; }
+  .optn.sel { border-color: var(--color-primary); background: var(--primary-06); }
+  .optn.sel .k { background: var(--color-primary); color: var(--color-white); }
+  .qnav { display: flex; justify-content: space-between; margin-top: 12px; }
+  .cam { aspect-ratio: 16/10; border-radius: 12px; background: linear-gradient(135deg, var(--color-gray-100), var(--color-gray-200)); position: relative; }
+  .cam::after { content: 'Camera'; position: absolute; left: 8px; bottom: 6px; font-size: 11px; color: var(--color-gray-500); }
+  .tiles { display: grid; grid-template-columns: repeat(10, 1fr); gap: 5px; }
+  .tiles i { height: 30px; border-radius: 8px; border: 1px solid var(--color-gray-200); font-style: normal; font-size: 12px; display: flex; align-items: center; justify-content: center; }
+  .tiles i.d { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-white); }
+  .tiles i.n { box-shadow: 0 0 0 2px var(--color-white), 0 0 0 4px var(--color-primary); }
+  .muted { color: var(--color-gray-500); font-size: 12px; }
+  .ph { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .ph b { font-size: 14px; }
+  .grid1 { display: grid; gap: 14px; padding: 16px; }
+
+  /* exam narrow, option A: summary strip that opens */
+  .sum { display: flex; align-items: center; gap: 12px; background: var(--color-white); border: 1px solid var(--color-gray-100); border-radius: 16px; padding: 8px 10px; }
+  .sum .mini { width: 70px; height: 44px; border-radius: 10px; background: linear-gradient(135deg, var(--color-gray-100), var(--color-gray-200)); flex: none; position: relative; }
+  .sum .mini::after { content: ''; position: absolute; top: 6px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--color-danger); }
+  .sum .bar { flex: 1; min-width: 0; }
+  .sum .bar b { font-size: 13px; }
+  .sum .track { height: 5px; border-radius: 4px; background: var(--color-gray-100); margin-top: 6px; overflow: hidden; }
+  .sum .track i { display: block; height: 100%; width: 70%; background: var(--color-primary); }
+  .sum button { height: 32px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--color-gray-200); background: var(--color-white); cursor: pointer; font-size: 12px; white-space: nowrap; }
+  .drawer { overflow: hidden; display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.3s var(--ease); }
+  .drawer > div { min-height: 0; }
+  .drawer.open { grid-template-rows: 1fr; }
+  .drawer .inner { display: grid; grid-template-columns: 220px 1fr; gap: 12px; padding-top: 12px; }
+
+  /* exam narrow, option B: question, then a two-column row */
+  .twocol { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .float { position: absolute; right: 14px; bottom: 14px; width: 120px; border-radius: 12px; box-shadow: var(--shadow-lg); border: 2px solid var(--color-white); overflow: hidden; }
+  .float .cam { border-radius: 0; }
+
+  /* ---------- sign-in / code ---------- */
+  .brand { background: var(--color-primary); color: var(--color-white); }
+  .brand h4 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
+  .brand p { margin: 6px 0 0; font-size: 13px; color: var(--white-75); }
+  .strip-brand { display: flex; align-items: center; gap: 12px; padding: 14px 20px; }
+  .strip-brand .x-logo { background: var(--color-white); color: var(--color-primary); }
+  .form { background: var(--color-white); padding: 28px 24px; }
+  .form h3 { margin: 0 0 4px; font-size: 22px; font-weight: 600; }
+  .form p { margin: 0 0 18px; color: var(--color-gray-500); font-size: 14px; }
+  .boxes { display: flex; gap: 6px; align-items: center; margin-bottom: 14px; }
+  .boxes i { width: 42px; height: 52px; border-radius: 12px; border: 1px solid var(--color-gray-200); display: inline-flex; align-items: center; justify-content: center; font-style: normal; font-weight: 600; font-size: 20px; }
+  .boxes i.f { border-color: var(--color-primary); }
+  .boxes em { font-style: normal; color: var(--color-gray-400); }
+  .gbtn { display: flex; align-items: center; justify-content: center; gap: 10px; height: 46px; border-radius: 12px; border: 1px solid var(--color-gray-200); background: var(--color-white); font-weight: 600; font-size: 14px; width: 100%; }
+  .pbtn { height: 46px; border-radius: 12px; border: 0; background: var(--color-primary); color: var(--color-white); font-weight: 600; font-size: 14px; width: 100%; }
+  .acct { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px 0 4px; border-radius: 999px; background: var(--color-white); border: 1px solid var(--color-gray-100); font-size: 12px; }
+  .acct .av { width: 26px; height: 26px; border-radius: 50%; background: var(--color-primary); color: var(--color-white); font-size: 11px; display: inline-flex; align-items: center; justify-content: center; }
+  .fold { position: relative; }
+  .fold::after { content: 'Fold: bottom of a 1366×768 laptop at 150%'; position: absolute; left: 0; right: 0; top: 560px; border-top: 2px dashed var(--color-danger); font-size: 11px; color: var(--color-danger); padding: 2px 8px; text-align: right; }
+
+  /* ---------- done page on a phone ---------- */
+  .phone { width: 375px; }
+  .d-hero { background: var(--color-primary); color: var(--color-white); padding: 22px 18px; border-radius: 0 0 20px 20px; }
+  .d-hero h4 { margin: 8px 0 2px; font-size: 22px; font-weight: 600; }
+  .d-hero p { margin: 0; font-size: 13px; color: var(--white-75); }
+  .d-body { padding: 14px; display: grid; gap: 12px; }
+  .ans { border: 1px solid var(--color-gray-100); border-radius: 14px; background: var(--color-white); padding: 12px; font-size: 13px; }
+  .ans .top { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; font-weight: 600; }
+  .ans .n { width: 24px; height: 24px; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; color: var(--color-white); background: var(--color-success); flex: none; }
+  .ans .n.b { background: var(--color-danger); }
+  .ans .ln { display: flex; gap: 8px; padding: 6px 0; border-top: 1px solid var(--color-gray-50); }
+  .ans .ln small { width: 104px; flex: none; color: var(--color-gray-500); font-size: 12px; }
+  .ans.stack .ln { flex-direction: column; gap: 2px; }
+  .ans.stack .ln small { width: auto; font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .dock { position: sticky; bottom: 0; display: flex; gap: 8px; padding: 10px 14px calc(10px + 6px); background: var(--color-white); border-top: 1px solid var(--color-gray-100); box-shadow: 0 -8px 20px rgb(0 0 0 / 0.05); }
+  .dock .pbtn { height: 42px; flex: 1; }
+  .dock .ob { height: 42px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--color-gray-200); background: var(--color-white); font-weight: 600; font-size: 13px; }
+  .dl { border: 1px solid var(--color-gray-100); border-radius: 16px; background: var(--color-white); padding: 14px; display: flex; gap: 12px; align-items: center; }
+  .dl .doc { width: 40px; height: 50px; border-radius: 8px; border: 1px solid var(--color-gray-200); position: relative; flex: none; }
+  .dl .doc::after { content: 'PDF'; position: absolute; bottom: 4px; left: 4px; font-size: 9px; font-weight: 700; color: var(--color-white); background: var(--color-danger); border-radius: 3px; padding: 1px 3px; }
+  .dl div { flex: 1; min-width: 0; font-size: 13px; }
+  .dl div b { display: block; font-size: 14px; }
+  .dl button { height: 38px; padding: 0 12px; border-radius: 10px; border: 0; background: var(--color-primary); color: var(--color-white); font-weight: 600; font-size: 13px; }
+  .scrollhint { text-align: center; font-size: 11px; color: var(--color-gray-400); padding: 8px; }
+
+  /* ---------- pause card ---------- */
+  .pause { position: relative; height: 330px; background: var(--color-gray-100); display: flex; align-items: center; justify-content: center; }
+  .pause::before { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(45deg, var(--color-gray-50) 0 10px, var(--color-gray-100) 10px 20px); opacity: 0.6; }
+  .pcard { position: relative; width: 380px; background: var(--color-white); border-radius: 20px; padding: 22px; text-align: center; box-shadow: var(--shadow-lg); }
+  .pcard .ic { width: 46px; height: 46px; border-radius: 14px; background: var(--primary-10); color: var(--color-primary); display: inline-flex; align-items: center; justify-content: center; font-size: 20px; }
+  .pcard h5 { margin: 10px 0 4px; font-size: 18px; font-weight: 600; }
+  .pcard p { margin: 0 0 14px; font-size: 13px; color: var(--color-gray-500); }
+  .pcard .clock { display: inline-flex; gap: 6px; align-items: center; font-variant-numeric: tabular-nums; font-weight: 600; background: var(--color-gray-50); border-radius: 999px; padding: 5px 12px; font-size: 13px; margin-bottom: 14px; }
+  .pcard .clock.low { background: var(--warning-25); }
+  .list { margin: 8px 0 0; padding-left: 18px; font-size: 13px; color: var(--color-gray-500); }
+  .list li { margin: 4px 0; }
+  .list b { color: var(--color-black); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="intro">
+    <h1>Batch 4 · Narrow screens and clutter</h1>
+    <p>Each section shows the real width it's about. Pick <b>A</b> or <b>B</b> in each (the "Now" tab shows today's layout). Sections 5 and 6 are small fixes I'd just make; tell me if you disagree with any.</p>
+  </div>
+
+  <!-- ===================== 1. Exam page under 1100px ===================== -->
+  <section class="sec" data-sec="exam">
+    <h2><span class="num">1</span>Exam page on a smaller screen (900px wide)</h2>
+    <p class="why">Below 1100px the three columns stack. Today the camera and the question palette come first (about 700px), so the student scrolls to reach the question on every screen.</p>
+    <div class="tabs" role="tablist">
+      <button role="tab" data-opt="now">Now</button>
+      <button role="tab" data-opt="a" aria-selected="true">A · Question first, summary strip</button>
+      <button role="tab" data-opt="b">B · Question first, floating camera</button>
+    </div>
+    <p class="optnote" data-note="now"><b>Today:</b> camera panel, then the palette, then the question.</p>
+    <p class="optnote" data-note="a"><b>A:</b> a slim strip on top (small camera, "7 of 10 answered", a progress line). "Show questions" opens the camera and palette underneath it. The question is right below.</p>
+    <p class="optnote" data-note="b"><b>B:</b> the question first; the camera floats small in the bottom-right corner (always visible); the palette and rough work/overview sit below the question side by side.</p>
+    <div class="frame" style="width: 900px">
+      <div class="chrome"><i></i><i></i><i></i><span>examlytic · exam · 900 px</span></div>
+      <div class="screen" style="height: 600px">
+        <div class="x-bar"><div class="x-row">
+          <span class="x-logo">IS</span>
+          <div class="x-title"><small>Itm Skills University</small><b>Physics · Unit test 3</b></div>
+          <span class="chip"><span class="d"></span>Saved</span>
+          <span class="timer">24:18</span>
+          <button class="sbtn">Submit</button>
+        </div></div>
+
+        <div class="opt" data-opt="now"><div class="grid1">
+          <div class="panel"><div class="ph"><b>You're being recorded</b><span class="pill pill-success"><span class="dot"></span>Live</span></div><div class="cam" style="max-width: 100%"></div><div class="muted" style="margin-top: 8px">Camera · Screen · Microphone</div></div>
+          <div class="panel"><div class="ph"><b>Questions</b><span class="muted">7/10</span></div><div class="tiles"><i class="d">1</i><i class="d">2</i><i>3</i><i class="d n">4</i><i class="d">5</i><i>6</i><i class="d">7</i><i class="d">8</i><i>9</i><i class="d">10</i></div></div>
+          <div class="qcard"><div class="qh"><span>Question 4 of 10</span><span>1 mark</span></div><h3>Which quantity is a vector?</h3><div class="optn"><span class="k">A</span>Speed</div><div class="optn sel"><span class="k">B</span>Velocity</div></div>
+        </div></div>
+
+        <div class="opt on" data-opt="a"><div class="grid1">
+          <div>
+            <div class="sum">
+              <span class="mini" aria-hidden="true"></span>
+              <div class="bar"><b>7 of 10 answered</b> <span class="muted">· on question 4</span><div class="track"><i></i></div></div>
+              <button type="button" class="js-drawer">Show questions</button>
+            </div>
+            <div class="drawer"><div><div class="inner">
+              <div class="panel"><div class="cam"></div><div class="muted" style="margin-top: 6px">Recording · Live</div></div>
+              <div class="panel"><div class="ph"><b>Questions</b><span class="muted">All 10 · Left 3 · Review 1</span></div><div class="tiles"><i class="d">1</i><i class="d">2</i><i>3</i><i class="d n">4</i><i class="d">5</i><i>6</i><i class="d">7</i><i class="d">8</i><i>9</i><i class="d">10</i></div></div>
+            </div></div></div>
+          </div>
+          <div class="qcard"><div class="qh"><span>Question 4 of 10</span><span>1 mark</span></div><h3>Which quantity is a vector?</h3><div class="optn"><span class="k">A</span>Speed</div><div class="optn sel"><span class="k">B</span>Velocity</div><div class="optn"><span class="k">C</span>Mass</div><div class="optn"><span class="k">D</span>Time</div><div class="qnav"><button class="btn btn-outline btn-sm">Previous</button><button class="btn btn-primary btn-sm">Next</button></div></div>
+          <div class="panel"><div class="ph"><b>Rough work</b><span class="muted">Notes · Draw</span></div><div style="height: 80px; border-radius: 10px; background: var(--color-gray-50)"></div></div>
+        </div></div>
+
+        <div class="opt" data-opt="b"><div class="grid1">
+          <div class="qcard"><div class="qh"><span>Question 4 of 10</span><span>1 mark</span></div><h3>Which quantity is a vector?</h3><div class="optn"><span class="k">A</span>Speed</div><div class="optn sel"><span class="k">B</span>Velocity</div><div class="optn"><span class="k">C</span>Mass</div><div class="optn"><span class="k">D</span>Time</div><div class="qnav"><button class="btn btn-outline btn-sm">Previous</button><button class="btn btn-primary btn-sm">Next</button></div></div>
+          <div class="twocol">
+            <div class="panel"><div class="ph"><b>Questions</b><span class="muted">7/10</span></div><div class="tiles" style="grid-template-columns: repeat(5, 1fr)"><i class="d">1</i><i class="d">2</i><i>3</i><i class="d n">4</i><i class="d">5</i><i>6</i><i class="d">7</i><i class="d">8</i><i>9</i><i class="d">10</i></div></div>
+            <div class="panel"><div class="ph"><b>Rough work</b><span class="muted">Notes · Draw</span></div><div style="height: 104px; border-radius: 10px; background: var(--color-gray-50)"></div></div>
+          </div>
+        </div>
+        <div class="float" style="position: sticky; margin: -140px 14px 14px auto; display: block"><div class="cam"></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== 2. Exam top bar ===================== -->
+  <section class="sec" data-sec="bar">
+    <h2><span class="num">2</span>Exam top bar on a narrow window (760px)</h2>
+    <p class="why">The bar is one fixed row. Long save messages ("Time is nearly up: your answers go in with the submit") plus the fullscreen chip, timer and Submit overflow. Warning strips under it also push the bar taller, and the side panels slide under it.</p>
+    <div class="tabs" role="tablist">
+      <button role="tab" data-opt="now">Now</button>
+      <button role="tab" data-opt="a" aria-selected="true">A · Short chips</button>
+      <button role="tab" data-opt="b">B · Two rows</button>
+    </div>
+    <p class="optnote" data-note="now"><b>Today:</b> everything in one row; the text runs out of the window.</p>
+    <p class="optnote" data-note="a"><b>A:</b> under 900px the chips shrink to an icon and one word ("Saved", "Saving", "Offline"); the full sentence shows on hover and to screen readers. Under 720px the college line hides (already) and the title shortens. Strips stay under the bar, and the side panels start below them (measured, not a fixed 94px).</p>
+    <p class="optnote" data-note="b"><b>B:</b> under 900px the bar becomes two rows: title + timer + Submit on top, status chips on a thin second row with room for the full sentence.</p>
+    <div class="frame" style="width: 760px">
+      <div class="chrome"><i></i><i></i><i></i><span>examlytic · exam · 760 px</span></div>
+      <div class="screen" style="height: 150px">
+        <div class="opt" data-opt="now"><div class="x-bar"><div class="x-row" style="overflow: hidden">
+          <span class="x-logo">IS</span>
+          <div class="x-title" style="flex: none"><small>Itm Skills University</small><b>Physics · Unit test 3</b></div>
+          <span class="chip warn"><span class="d"></span>Time is nearly up: your answers go in with the submit</span>
+          <span class="chip"><span class="d"></span>Fullscreen on</span>
+          <span class="timer">00:48</span>
+          <button class="sbtn">Submit</button>
+        </div><div class="strip">⚠ Less than a minute left.</div></div></div>
+
+        <div class="opt on" data-opt="a"><div class="x-bar"><div class="x-row">
+          <span class="x-logo">IS</span>
+          <div class="x-title"><b>Physics · Unit test 3</b></div>
+          <span class="chip warn" title="Time is nearly up: your answers go in with the submit"><span class="d"></span>Saving</span>
+          <span class="chip" title="Fullscreen on"><span class="d"></span>Fullscreen</span>
+          <span class="timer">00:48</span>
+          <button class="sbtn">Submit</button>
+        </div><div class="strip">⚠ Less than a minute left. Your answers go in with the submit.</div></div></div>
+
+        <div class="opt" data-opt="b"><div class="x-bar"><div class="x-row" style="height: 52px">
+          <span class="x-logo">IS</span>
+          <div class="x-title"><small>Itm Skills University</small><b>Physics · Unit test 3</b></div>
+          <span class="timer">00:48</span>
+          <button class="sbtn">Submit</button>
+        </div>
+        <div style="display: flex; gap: 8px; padding: 0 16px 10px; overflow: hidden">
+          <span class="chip warn"><span class="d"></span>Time is nearly up: your answers go in with the submit</span>
+          <span class="chip"><span class="d"></span>Fullscreen on</span>
+        </div><div class="strip">⚠ Less than a minute left.</div></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== 3. Sign-in / exam code ===================== -->
+  <section class="sec" data-sec="code">
+    <h2><span class="num">3</span>Sign-in and exam code on a smaller laptop (900px)</h2>
+    <p class="why">A 1366×768 laptop at 150% zoom is about 910px wide. The two columns wrap, so the big teal panel comes first and the Google button or code boxes end up below the fold (the red line). The account menu also gets buried under the panel.</p>
+    <div class="tabs" role="tablist">
+      <button role="tab" data-opt="now">Now</button>
+      <button role="tab" data-opt="a" aria-selected="true">A · Brand strip on top</button>
+      <button role="tab" data-opt="b">B · Form first, panel after</button>
+    </div>
+    <p class="optnote" data-note="now"><b>Today:</b> the full teal panel (about 520px tall), then the form.</p>
+    <p class="optnote" data-note="a"><b>A:</b> under 1060px the panel becomes a short teal strip (logo, college, one line) with the account menu on the right; the form is right below it. Your name and email are no longer repeated (the card in the panel goes; the account menu stays).</p>
+    <p class="optnote" data-note="b"><b>B:</b> the form first, full width; the teal panel moves below it, smaller, as a "how it works" footer.</p>
+    <div class="frame fold" style="width: 900px">
+      <div class="chrome"><i></i><i></i><i></i><span>examlytic · exam code · 900 px</span></div>
+      <div class="screen" style="height: 640px">
+        <div class="opt" data-opt="now">
+          <div class="brand" style="padding: 28px; height: 470px; box-sizing: border-box">
+            <div style="display: flex; justify-content: space-between"><span class="x-logo" style="background: var(--color-white); color: var(--color-primary)">IS</span><span class="acct"><span class="av">SK</span>Shlok</span></div>
+            <h4 style="margin-top: 60px">Itm Skills University</h4><p>Online exams, fair for everyone.</p>
+            <div style="margin-top: 26px; background: rgb(255 255 255 / 0.1); border-radius: 14px; padding: 12px; font-size: 13px">Signed in as Shlok Kadam<br><span style="color: var(--white-75)">shlok@example.com</span></div>
+          </div>
+          <div class="form"><h3>Enter your exam code</h3><p>Step 1 of 5 · Your teacher gave you this code.</p><div class="boxes"><i class="f">P</i><i>H</i><i>Y</i><em>–</em><i></i><i></i><i></i><i></i></div><button class="pbtn">Find my exam</button></div>
+        </div>
+        <div class="opt on" data-opt="a">
+          <div class="brand strip-brand"><span class="x-logo">IS</span><div style="flex: 1"><b style="font-size: 15px">Itm Skills University</b><div style="font-size: 12px; color: var(--white-75)">Online exams, fair for everyone</div></div><span class="acct" style="color: var(--color-black)"><span class="av">SK</span>Shlok</span></div>
+          <div class="form" style="max-width: 460px; margin: 24px auto; border-radius: 18px; border: 1px solid var(--color-gray-100)"><h3>Enter your exam code</h3><p>Step 1 · Your teacher gave you this code.</p><div class="boxes"><i class="f">P</i><i>H</i><i>Y</i><em>–</em><i></i><i></i><i></i><i></i></div><button class="pbtn">Find my exam</button><p style="margin: 14px 0 0; font-size: 12px">Or paste the exam link instead.</p></div>
+        </div>
+        <div class="opt" data-opt="b">
+          <div style="display: flex; justify-content: flex-end; padding: 12px 20px"><span class="acct"><span class="av">SK</span>Shlok</span></div>
+          <div class="form" style="max-width: 460px; margin: 0 auto 20px; border-radius: 18px; border: 1px solid var(--color-gray-100)"><h3>Enter your exam code</h3><p>Step 1 · Your teacher gave you this code.</p><div class="boxes"><i class="f">P</i><i>H</i><i>Y</i><em>–</em><i></i><i></i><i></i><i></i></div><button class="pbtn">Find my exam</button></div>
+          <div class="brand" style="padding: 22px 28px"><h4 style="font-size: 18px">Itm Skills University</h4><p>Code → device check → details → exam. Answers save as you go.</p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== 4. Done page on a phone ===================== -->
+  <section class="sec" data-sec="done">
+    <h2><span class="num">4</span>Done page on a phone (375px)</h2>
+    <p class="why">Each answer has a fixed 104px label column, so long answers become a tall, narrow column. Download PDF and Sign out sit below every answer: with 40 questions the student scrolls past all of them.</p>
+    <div class="tabs" role="tablist">
+      <button role="tab" data-opt="now">Now</button>
+      <button role="tab" data-opt="a" aria-selected="true">A · Bottom action bar</button>
+      <button role="tab" data-opt="b">B · Download card first</button>
+    </div>
+    <p class="optnote" data-note="now"><b>Today:</b> narrow answer text; the download card is at the very end.</p>
+    <p class="optnote" data-note="a"><b>A:</b> labels sit above the text (full width). A slim bar stays at the bottom of the screen: "Download PDF" and "Done". Only on phones.</p>
+    <p class="optnote" data-note="b"><b>B:</b> labels above the text, and the download card moves up, right after the result, before the answers. Nothing sticky.</p>
+    <div class="frame phone">
+      <div class="chrome"><i></i><i></i><i></i><span>375 px</span></div>
+      <div class="screen" style="height: 640px">
+        <div class="d-hero"><span class="pill" style="background: rgb(255 255 255 / 0.15); color: var(--color-white)">Receipt #EX-4F2A</span><h4>Exam submitted</h4><p>Physics · Unit test 3 · 34 of 40 min</p></div>
+        <div class="opt" data-opt="now"><div class="d-body">
+          <div class="ans"><div class="top"><span class="n">1</span>Explain Newton's second law…</div><div class="ln"><small>Your answer</small><span>The rate of change of momentum of a body is proportional to the applied force and takes place in the direction of the force.</span></div><div class="ln"><small>Marks</small><span>4 of 5</span></div></div>
+          <div class="ans"><div class="top"><span class="n b">2</span>Which quantity is a vector?</div><div class="ln"><small>Your answer</small><span>Speed</span></div><div class="ln"><small>Correct answer</small><span>Velocity</span></div></div>
+          <div class="scrollhint">… 38 more answers …</div>
+          <div class="dl"><span class="doc"></span><div><b>Your answers</b>A copy to keep</div><button>Download</button></div>
+        </div></div>
+        <div class="opt on" data-opt="a"><div class="d-body">
+          <div class="ans stack"><div class="top"><span class="n">1</span>Explain Newton's second law…</div><div class="ln"><small>Your answer</small><span>The rate of change of momentum of a body is proportional to the applied force and takes place in the direction of the force.</span></div><div class="ln"><small>Marks</small><span>4 of 5</span></div></div>
+          <div class="ans stack"><div class="top"><span class="n b">2</span>Which quantity is a vector?</div><div class="ln"><small>Your answer</small><span>Speed</span></div><div class="ln"><small>Correct answer</small><span>Velocity</span></div></div>
+          <div class="scrollhint">… 38 more answers …</div>
+        </div>
+        <div class="dock"><button class="pbtn">Download PDF</button><button class="ob">Done</button></div></div>
+        <div class="opt" data-opt="b"><div class="d-body">
+          <div class="dl"><span class="doc"></span><div><b>Your answers</b>A copy to keep</div><button>Download</button></div>
+          <div class="ans stack"><div class="top"><span class="n">1</span>Explain Newton's second law…</div><div class="ln"><small>Your answer</small><span>The rate of change of momentum of a body is proportional to the applied force and takes place in the direction of the force.</span></div><div class="ln"><small>Marks</small><span>4 of 5</span></div></div>
+          <div class="ans stack"><div class="top"><span class="n b">2</span>Which quantity is a vector?</div><div class="ln"><small>Your answer</small><span>Speed</span></div><div class="ln"><small>Correct answer</small><span>Velocity</span></div></div>
+          <div class="scrollhint">… 38 more answers …</div>
+        </div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== 5. Pause card ===================== -->
+  <section class="sec">
+    <h2><span class="num">5</span>Pause card shows the timer (small fix)</h2>
+    <p class="why">The card says "Your timer keeps running" while the timer itself is hidden behind it. Proposed: show the time left on the card; it turns yellow in the last 5 minutes.</p>
+    <div class="frame" style="width: 640px"><div class="pause"><div class="pcard">
+      <span class="ic">⛶</span><h5>Turn fullscreen back on</h5>
+      <div class="clock low">⏱ 04:32 left</div>
+      <p>The exam must stay in fullscreen. The questions are hidden until it's fixed.</p>
+      <button class="btn btn-primary">Back to fullscreen</button>
+    </div></div></div>
+  </section>
+
+  <!-- ===================== 6. Small clean-ups ===================== -->
+  <section class="sec">
+    <h2><span class="num">6</span>Small clean-ups I'd make with it (no mockup needed)</h2>
+    <ul class="list">
+      <li><b>Exam details:</b> say each thing once. "Answers save as you go", "The timer starts when the first question appears" and "One attempt" are each shown twice today. Hide "0 questions" when the count isn't known.</li>
+      <li><b>Step numbers:</b> one wording everywhere ("Step 1 · Exam code", no "of 5"), since the identity step is on for some exams and off for others.</li>
+      <li><b>Device check:</b> the "Not recording" chip gets a still grey dot instead of a blinking green one (green blinking looks like "recording").</li>
+      <li><b>Colours:</b> the white see-through shades on the teal panels become named tokens (the only colours used stay the 12 palette ones).</li>
+      <li><b>Spinner:</b> the small loading spinner stops spinning for people who turned on "reduce motion".</li>
+    </ul>
+  </section>
+</div>
+
+<div class="mockbar">
+  Batch 4 mockup · pick A or B for 1–4
+  <a href="index.html">All screens</a>
+</div>
+
+<script>
+  document.querySelectorAll('.sec[data-sec]').forEach((sec) => {
+    const show = (key) => {
+      sec.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.opt === key)));
+      sec.querySelectorAll('.opt').forEach((o) => o.classList.toggle('on', o.dataset.opt === key));
+      sec.querySelectorAll('.optnote').forEach((n) => { n.style.display = n.dataset.note === key ? '' : 'none'; });
+      sec.querySelectorAll('.float').forEach((f) => { f.style.display = key === 'b' ? 'block' : 'none'; });
+    };
+    sec.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => show(b.dataset.opt)));
+    show('a');
+  });
+  document.querySelectorAll('.js-drawer').forEach((btn) => btn.addEventListener('click', () => {
+    const d = btn.closest('.opt').querySelector('.drawer');
+    d.classList.toggle('open');
+    btn.textContent = d.classList.contains('open') ? 'Hide questions' : 'Show questions';
+  }));
+</script>
+</body>
+</html>

@@ -1,6 +1,50 @@
-import { LuArrowDown, LuArrowUp, LuCheck, LuCopy, LuFileJson, LuLibrary, LuListChecks, LuPenLine, LuPlus, LuSparkles, LuTrash2 } from 'react-icons/lu';
+import { LuArrowDown, LuArrowUp, LuCheck, LuCopy, LuFileJson, LuLibrary, LuListChecks, LuMinus, LuPenLine, LuPlus, LuSparkles, LuTrash2 } from 'react-icons/lu';
 import { IconButton } from '../../components/ui';
-import { LETTERS, questionIssues } from '../../utils/questionFormat';
+import { LETTERS, MARKS_MAX, MARKS_MIN, cleanMarks, questionIssues } from '../../utils/questionFormat';
+
+const QUICK_MARKS = [1, 2, 5, 10];
+
+/** Marks for one question: whole numbers 1-100, a stepper and quick picks. */
+function MarksControl({ value, onChange }) {
+  const n = cleanMarks(value);
+  const step = (d) => onChange(cleanMarks((n ?? MARKS_MIN) + d) ?? MARKS_MIN);
+  return (
+    <div className="v2-marks" role="group" aria-label="Marks for this question">
+      <span className="v2-field__label">Marks</span>
+      <div className="v2-marks__stepper">
+        <button type="button" className="v2-marks__step" onClick={() => step(-1)} disabled={n !== null && n <= MARKS_MIN} aria-label="One mark less">
+          <LuMinus aria-hidden="true" />
+        </button>
+        <input
+          className="v2-marks__input"
+          type="number"
+          inputMode="numeric"
+          min={MARKS_MIN}
+          max={MARKS_MAX}
+          step={1}
+          value={value}
+          aria-label="Marks"
+          onChange={(e) => {
+            const raw = e.target.value;
+            // Whole numbers only; empty while typing (flagged until filled in).
+            onChange(raw === '' ? '' : Math.trunc(Number(raw)));
+          }}
+          onBlur={() => { if (value !== '') onChange(cleanMarks(value) ?? MARKS_MIN); }}
+        />
+        <button type="button" className="v2-marks__step" onClick={() => step(1)} disabled={n !== null && n >= MARKS_MAX} aria-label="One mark more">
+          <LuPlus aria-hidden="true" />
+        </button>
+      </div>
+      <div className="v2-marks__quick">
+        {QUICK_MARKS.map((m) => (
+          <button key={m} type="button" className={`v2-marks__chip${n === m ? ' is-active' : ''}`} aria-pressed={n === m} onClick={() => onChange(m)}>
+            {m}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 function EmptyState({ onAdd, onOpenAi, onOpenJson, onOpenBank }) {
   const options = [
@@ -83,6 +127,8 @@ export default function QuestionEditor({ question, index, total, onChange, onMov
         </div>}
       </div>
 
+      <MarksControl value={question.marks} onChange={(marks) => set({ marks })} />
+
       <label className="v2-field">
         <span className="v2-field__label">Question</span>
         <textarea
@@ -142,18 +188,6 @@ export default function QuestionEditor({ question, index, total, onChange, onMov
           />
         </label>
       )}
-
-      <label className="v2-field v2-field--inline">
-        <span className="v2-field__label">Marks</span>
-        <input
-          className="v2-input v2-qedit__marks"
-          type="number"
-          min={1}
-          max={100}
-          value={question.marks}
-          onChange={(e) => set({ marks: Math.max(0, Number(e.target.value) || 0) })}
-        />
-      </label>
 
       {showIssues && issues.length > 0 && (
         <ul className="v2-qedit__issues" role="alert">

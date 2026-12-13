@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert';
+import { attemptOnOpen } from '../src/services/examRules.js';
 
 describe('Exam Immediate Auto-Submit Prevention Tests', () => {
   it('1. Stale unsubmitted attempt past its duration is marked expired and not auto-submitted with 0 answers', () => {
@@ -112,15 +113,18 @@ describe('Exam Immediate Auto-Submit Prevention Tests', () => {
     assert.strictEqual(autoResult.isAutoSubmit, true);
   });
 
-  // The exam page's decision for an unsubmitted attempt it finds (ExamAttempt.jsx).
+  // The exam page's decision for an unsubmitted attempt it finds: the real
+  // rule from src/services/examRules.js (ExamAttempt.jsx uses it).
   // One attempt per exam (migration 20261212000100, docs/ISSUES.md M0): only
   // admins, tester accounts and a retake an admin allowed get a fresh attempt.
   function decide(attempt, durationSeconds, mayStartAgain) {
-    const elapsed = Math.max(0, Math.floor((Date.now() - new Date(attempt.started_at).getTime()) / 1000));
-    const remaining = durationSeconds - elapsed;
-    if (remaining > 0 && ['in_progress', 'interrupted'].includes(attempt.status)) return { action: 'resume', remaining };
-    if (!mayStartAgain) return { action: 'done', attemptStatus: attempt.status === 'terminated' ? 'terminated' : 'expired' };
-    return { action: 'fresh', remaining: durationSeconds };
+    return attemptOnOpen({
+      status: attempt.status,
+      startMs: new Date(attempt.started_at).getTime(),
+      durationSeconds,
+      now: Date.now(),
+      mayStartAgain,
+    });
   }
   const yesterday = () => new Date(Date.now() - 24 * 3600 * 1000).toISOString();
 

@@ -1,5 +1,6 @@
 import supabase from '../SupabaseClient';
 import { gradeAnswers, isMissingFunctionError } from './grading';
+import { noteServerTime } from './serverClock.js';
 
 /**
  * EXAMLYTIC AUTHORITATIVE LIFECYCLE & STREAMING CONSTANTS
@@ -157,6 +158,7 @@ export const sendStudentHeartbeat = async (attemptId, streamStatus = STREAM_STAT
 
   // Try v2 RPC (returns rich JSONB status)
   try {
+    const sentAt = Date.now();
     const { data: v2Data, error: v2Error } = await supabase
       .rpc('record_student_heartbeat_v2', {
         p_attempt_id: attemptId,
@@ -164,6 +166,8 @@ export const sendStudentHeartbeat = async (attemptId, streamStatus = STREAM_STAT
       });
 
     if (!v2Error && v2Data) {
+      // The server's time: keeps the exam timer on the server's clock.
+      if (v2Data.last_heartbeat_at) noteServerTime(v2Data.last_heartbeat_at, sentAt, Date.now());
       return v2Data;
     }
   } catch {
@@ -236,6 +240,66 @@ export const autoSaveAnswers = async (attemptId, answers) => {
   } catch (err) {
     console.error('[examService] Auto-save exception:', err);
     return null;
+  }
+};
+
+/**
+ * One server save for the answer saver (src/services/answerSync.js).
+ * Returns { ok } on success, { ok: false, fatal: true } when retrying can't
+ * help (attempt closed or submitted, deadline passed, not this student's),
+ * and { ok: false } for anything worth retrying (network, server busy).
+ * Keeps the old direct update only for databases without the RPC.
+ */
+export const saveAnswersOnce = async (attemptId, answers) => {
+  if (!attemptId) return { ok: false, fatal: true };
+  try {
+    const sentAt = Date.now();
+    const { data, error } = await supabase.rpc('save_student_answers_v1', {
+      p_attempt_id: attemptId,
+      p_answers: answers || {},
+    });
+    if (!error) {
+      if (data?.saved_at) noteServerTime(data.saved_at, sentAt, Date.now());
+      return { ok: data?.success !== false };
+    }
+    if (isMissingFunctionError(error)) {
+      const { error: tableError } = await supabase.from('exam_attempts').update({ answers }).eq('id', attemptId);
+      return { ok: !tableError };
+    }
+    const msg = String(error.message || '');
+    const fatal = error.code === 'P0002' || /closed or submitted|deadline has expired|unauthorized|not found/i.test(msg);
+    if (fatal) console.warn('[examService] Answer save refused:', msg);
+    return { ok: false, fatal };
+  } catch {
+    return { ok: false };
+  }
+};
+
+/**
+ * Last-chance save while the page closes or is hidden: a keepalive request
+ * the browser finishes even after the tab is gone. Needs the access token
+ * up front (no await allowed here). Fire-and-forget; the copy on this
+ * computer is sent again on the next visit if this one didn't arrive.
+ */
+export const saveAnswersKeepalive = (attemptId, answers, accessToken) => {
+  const base = import.meta.env.VITE_SUPABASE_URL;
+  if (!attemptId || !accessToken || !base) return false;
+  const body = JSON.stringify({ p_attempt_id: attemptId, p_answers: answers || {} });
+  if (body.length > 60000) return false; // keepalive requests are limited to 64 KB
+  try {
+    fetch(`${base}/rest/v1/rpc/save_student_answers_v1`, {
+      method: 'POST',
+      keepalive: true,
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: import.meta.env.VITE_SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body,
+    }).catch(() => {});
+    return true;
+  } catch {
+    return false;
   }
 };
 

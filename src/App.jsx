@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { Routes, Route, Navigate, useLocation, useParams } from "react-router-dom";
 import { ToastContainer } from "react-toastify";
 import { useAuth } from "./hooks/useAuth";
@@ -17,6 +17,8 @@ import Diagnostics from "./Pages/Diagnostics";
 import Loader from "./Components/common/Loader";
 import AdminV2Routes from "./admin-v2/AdminV2Routes";
 import Landing from "./landing/Landing";
+import DesktopOnly from "./student/pages/DesktopOnly";
+import { RETURN_KEY, unpackReturn } from "./student/pages/returnPath.js";
 
 // Student UI kit gallery (student redesign, Phase 0). Development builds only.
 const StudentUiGallery = import.meta.env.DEV ? lazy(() => import("./student/dev/UiGallery")) : null;
@@ -58,6 +60,21 @@ function V2AdminRedirect() {
   return <Navigate to={`${pathname.replace(/^\/v2\/admin/, "/admin")}${search}${hash}`} replace />;
 }
 
+/**
+ * Signed in, at the home page (where Google sign-in returns) or an unknown
+ * address: back to the exam link they were opening before signing in, if any,
+ * otherwise their start page.
+ */
+function SignedInHome({ role }) {
+  // Read during render (twice in StrictMode), cleared once it has been used.
+  let saved = null;
+  try { saved = unpackReturn(sessionStorage.getItem(RETURN_KEY)); } catch { /* storage off */ }
+  useEffect(() => {
+    try { sessionStorage.removeItem(RETURN_KEY); } catch { /* storage off */ }
+  }, []);
+  return <Navigate to={saved || (role === "admin" ? "/admin" : "/examcode")} replace />;
+}
+
 function App() {
   const { user, role, loading } = useAuth();
 
@@ -69,7 +86,10 @@ function App() {
     <ExamActivityProvider enabled={role === "admin"}>
     <Routes>
       {/* Public / Authentication Route */}
-      <Route path="/login" element={<Login />} />
+      {/* Desktop only (ui-mockups/desktop-only.html): the student check-in
+          pages show "This exam needs a computer" on phones and tablets. Not
+          the done page, the admin or the landing page; never for admins. */}
+      <Route path="/login" element={<DesktopOnly><Login /></DesktopOnly>} />
 
       {/* Public landing page. Preview route while it's being built; `/` switches to it at the end. */}
       <Route path="/landing" element={<Landing />} />
@@ -89,9 +109,11 @@ function App() {
       <Route
         path="/exam/:id"
         element={
-          <ProtectedRoute>
-            <ExamStatusCheck />
-          </ProtectedRoute>
+          <DesktopOnly>
+            <ProtectedRoute>
+              <ExamStatusCheck />
+            </ProtectedRoute>
+          </DesktopOnly>
         }
       >
         <Route index element={<ExamIntro />} />
@@ -102,26 +124,32 @@ function App() {
       <Route
         path="/exam/attempt/:id"
         element={
-          <ProtectedRoute>
-            <ExamAttempt />
-          </ProtectedRoute>
+          <DesktopOnly>
+            <ProtectedRoute>
+              <ExamAttempt />
+            </ProtectedRoute>
+          </DesktopOnly>
         }
       />
 
       <Route
         path="/exam-redirect"
         element={
-          <ProtectedRoute>
-            <ExamRedirect />
-          </ProtectedRoute>
+          <DesktopOnly>
+            <ProtectedRoute>
+              <ExamRedirect />
+            </ProtectedRoute>
+          </DesktopOnly>
         }
       />
       <Route
         path="/exam-redirect/:id"
         element={
-          <ProtectedRoute>
-            <ExamRedirect />
-          </ProtectedRoute>
+          <DesktopOnly>
+            <ProtectedRoute>
+              <ExamRedirect />
+            </ProtectedRoute>
+          </DesktopOnly>
         }
       />
 
@@ -161,17 +189,21 @@ function App() {
       <Route
         path="/examcode"
         element={
-          <ProtectedRoute requiredRole="student">
-            <Examcode />
-          </ProtectedRoute>
+          <DesktopOnly>
+            <ProtectedRoute requiredRole="student">
+              <Examcode />
+            </ProtectedRoute>
+          </DesktopOnly>
         }
       />
       <Route
         path="/diagnostics/:examCode"
         element={
-          <ProtectedRoute requiredRole="student">
-            <Diagnostics />
-          </ProtectedRoute>
+          <DesktopOnly>
+            <ProtectedRoute requiredRole="student">
+              <Diagnostics />
+            </ProtectedRoute>
+          </DesktopOnly>
         }
       />
       <Route path="/exam" element={<Navigate to="/examcode" replace />} />
@@ -181,7 +213,7 @@ function App() {
         path="/"
         element={
           user ? (
-            <Navigate to={role === "admin" ? "/admin" : "/examcode"} replace />
+            <SignedInHome role={role} />
           ) : (
             <Navigate to="/login" replace />
           )
@@ -191,7 +223,7 @@ function App() {
         path="*"
         element={
           user ? (
-            <Navigate to={role === "admin" ? "/admin" : "/examcode"} replace />
+            <SignedInHome role={role} />
           ) : (
             <Navigate to="/login" replace />
           )

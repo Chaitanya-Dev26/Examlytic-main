@@ -1,0 +1,85 @@
+/*
+ * Desktop only (src/student/pages/DesktopOnly.jsx). Approved mockup:
+ * ui-mockups/desktop-only.html, design A ("Teal scene"). Colours only from
+ * theme/tokens.css. Motion: transform and opacity, off for reduced motion.
+ */
+.student.st-do {
+  position: relative;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--color-primary);
+  background-image: radial-gradient(var(--color-white-10) 1px, transparent 1px);
+  background-size: 20px 20px;
+  color: var(--color-white);
+}
+
+/* ---- the teal scene ---- */
+.student .st-do__scene { display: flex; flex-direction: column; padding: 28px 24px 0; flex: 1; min-height: 220px; }
+.student .st-do__brand { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: var(--fw-semibold); animation: st-do-rise 0.5s var(--ease) both; }
+.student .st-do__brand img { height: 32px; width: auto; max-width: 120px; object-fit: contain; border-radius: 9px; background: var(--color-white); padding: 3px; }
+.student .st-do__ini { width: 32px; height: 32px; flex: none; border-radius: 9px; background: var(--color-white); color: var(--color-primary); display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: var(--fw-semibold); }
+.student .st-do__art { flex: 1; display: flex; align-items: center; justify-content: center; padding: 24px 0; }
+.student .st-do__laptop { width: 190px; height: auto; animation: st-do-float 5s ease-in-out infinite; }
+.student .st-do__laptop .frame { fill: var(--color-white-10); stroke: var(--color-white); stroke-width: 3; }
+.student .st-do__laptop .screen { fill: var(--color-white); }
+.student .st-do__laptop .ink { fill: var(--color-primary); }
+.student .st-do__laptop .line { fill: var(--color-gray-200); }
+.student .st-do__laptop .ok { fill: var(--color-success); }
+.student .st-do__laptop .tick { fill: none; stroke: var(--color-white); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.student .st-do__laptop .base { fill: var(--color-white); }
+
+/* ---- the white sheet ---- */
+.student .st-do__sheet {
+  background: var(--color-white);
+  color: var(--color-black);
+  border-radius: 28px 28px 0 0;
+  padding: 28px 22px calc(24px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  animation: st-do-sheet 0.55s var(--ease) both;
+}
+.student .st-do__sheet h1 { margin: 0; font-size: 26px; line-height: 1.15; font-weight: 700; letter-spacing: -0.02em; }
+.student .st-do__lead { margin: 0; font-size: 15px; line-height: 1.5; color: var(--text-secondary); }
+.student .st-do__why { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.student .st-do__why li { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: var(--radius-full); background: var(--color-gray-50); font-size: 13px; }
+.student .st-do__why svg { width: 14px; height: 14px; color: var(--color-primary); }
+.student .st-do__copy {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: 52px; border: 0; border-radius: 14px;
+  background: var(--color-black); color: var(--color-white);
+  font: inherit; font-size: 16px; font-weight: var(--fw-semibold);
+  cursor: pointer;
+  transition: background-color 0.2s var(--ease), transform 0.15s var(--ease);
+}
+.student .st-do__copy:active { transform: scale(0.98); }
+.student .st-do__copy:focus-visible { outline: 3px solid var(--color-primary-20); outline-offset: 2px; }
+.student .st-do__copy.is-done { background: var(--color-success); }
+.student .st-do__copy svg { width: 18px; height: 18px; }
+.student .st-do__hint { margin: -4px 0 0; text-align: center; font-size: 13px; color: var(--text-secondary); }
+.student .st-do__link { display: block; margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: var(--color-gray-50); color: var(--color-black); font-size: 13px; word-break: break-all; user-select: all; -webkit-user-select: all; }
+
+/* ---- tablets in landscape (and wide phones): scene left, sheet right ---- */
+@media (min-width: 700px) {
+  .student.st-do { flex-direction: row; }
+  .student .st-do__scene { padding: 30px 32px; }
+  .student .st-do__laptop { width: 230px; }
+  .student .st-do__sheet { width: min(46%, 460px); margin: 16px 16px 16px 0; border-radius: 24px; justify-content: center; padding: 36px 32px; }
+}
+
+/* ---- a desktop window that's too narrow ---- */
+.student.st-do--small { position: fixed; inset: 0; z-index: 10000; align-items: center; justify-content: center; flex-direction: column; gap: 14px; padding: 24px; text-align: center; }
+.student.st-do--small h1 { margin: 0; font-size: 22px; font-weight: 700; }
+.student.st-do--small p { margin: 0; max-width: 360px; font-size: 14px; color: var(--color-white-75); }
+.student .st-do__meter { width: 260px; max-width: 80%; height: 8px; border-radius: 8px; background: var(--color-white-16); overflow: hidden; }
+.student .st-do__meter i { display: block; height: 100%; background: var(--color-white); border-radius: 8px; transform-origin: left; transition: transform 0.3s var(--ease); }
+.student .st-do__nums { font-size: 12px; color: var(--color-white-75); font-variant-numeric: tabular-nums; }
+
+@keyframes st-do-float { 50% { transform: translateY(-6px); } }
+@keyframes st-do-rise { from { opacity: 0; transform: translateY(8px); } }
+@keyframes st-do-sheet { from { transform: translateY(40px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .student .st-do__laptop, .student .st-do__sheet, .student .st-do__brand { animation: none; }
+}

@@ -106,14 +106,14 @@
 .student .st-idc__view { position: relative; aspect-ratio: 4 / 3; border-radius: var(--radius-xl); overflow: hidden; background: var(--color-black); }
 .student .st-idc__view.is-hidden { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .student .st-idc__view video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); display: block; }
-.student .st-idc__oval { position: absolute; inset: 12% 26% 8%; border-radius: 45% 45% 40% 40%; border: 2px dashed rgb(255 255 255 / 0.6); }
-.student .st-idc__card { position: absolute; right: 8%; bottom: 14%; width: 36%; aspect-ratio: 1.58; border: 2px dashed rgb(255 255 255 / 0.75); border-radius: var(--radius-lg); }
-.student .st-idc__arrow { position: absolute; top: 50%; left: 10%; width: 52px; height: 52px; margin-top: -26px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: rgb(255 255 255 / 0.9); color: var(--color-primary); animation: st-idc-nudge-left 1.4s var(--ease) infinite; }
+.student .st-idc__oval { position: absolute; inset: 12% 26% 8%; border-radius: 45% 45% 40% 40%; border: 2px dashed var(--color-white-60); }
+.student .st-idc__card { position: absolute; right: 8%; bottom: 14%; width: 36%; aspect-ratio: 1.58; border: 2px dashed var(--color-white-75); border-radius: var(--radius-lg); }
+.student .st-idc__arrow { position: absolute; top: 50%; left: 10%; width: 52px; height: 52px; margin-top: -26px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--color-white-85); color: var(--color-primary); animation: st-idc-nudge-left 1.4s var(--ease) infinite; }
 .student .st-idc__arrow.is-right { left: auto; right: 10%; animation-name: st-idc-nudge-right; }
 .student .st-idc__arrow svg { width: 26px; height: 26px; }
 .student .st-idc__ring { position: absolute; top: 50%; left: 50%; width: 120px; height: 120px; margin: -60px 0 0 -60px; transform: rotate(-90deg); }
 .student .st-idc__ring circle { fill: none; stroke-width: 6; }
-.student .st-idc__ring .track { stroke: rgb(255 255 255 / 0.25); }
+.student .st-idc__ring .track { stroke: var(--color-white-25); }
 .student .st-idc__ring .bar { stroke: var(--color-white); stroke-linecap: round; stroke-dasharray: 276; transition: stroke-dashoffset 0.4s linear; }
 .student .st-idc__caption { position: absolute; left: 12px; right: 12px; top: 12px; text-align: center; padding: var(--space-2) var(--space-3); border-radius: var(--radius-full); background: rgb(0 0 0 / 0.55); color: var(--color-white); font-size: 13px; font-weight: var(--fw-medium); backdrop-filter: blur(6px); }
 .student .st-idc__caption:empty { display: none; }

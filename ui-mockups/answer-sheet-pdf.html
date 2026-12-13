@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Answer sheet PDF · Examlytic (mockup)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css">
+<style>
+  /* The PDF is drawn with jsPDF in Helvetica; this mockup uses the same
+     sizes in millimetres so what you see is what the file will look like. */
+  body { background: var(--color-gray-100); }
+  .stage { display: flex; flex-direction: column; align-items: center; gap: 28px; padding: 32px 16px 120px; }
+  .intro { max-width: 210mm; width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .intro h1 { margin: 0; font-size: 20px; font-weight: 600; }
+  .intro p { margin: 4px 0 0; font-size: 13px; color: var(--color-gray-500); }
+
+  .page { position: relative; width: 210mm; height: 297mm; background: var(--color-white); box-shadow: 0 12px 40px rgb(0 0 0 / 0.12); font-family: Helvetica, Arial, sans-serif; color: var(--color-black); overflow: hidden; animation: rise 0.5s var(--ease) both; }
+  .page:nth-child(3) { animation-delay: 0.08s; } .page:nth-child(4) { animation-delay: 0.16s; } .page:nth-child(5) { animation-delay: 0.24s; }
+  .pin { position: absolute; inset: 0; padding: 14mm 15mm 0; display: flex; flex-direction: column; }
+
+  /* ---------- header on every page ---------- */
+  .ph { display: flex; align-items: center; gap: 3.5mm; padding-bottom: 4mm; border-bottom: 0.4mm solid var(--color-primary); }
+  .logo { width: 11mm; height: 11mm; border-radius: 2.5mm; background: var(--color-primary); color: var(--color-white); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 4.2mm; letter-spacing: -0.02em; flex: none; }
+  .inst { flex: 1; min-width: 0; line-height: 1.25; }
+  .inst b { display: block; font-size: 4.6mm; font-weight: 700; color: var(--color-primary); }
+  .inst span { font-size: 2.7mm; color: var(--color-gray-500); }
+  .doc-t { text-align: right; line-height: 1.3; }
+  .doc-t b { display: block; font-size: 3mm; letter-spacing: 0.14em; color: var(--color-gray-500); font-weight: 700; }
+  .doc-t span { font-size: 3.2mm; font-weight: 700; font-family: ui-monospace, Menlo, monospace; }
+  .ph.small { padding-bottom: 3mm; }
+  .ph.small .logo { width: 8mm; height: 8mm; font-size: 3.2mm; border-radius: 2mm; }
+  .ph.small .inst b { font-size: 3.6mm; }
+
+  /* ---------- footer on every page ---------- */
+  .pf { position: absolute; left: 15mm; right: 15mm; bottom: 9mm; display: flex; justify-content: space-between; align-items: center; gap: 6mm; padding-top: 2.5mm; border-top: 0.2mm solid var(--color-gray-100); font-size: 2.6mm; color: var(--color-gray-500); }
+  .pf .pg { font-weight: 700; color: var(--color-black); }
+  .pf .by { display: inline-flex; align-items: center; gap: 1.5mm; }
+  .pf .by i { width: 2.6mm; height: 2.6mm; border-radius: 0.7mm; background: var(--color-primary); }
+
+  /* ---------- page 1 ---------- */
+  .title { margin: 8mm 0 1.5mm; font-size: 7.4mm; font-weight: 700; letter-spacing: -0.01em; line-height: 1.15; }
+  .subt { font-size: 3.3mm; color: var(--color-gray-500); }
+  .tagrow { display: flex; gap: 2mm; margin-top: 3.5mm; }
+  .tag { display: inline-flex; align-items: center; gap: 1.4mm; padding: 1.2mm 2.6mm; border-radius: 10mm; font-size: 2.8mm; font-weight: 700; background: var(--color-gray-50); }
+  .tag.teal { background: rgb(23 78 79 / 0.1); color: var(--color-primary); }
+  .tag.ok { background: rgb(0 166 62 / 0.1); color: var(--color-success); }
+
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; margin-top: 7mm; }
+  .box { border: 0.25mm solid var(--color-gray-100); border-radius: 3mm; padding: 4.5mm 5mm; }
+  .box h3 { margin: 0 0 3.5mm; font-size: 2.7mm; letter-spacing: 0.12em; color: var(--color-gray-500); font-weight: 700; }
+  .kv { display: grid; grid-template-columns: 26mm 1fr; gap: 2.2mm 3mm; font-size: 3.2mm; }
+  .kv span { color: var(--color-gray-500); }
+  .kv b { font-weight: 700; overflow-wrap: anywhere; }
+
+  .result { margin-top: 4mm; border-radius: 3mm; background: var(--color-primary); color: var(--color-white); padding: 6mm; display: grid; grid-template-columns: 34mm 1fr 52mm; gap: 7mm; align-items: center; }
+  .ring { position: relative; width: 34mm; height: 34mm; }
+  .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .ring .tr { fill: none; stroke: rgb(255 255 255 / 0.18); stroke-width: 9; }
+  .ring .vl { fill: none; stroke: var(--color-white); stroke-width: 9; stroke-linecap: round; }
+  .ring .pm { stroke: var(--color-warning); stroke-width: 3; }
+  .ring .c { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
+  .ring .c b { font-size: 9mm; font-weight: 700; }
+  .ring .c span { font-size: 2.5mm; opacity: 0.75; margin-top: 1mm; }
+  .rmid b { display: block; font-size: 5.6mm; font-weight: 700; }
+  .rmid p { margin: 1.5mm 0 3mm; font-size: 3mm; opacity: 0.8; }
+  .verdict { display: inline-flex; padding: 1.3mm 3mm; border-radius: 10mm; font-size: 3mm; font-weight: 700; background: var(--color-white); color: var(--color-success); }
+  .verdict.fail { color: var(--color-black); }
+  .rbars { display: flex; flex-direction: column; gap: 2.4mm; font-size: 2.8mm; }
+  .rbar { display: grid; grid-template-columns: 17mm 1fr 6mm; align-items: center; gap: 2mm; }
+  .rbar span { opacity: 0.8; }
+  .rbar b { text-align: right; }
+  .rbar .t { height: 1.8mm; border-radius: 1mm; background: rgb(255 255 255 / 0.18); overflow: hidden; }
+  .rbar .t i { display: block; height: 100%; border-radius: 1mm; }
+
+  .noresult { margin-top: 4mm; border-radius: 3mm; border: 0.3mm dashed var(--color-gray-200); padding: 6mm; display: flex; gap: 5mm; align-items: center; }
+  .noresult .ic { width: 14mm; height: 14mm; flex: none; border-radius: 3.5mm; background: rgb(23 78 79 / 0.1); color: var(--color-primary); display: flex; align-items: center; justify-content: center; }
+  .noresult .ic svg { width: 7mm; height: 7mm; }
+  .noresult b { font-size: 4.2mm; }
+  .noresult p { margin: 1.2mm 0 0; font-size: 3.1mm; color: var(--color-gray-500); line-height: 1.45; }
+
+  .ov { margin-top: 6mm; }
+  .ov-h { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 3mm; }
+  .ov-h h3 { margin: 0; font-size: 2.7mm; letter-spacing: 0.12em; color: var(--color-gray-500); font-weight: 700; }
+  .legend { display: flex; gap: 4mm; font-size: 2.6mm; color: var(--color-gray-500); }
+  .legend span { display: inline-flex; align-items: center; gap: 1.3mm; }
+  .legend i { width: 2.6mm; height: 2.6mm; border-radius: 0.6mm; }
+  .tiles { display: grid; grid-template-columns: repeat(10, 1fr); gap: 2mm; }
+  .tile { height: 10mm; border-radius: 1.8mm; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 3mm; font-weight: 700; background: var(--color-gray-50); line-height: 1.1; }
+  .tile small { font-size: 2.1mm; font-weight: 400; opacity: 0.8; }
+  .g { background: rgb(0 166 62 / 0.12); color: var(--color-success); }
+  .p { background: rgb(252 200 0 / 0.3); color: var(--color-black); }
+  .b { background: rgb(231 0 11 / 0.1); color: var(--color-danger); }
+  .s { background: var(--color-gray-50); color: var(--color-gray-500); }
+  .n { background: rgb(23 78 79 / 0.1); color: var(--color-primary); }
+
+  .integrity { margin-top: auto; margin-bottom: 20mm; display: grid; grid-template-columns: 1fr 44mm; gap: 5mm; align-items: center; padding: 4.5mm 5mm; border-radius: 3mm; background: var(--color-gray-50); font-size: 2.9mm; line-height: 1.5; color: var(--color-gray-500); }
+  .integrity b { color: var(--color-black); }
+  .stamp { justify-self: end; width: 36mm; height: 36mm; border-radius: 50%; border: 0.5mm solid var(--color-primary); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: var(--color-primary); transform: rotate(-10deg); position: relative; }
+  .stamp::before { content: ''; position: absolute; inset: 1.5mm; border-radius: 50%; border: 0.25mm dashed var(--color-primary); }
+  .stamp b { font-size: 3mm; letter-spacing: 0.1em; }
+  .stamp span { font-size: 2.3mm; margin-top: 0.8mm; color: var(--color-gray-500); }
+  .stamp em { font-style: normal; font-family: ui-monospace, Menlo, monospace; font-size: 2.6mm; margin-top: 1mm; color: var(--color-black); font-weight: 700; }
+
+  /* ---------- question pages ---------- */
+  .sect { display: flex; justify-content: space-between; align-items: baseline; margin: 6mm 0 4mm; }
+  .sect h2 { margin: 0; font-size: 4.6mm; font-weight: 700; }
+  .sect span { font-size: 2.8mm; color: var(--color-gray-500); }
+  .qs { display: flex; flex-direction: column; gap: 4mm; }
+  .q { border: 0.25mm solid var(--color-gray-100); border-radius: 3mm; overflow: hidden; break-inside: avoid; }
+  .qh { display: flex; align-items: center; gap: 3mm; padding: 3mm 4mm; background: var(--color-gray-50); border-bottom: 0.25mm solid var(--color-gray-100); }
+  .qno { width: 7.5mm; height: 7.5mm; border-radius: 1.8mm; display: flex; align-items: center; justify-content: center; font-size: 3.2mm; font-weight: 700; background: var(--color-white); border: 0.25mm solid var(--color-gray-100); flex: none; }
+  .q.g .qno { background: var(--color-success); border-color: var(--color-success); color: var(--color-white); }
+  .q.b .qno { background: var(--color-danger); border-color: var(--color-danger); color: var(--color-white); }
+  .q.p .qno { background: var(--color-warning); border-color: var(--color-warning); color: var(--color-black); }
+  .q.s .qno { background: var(--color-gray-200); border-color: var(--color-gray-200); }
+  .qtype { flex: 1; font-size: 2.7mm; letter-spacing: 0.1em; color: var(--color-gray-500); font-weight: 700; }
+  .qmark { font-size: 3mm; font-weight: 700; padding: 1mm 2.4mm; border-radius: 10mm; background: var(--color-white); border: 0.25mm solid var(--color-gray-100); }
+  .qmark.g { color: var(--color-success); } .qmark.b { color: var(--color-danger); }
+  .qb { padding: 3.5mm 4mm 4mm; display: flex; flex-direction: column; gap: 2.4mm; }
+  .qt { margin: 0 0 0.6mm; font-size: 3.5mm; line-height: 1.45; font-weight: 700; }
+  .opt { display: grid; grid-template-columns: 5.4mm 1fr auto; align-items: center; gap: 2.6mm; padding: 1.7mm 2.6mm; border-radius: 1.8mm; border: 0.25mm solid var(--color-gray-100); font-size: 3.1mm; }
+  .opt .k { width: 5.4mm; height: 5.4mm; border-radius: 1.3mm; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 2.7mm; background: var(--color-gray-50); }
+  .opt .why { font-size: 2.5mm; font-weight: 700; letter-spacing: 0.06em; }
+  .opt.you { border-color: var(--color-primary); background: rgb(23 78 79 / 0.06); }
+  .opt.you .k { background: var(--color-primary); color: var(--color-white); }
+  .opt.you .why { color: var(--color-primary); }
+  .opt.right { border-color: var(--color-success); background: rgb(0 166 62 / 0.08); }
+  .opt.right .k { background: var(--color-success); color: var(--color-white); }
+  .opt.right .why { color: var(--color-success); }
+  .opt.wrong { border-color: var(--color-danger); background: rgb(231 0 11 / 0.06); }
+  .opt.wrong .k { background: var(--color-danger); color: var(--color-white); }
+  .opt.wrong .why { color: var(--color-danger); }
+  .wb { border-radius: 1.8mm; padding: 2.6mm 3mm; font-size: 3.1mm; line-height: 1.5; background: var(--color-gray-50); }
+  .wb small { display: block; font-size: 2.4mm; letter-spacing: 0.1em; font-weight: 700; color: var(--color-gray-500); margin-bottom: 1mm; }
+  .wb.model { background: rgb(23 78 79 / 0.06); }
+  .note { border-left: 0.8mm solid var(--color-primary); padding: 1.8mm 3mm; font-size: 3mm; line-height: 1.45; background: rgb(23 78 79 / 0.06); border-radius: 0 1.8mm 1.8mm 0; }
+  .note b { color: var(--color-primary); }
+  .skipped { font-size: 3mm; color: var(--color-gray-500); font-style: italic; }
+
+  .end { margin-top: 5mm; text-align: center; font-size: 2.8mm; color: var(--color-gray-400); letter-spacing: 0.12em; }
+
+  /* measuring box for pagination (same width as a page's content) */
+  #measure { position: absolute; left: -9999px; top: 0; width: 180mm; }
+
+  @media print {
+    @page { size: A4; margin: 0; }
+    body { background: none; }
+    .stage { padding: 0; gap: 0; }
+    .intro, .mockbar { display: none !important; }
+    .page { box-shadow: none; animation: none; page-break-after: always; }
+  }
+  @media (prefers-reduced-motion: reduce) { .page { animation: none; } }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <div class="intro">
+    <div>
+      <h1>Answer sheet PDF</h1>
+      <p>A4 pages, exactly as the downloaded file. Use the switcher below for each result setting.</p>
+    </div>
+    <button class="btn btn-outline btn-sm" onclick="window.print()">Print / save these pages</button>
+  </div>
+</div>
+<div id="measure" aria-hidden="true"></div>
+
+<div class="mockbar">
+  Results
+  <select data-mock-state aria-label="Results">
+    <option value="shown">Shown · passed</option>
+    <option value="failed">Shown · not passed</option>
+    <option value="later">Released later (not yet)</option>
+    <option value="hidden">Not shown for this exam</option>
+    <option value="nologo">Shown · no logo set in Settings</option>
+  </select>
+  <a href="index.html">All screens</a>
+</div>
+<script src="assets/app.js"></script>
+<script>
+(function () {
+  const INST = 'Northfield College';
+  const EXAM = { title: 'Physics – Motion & Forces Quiz', subject: 'Physics', code: 'PHY-204', total: 40, pass: 50 };
+  const STUDENT = { name: 'Aarav Mehta', email: 'aarav.mehta@northfield.edu', roll: '2024-PHY-031' };
+  const RECEIPT = '#8F3A2C91';
+  const Q = [
+    { t: 'A car moves at a constant 20 m/s for 6 s. How far does it travel?', o: ['3.3 m', '26 m', '120 m', '200 m'], you: 'C', key: 'C', r: 'g', got: 2, max: 2 },
+    { t: 'Which quantity is a vector?', o: ['Speed', 'Mass', 'Velocity', 'Time'], you: 'A', key: 'C', r: 'b', got: 0, max: 2 },
+    { t: 'A 2 kg ball is pushed with a force of 10 N on a smooth floor. What is its acceleration?', o: ['2 m/s²', '5 m/s²', '12 m/s²', '20 m/s²'], you: 'B', key: 'B', r: 'g', got: 2, max: 2 },
+    { w: true, t: 'Explain why a passenger lurches forward when a bus brakes suddenly. Use Newton’s first law in your answer.', you: 'The passenger keeps moving forward because of inertia. The bus slows down, but no force acts on the passenger’s body to slow it at the same moment, so it carries on at the old speed until the seat belt or seat stops it.', model: 'An object keeps its velocity unless an unbalanced force acts (first law). The bus decelerates; the passenger continues forward until a force (belt, seat) acts on them.', note: 'Clear use of inertia. Name the unbalanced force next time for full detail.', r: 'g', got: 4, max: 4 },
+    { t: 'The unit of force is the…', o: ['Joule', 'Watt', 'Newton', 'Pascal'], you: 'C', key: 'C', r: 'g', got: 2, max: 2 },
+    { t: 'A trolley of 6 kg speeds up at 2 m/s². What net force acts on it?', o: ['3 N', '12 N', '8 N', '4 N'], you: null, key: 'B', r: 's', got: 0, max: 2 },
+    { w: true, t: 'Describe what happens to the motion of an object when the forces on it are balanced.', you: 'It keeps moving at the same speed in the same direction, or stays still if it was not moving.', model: 'Balanced forces: no acceleration. The object stays at rest or keeps a constant velocity.', note: 'Good. Add “constant velocity” as the key phrase.', r: 'p', got: 3, max: 4 },
+    { t: 'Which of these is a contact force?', o: ['Friction', 'Gravity', 'Magnetic force', 'Electrostatic force'], you: 'B', key: 'A', r: 'b', got: 0, max: 2 },
+    { t: 'Momentum is the product of…', o: ['mass and acceleration', 'mass and velocity', 'force and time', 'speed and time'], you: 'B', key: 'B', r: 'g', got: 2, max: 2 },
+    { t: 'An object in free fall near Earth speeds up at about…', o: ['1 m/s²', '5 m/s²', '9.8 m/s²', '98 m/s²'], you: 'C', key: 'C', r: 'g', got: 2, max: 2 },
+  ];
+  const LETTERS = 'ABCD';
+  const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  let state = 'shown';
+  const shows = () => state === 'shown' || state === 'failed' || state === 'nologo';
+
+  function header(small, n) {
+    const logo = state === 'nologo'
+      ? '<span class="logo" style="background:none;width:auto;height:auto"><svg width="40" height="40" viewBox="0 0 48 48" style="width:' + (small ? 8 : 11) + 'mm;height:' + (small ? 8 : 11) + 'mm"><path fill="#174E4F" d="M30.11 0C36.37 0 39.51 0 41.9 1.22C44 2.29 45.72 4 46.79 6.11C47.66 7.81 47.91 9.89 47.98 13.2H20.5C18.84 13.2 17.5 14.54 17.5 16.2C17.5 17.86 18.84 19.2 20.5 19.2H48L48 28.8H20.5C18.84 28.8 17.5 30.14 17.5 31.8C17.5 33.46 18.84 34.8 20.5 34.8H47.97C47.9 38.12 47.65 40.2 46.78 41.9C45.71 44 44 45.72 41.89 46.79C39.5 48 36.37 48 30.1 48L17.89 48C11.63 48 8.49 48 6.1 46.78C4 45.71 2.28 44 1.21 41.89C0 39.5 0 36.37 0 30.1L0 17.89C0 11.63 0 8.49 1.22 6.1C2.29 4 4 2.28 6.11 1.21C8.5 0 11.63 0 17.9 0Z"/></svg></span>'
+      : '<span class="logo">NC</span>';
+    return `<div class="ph${small ? ' small' : ''}">${logo}
+      <div class="inst"><b>${state === 'nologo' ? 'Examlytic' : INST}</b><span>${state === 'nologo' ? 'Proctored exams' : 'Powered by Examlytic'}</span></div>
+      <div class="doc-t"><b>${shows() ? 'RESULT &amp; ANSWER SHEET' : 'ANSWER SHEET · STUDENT COPY'}</b><span>${RECEIPT}</span></div></div>`;
+  }
+  function footer(i, total) {
+    return `<div class="pf"><span>${esc(EXAM.title)} · ${STUDENT.name} · ${RECEIPT}</span><span class="by"><i></i>Generated by Examlytic · 13 Dec 2026, 10:44</span><span class="pg">Page ${i} of ${total}</span></div>`;
+  }
+
+  function cover() {
+    const answered = Q.filter((q) => q.you).length;
+    const counts = { g: Q.filter((q) => q.r === 'g' || q.r === 'p').length, b: Q.filter((q) => q.r === 'b').length, s: Q.filter((q) => q.r === 's').length };
+    const failed = state === 'failed';
+    const pct = failed ? 42 : 78, got = failed ? 17 : 31;
+    const C = 2 * Math.PI * 40;
+    const result = shows()
+      ? `<div class="result">
+          <div class="ring"><svg viewBox="0 0 100 100"><circle class="tr" cx="50" cy="50" r="40"/><circle class="vl" cx="50" cy="50" r="40" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - pct / 100)}"/>
+            <line class="pm" x1="${50 + 34 * Math.cos(EXAM.pass / 100 * 2 * Math.PI)}" y1="${50 + 34 * Math.sin(EXAM.pass / 100 * 2 * Math.PI)}" x2="${50 + 46 * Math.cos(EXAM.pass / 100 * 2 * Math.PI)}" y2="${50 + 46 * Math.sin(EXAM.pass / 100 * 2 * Math.PI)}"/></svg>
+            <div class="c"><b>${pct}%</b><span>score</span></div></div>
+          <div class="rmid"><b>${got} of ${EXAM.total} marks</b><p>Pass mark ${EXAM.pass}% · ${failed ? 'needed 3 more marks' : 'passed with 11 marks to spare'}</p><span class="verdict${failed ? ' fail' : ''}">${failed ? 'NOT PASSED' : 'PASSED'}</span></div>
+          <div class="rbars">
+            <div class="rbar"><span>Correct</span><div class="t"><i style="width:${counts.g / Q.length * 100}%;background:var(--color-white)"></i></div><b>${counts.g}</b></div>
+            <div class="rbar"><span>Wrong</span><div class="t"><i style="width:${counts.b / Q.length * 100}%;background:var(--color-warning)"></i></div><b>${counts.b}</b></div>
+            <div class="rbar"><span>Skipped</span><div class="t"><i style="width:${counts.s / Q.length * 100}%;background:rgb(255 255 255 / 0.45)"></i></div><b>${counts.s}</b></div>
+          </div></div>`
+      : `<div class="noresult"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>
+          <div><b>${state === 'later' ? 'Result to be released by your teacher' : 'Scores are not shown for this exam'}</b>
+          <p>${state === 'later' ? 'This copy lists the answers you submitted. Your score and the correct answers appear on the results page once they are released.' : 'This copy lists the answers you submitted. Your teacher will tell you your result.'}</p></div></div>`;
+    const tiles = Q.map((q, i) => {
+      const cls = shows() ? q.r : (q.you ? 'n' : 's');
+      const sub = shows() ? `${q.got}/${q.max}` : (q.you ? 'answered' : 'skipped');
+      return `<div class="tile ${cls}">${i + 1}<small>${sub}</small></div>`;
+    }).join('');
+    const legend = shows()
+      ? '<span><i class="g"></i>Correct</span><span><i class="p"></i>Part marks</span><span><i class="b"></i>Wrong</span><span><i class="s" style="border:0.2mm solid var(--color-gray-200)"></i>Skipped</span>'
+      : '<span><i class="n"></i>Answered</span><span><i class="s" style="border:0.2mm solid var(--color-gray-200)"></i>Skipped</span>';
+    return `<div class="pin">${header(false)}
+      <div class="title">${esc(EXAM.title)}</div>
+      <div class="subt">${EXAM.subject} · Exam code ${EXAM.code} · ${Q.length} questions · ${EXAM.total} marks · 40 minutes</div>
+      <div class="tagrow"><span class="tag ok">✓ Submitted</span><span class="tag teal">Proctored exam</span><span class="tag">${shows() ? 'Results released' : state === 'later' ? 'Results not released yet' : 'Results not shared'}</span></div>
+      <div class="grid2">
+        <div class="box"><h3>STUDENT</h3><div class="kv"><span>Name</span><b>${STUDENT.name}</b><span>Email</span><b>${STUDENT.email}</b><span>Roll number</span><b>${STUDENT.roll}</b></div></div>
+        <div class="box"><h3>SUBMISSION</h3><div class="kv"><span>Receipt</span><b style="font-family:ui-monospace,Menlo,monospace">${RECEIPT}</b><span>Submitted</span><b>Sat 13 Dec 2026, 10:42</b><span>Time used</span><b>34 of 40 min</b><span>Answered</span><b>${answered} of ${Q.length}</b></div></div>
+      </div>
+      ${result}
+      <div class="ov"><div class="ov-h"><h3>QUESTION OVERVIEW</h3><div class="legend">${legend}</div></div><div class="tiles">${tiles}</div></div>
+      <div class="integrity"><div><b>About this document.</b> This is the student’s copy of the answers submitted for this exam. The exam was taken under online proctoring (camera, screen and activity monitoring); your teacher may review the session. Marks can change after a review. Quote the receipt number in any question about this exam.</div>
+        <div class="stamp"><b>SUBMITTED</b><span>${state === 'nologo' ? 'Examlytic' : INST}</span><em>${RECEIPT}</em></div></div>
+    </div>`;
+  }
+
+  function card(q, i) {
+    const show = shows();
+    const cls = show ? q.r : '';
+    const mark = show ? `<span class="qmark ${q.got === q.max ? 'g' : q.got === 0 ? 'b' : ''}">${q.got} / ${q.max} marks</span>` : `<span class="qmark">${q.max} marks</span>`;
+    let body = `<p class="qt">${esc(q.t)}</p>`;
+    if (q.w) {
+      body += q.you ? `<div class="wb"><small>YOUR ANSWER</small>${esc(q.you)}</div>` : '<div class="skipped">Not answered</div>';
+      if (show && q.model) body += `<div class="wb model"><small>MODEL ANSWER</small>${esc(q.model)}</div>`;
+      if (show && q.note) body += `<div class="note"><b>Teacher’s note:</b> ${esc(q.note)}</div>`;
+    } else {
+      body += q.o.map((o, k) => {
+        const L = LETTERS[k], you = q.you === L, key = q.key === L;
+        let c = '', why = '';
+        if (show) {
+          if (you && key) { c = 'right'; why = 'YOUR ANSWER ✓'; }
+          else if (you) { c = 'wrong'; why = 'YOUR ANSWER ✗'; }
+          else if (key) { c = 'right'; why = 'CORRECT ANSWER'; }
+        } else if (you) { c = 'you'; why = 'YOUR ANSWER'; }
+        return `<div class="opt ${c}"><span class="k">${L}</span><span>${esc(o)}</span><span class="why">${why}</span></div>`;
+      }).join('');
+      if (!q.you) body += '<div class="skipped">Not answered</div>';
+    }
+    return `<div class="q ${cls}"><div class="qh"><span class="qno">${i + 1}</span><span class="qtype">${q.w ? 'WRITTEN ANSWER' : 'MULTIPLE CHOICE'}</span>${mark}</div><div class="qb">${body}</div></div>`;
+  }
+
+  // Pack the question cards onto pages the way the real PDF will: a card
+  // never splits; it moves to the next page when it doesn't fit.
+  function render() {
+    const stage = document.getElementById('stage');
+    stage.querySelectorAll('.page').forEach((p) => p.remove());
+    const pages = [cover()];
+    const meas = document.getElementById('measure');
+    const mm = (v) => v * 3.7795;
+    const avail = mm(297 - 14 - 18 - 12 - 22); // page minus top margin, header + section title, footer
+    let cur = [], used = 0;
+    Q.forEach((q, i) => {
+      meas.innerHTML = card(q, i);
+      const h = meas.firstElementChild.getBoundingClientRect().height + mm(4);
+      if (used + h > avail && cur.length) { pages.push(cur); cur = []; used = 0; }
+      cur.push(card(q, i)); used += h;
+    });
+    if (cur.length) pages.push(cur);
+    const total = pages.length;
+    pages.forEach((p, idx) => {
+      const el = document.createElement('div');
+      el.className = 'page';
+      el.innerHTML = idx === 0
+        ? p + footer(1, total)
+        : `<div class="pin">${header(true)}<div class="sect"><h2>${shows() ? 'Answers and marks' : 'Your answers'}</h2><span>${idx === 1 ? (shows() ? 'Your answer, the correct one where different, and marks' : 'Correct answers and marks are not included') : 'continued'}</span></div><div class="qs">${p.join('')}</div>${idx === total - 1 ? '<div class="end">— END OF ANSWER SHEET —</div>' : ''}</div>${footer(idx + 1, total)}`;
+      stage.appendChild(el);
+    });
+  }
+
+  document.addEventListener('mockstate', (e) => { state = e.detail; render(); });
+  state = document.body.dataset.state || 'shown';
+  render();
+})();
+</script>
+</body>
+</html>

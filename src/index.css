@@ -15,6 +15,12 @@
   --danger: #e53e3e;
 }
 
+/* No browser default margin (8px): full-height panels and full-width
+   heroes (sign-in, exam code, exam submitted) reach the window's edges. */
+body {
+  margin: 0;
+}
+
 .spinner {
   font-size: 1.2rem;
   padding: 2rem;

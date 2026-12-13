@@ -1,20 +1,61 @@
 import { useState } from 'react';
-import { LuFileJson, LuGripVertical, LuLibrary, LuListChecks, LuPenLine, LuPlus, LuSparkles } from 'react-icons/lu';
-import { questionIssues } from '../../utils/questionFormat';
+import { LuFileJson, LuGripVertical, LuLibrary, LuListChecks, LuPenLine, LuPlus, LuSlidersHorizontal, LuSparkles } from 'react-icons/lu';
+import { MARKS_MAX, MARKS_MIN, cleanMarks, questionIssues, totalMarks } from '../../utils/questionFormat';
 
-export default function QuestionList({ questions, selectedId, onSelect, onAdd, onReorder, onOpenAi, onOpenJson, onOpenBank, showIssues }) {
+/** "Set marks": marks for every question of a type, and for new ones. */
+function SetMarks({ defaults, counts, onApply, onClose }) {
+  const [mcq, setMcq] = useState(String(defaults.mcq));
+  const [written, setWritten] = useState(String(defaults.written));
+  const ok = cleanMarks(mcq) !== null && cleanMarks(written) !== null
+    && Number.isInteger(Number(mcq)) && Number.isInteger(Number(written));
+  const row = (label, value, setValue, count) => (
+    <label className="v2-setmarks__row">
+      <span>{label}<small>{count} in this exam</small></span>
+      <input className="v2-input" type="number" inputMode="numeric" min={MARKS_MIN} max={MARKS_MAX} step={1} value={value} onChange={(e) => setValue(e.target.value)} />
+      <em>marks each</em>
+    </label>
+  );
+  return (
+    <div className="v2-setmarks" role="group" aria-label="Set marks">
+      {row('Multiple choice', mcq, setMcq, counts.mcq)}
+      {row('Written', written, setWritten, counts.written)}
+      <p className="v2-setmarks__note">Whole numbers from {MARKS_MIN} to {MARKS_MAX}. New questions you add, generate or import start with these.</p>
+      <div className="v2-setmarks__actions">
+        <button type="button" className="v2-qlist__tool" onClick={onClose}>Cancel</button>
+        <button type="button" className="v2-qlist__addbtn" disabled={!ok} onClick={() => onApply({ mcq: cleanMarks(mcq), written: cleanMarks(written) })}>Apply to all</button>
+      </div>
+    </div>
+  );
+}
+
+export default function QuestionList({ questions, selectedId, onSelect, onAdd, onReorder, onOpenAi, onOpenJson, onOpenBank, showIssues, markDefaults, onSetMarks }) {
   const [dragId, setDragId] = useState(null);
   const [overId, setOverId] = useState(null);
-  const totalMarks = questions.reduce((s, q) => s + (Number(q.marks) || 0), 0);
+  const [setMarksOpen, setSetMarksOpen] = useState(false);
+  const total = totalMarks(questions);
+  const counts = { mcq: questions.filter((q) => q.type === 'mcq').length, written: questions.filter((q) => q.type !== 'mcq').length };
 
   return (
     <nav className="v2-qlist" aria-label="Questions">
       <div className="v2-qlist__head">
         <span className="v2-side-title">Questions</span>
         <span className="v2-side-meta">
-          {questions.length} · {totalMarks} marks
+          {questions.length} · {total} marks
         </span>
       </div>
+      {onSetMarks && (
+        <button type="button" className={`v2-qlist__setmarks${setMarksOpen ? ' is-open' : ''}`} aria-expanded={setMarksOpen} onClick={() => setSetMarksOpen((v) => !v)}>
+          <LuSlidersHorizontal aria-hidden="true" /> Set marks
+        </button>
+      )}
+      {setMarksOpen && (
+        <SetMarks
+          defaults={markDefaults}
+          counts={counts}
+          onClose={() => setSetMarksOpen(false)}
+          onApply={(d) => { onSetMarks(d); setSetMarksOpen(false); }}
+        />
+      )}
 
       <ol className="v2-qlist__items">
         {questions.map((q, i) => {
@@ -55,6 +96,9 @@ export default function QuestionList({ questions, selectedId, onSelect, onAdd, o
                 <span className="v2-qlist__num">{i + 1}</span>
                 <span className="v2-qlist__text">{q.text.trim() || <em>Untitled question</em>}</span>
                 <span className="v2-qlist__meta">
+                  <span className={`v2-qlist__marks${q.marksUnset ? ' is-unset' : ''}`} title={q.marksUnset ? 'No marks saved: counted as 1' : undefined}>
+                    {cleanMarks(q.marks) ?? '–'} {cleanMarks(q.marks) === 1 ? 'mark' : 'marks'}
+                  </span>
                   <Icon aria-label={q.type === 'mcq' ? 'Multiple choice' : 'Written'} />
                   {incomplete ? <span className="v2-qlist__dot" aria-label="Incomplete" /> : null}
                 </span>

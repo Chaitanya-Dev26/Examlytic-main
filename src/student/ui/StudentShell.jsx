@@ -79,7 +79,7 @@ export function AccountMenu() {
 
   if (!user) return null;
   return (
-    <div className="st-account" ref={rootRef}>
+    <div className={`st-account${open ? ' is-open' : ''}`} ref={rootRef}>
       <button
         ref={buttonRef}
         type="button"
@@ -92,17 +92,14 @@ export function AccountMenu() {
         <span className="st-avatar" aria-hidden="true">
           {avatar ? <img src={avatar} alt="" referrerPolicy="no-referrer" /> : initials(name)}
         </span>
-        <span className="st-account__name">{name}</span>
+        <span className="st-account__name" title={name}>{name}</span>
         <LuChevronDown aria-hidden="true" />
         <span className="st-sr-only">Account menu</span>
       </button>
       {open && (
         <div className="st-account__menu" id={menuId} role="menu">
-          <div className="st-account__who">
-            <strong className="st-body-2">{name}</strong>
-            {user.email && <span className="st-account__email">{user.email}</span>}
-          </div>
-          <button type="button" role="menuitem" className="st-menu-item" onClick={handleSignOut} autoFocus>
+          {user.email && <span className="st-account__email" title={user.email}>{user.email}</span>}
+          <button type="button" role="menuitem" className="st-menu-item st-menu-item--danger" onClick={handleSignOut} autoFocus>
             <LuLogOut aria-hidden="true" />
             Sign out
           </button>

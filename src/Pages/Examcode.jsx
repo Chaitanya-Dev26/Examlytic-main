@@ -5,11 +5,11 @@ import supabase from "../SupabaseClient";
 import { isMissingFunctionError } from "../services/grading";
 import { fetchMyExamResult } from "../services/examService";
 import { doneRoute, findTakenAttempt } from "../services/attemptAccess";
-import { useAuth } from "../hooks/useAuth";
-import { AccountMenu, Banner, Button, displayName, initials } from "../student/ui";
+import { AccountMenu, Banner, Button } from "../student/ui";
 import { PanelBrand, PanelRings } from "../student/pages/BrandPanel";
-import { CODE_LENGTH, codeToSubmit, formatCode, looksLikeLink } from "../student/pages/examCodeInput.js";
+import { CODE_LENGTH, codeToSubmit, formatCode, looksLikeLink, nextCodeValue } from "../student/pages/examCodeInput.js";
 import { takenCard } from "../student/pages/takenCard.js";
+import { releaseScreenShare } from "../services/proctoring/screenShare.js";
 import "../student/theme/index.css";
 import "../student/pages/examcode.css";
 
@@ -34,7 +34,6 @@ const NEEDS = [
 function Examcode() {
     const location = useLocation();
     const navigate = useNavigate();
-    const { user, profile, signOut } = useAuth();
     const inputRef = useRef(null);
     const formRef = useRef(null);
 
@@ -44,6 +43,10 @@ function Examcode() {
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState('');
     const [limited, setLimited] = useState('');
+
+    // Back at step 1: stop a screen share kept from a device check (e.g. the
+    // exam check failed and sent the student here).
+    useEffect(() => { releaseScreenShare(); }, []);
     const [found, setFound] = useState(null);     // { title } while moving on
     // Already used their one attempt: { examId, taken, card }. No device check, straight to the result.
     const [taken, setTaken] = useState(null);
@@ -80,7 +83,7 @@ function Examcode() {
             return;
         }
         setLink('');
-        setValue(formatCode(text).value);
+        setValue((prev) => nextCodeValue(prev, text).value);
     };
 
     const clearLink = () => {
@@ -93,6 +96,7 @@ function Examcode() {
         e.preventDefault();
         if (isLoading || found || taken) return;
         setError('');
+        setLimited('');
         const { code: compact, error: inputError } = codeToSubmit({ value, link });
         if (inputError) {
             fail(inputError);
@@ -167,11 +171,6 @@ function Examcode() {
         }
     };
 
-    const handleSwitch = async () => {
-        await signOut();
-        navigate('/login', { replace: true });
-    };
-
     const { chars } = formatCode(value);
     const otpClass = [
         'st-otp',
@@ -179,7 +178,6 @@ function Examcode() {
         error && 'is-invalid',
         (found || taken) && 'is-ok',
     ].filter(Boolean).join(' ');
-    const name = displayName(profile, user);
 
     return (
         <div className="student st-code">
@@ -217,16 +215,6 @@ function Examcode() {
                     </div>
                 </div>
 
-                {user && (
-                    <div className="st-code__who st-in d6">
-                        <span className="st-avatar" aria-hidden="true">{initials(name)}</span>
-                        <span className="st-code__who-text">
-                            <b>{name}</b>
-                            <span>{user.email}</span>
-                        </span>
-                        <button type="button" className="st-code__switch" onClick={handleSwitch}>Switch account</button>
-                    </div>
-                )}
             </aside>
 
             <main className="st-code__side">
@@ -237,14 +225,14 @@ function Examcode() {
                 <div className="st-code__main">
                     <div className="st-code__entry">
                         <div className="st-code__head st-in d1">
-                            <span className="st-code__step">Step 1 of 5</span>
+                            <span className="st-code__step">Step 1 · Exam code</span>
                             <h1>Enter your exam code</h1>
                             <p>Your teacher shares it before the exam. It looks like <b>PHY-7K2Q</b>.</p>
                         </div>
 
                         {linkProblem && (
                             <Banner tone="warning" title="That exam link didn't work.">
-                                {linkProblem} Enter the code instead.
+                                {/[.!?]$/.test(linkProblem.trim()) ? linkProblem.trim() : `${linkProblem.trim()}.`} Enter the code instead.
                             </Banner>
                         )}
                         {limited && (

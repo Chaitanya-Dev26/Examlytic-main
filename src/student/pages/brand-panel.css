@@ -4,7 +4,7 @@
   overflow: hidden;
   color: var(--color-white);
   background-color: var(--color-primary);
-  background-image: radial-gradient(rgb(255 255 255 / 0.09) 1px, transparent 1px);
+  background-image: radial-gradient(var(--color-white-08) 1px, transparent 1px);
   background-size: 22px 22px;
   display: flex;
   flex-direction: column;
@@ -18,7 +18,7 @@
 .student .st-panel__brand { display: flex; align-items: center; gap: var(--space-3); }
 .student .st-panel__brand img { height: 36px; width: auto; max-width: 140px; object-fit: contain; border-radius: var(--radius-md); background: var(--color-white); padding: 4px; }
 .student .st-panel__brand-name { display: block; font-size: var(--fs-h3); font-weight: var(--fw-semibold); }
-.student .st-panel__brand-by { display: block; font-size: var(--fs-body-3); color: rgb(255 255 255 / 0.75); }
+.student .st-panel__brand-by { display: block; font-size: var(--fs-body-3); color: var(--color-white-75); }
 
 /* Entrance: items rise in turn (add .st-in and .d1–.d6) */
 .student .st-in { animation: st-panel-rise 0.6s var(--ease) both; }
