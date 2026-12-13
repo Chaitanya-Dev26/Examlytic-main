@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>First photo · 3 designs · Examlytic (mockup)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css">
+<style>
+  body { margin: 0; background: var(--color-gray-50); font-family: 'Inter Tight', system-ui, sans-serif; color: var(--color-black); }
+  button { font: inherit; }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 32px 20px 140px; }
+  .intro h1 { margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.01em; }
+  .intro p { margin: 6px 0 0; color: var(--color-gray-500); max-width: 820px; }
+
+  .picker { display: flex; gap: 10px; margin: 22px 0 6px; flex-wrap: wrap; }
+  .picker button { display: flex; align-items: center; gap: 10px; padding: 10px 16px 10px 10px; border-radius: 14px; border: 1px solid var(--color-gray-100); background: var(--color-white); cursor: pointer; text-align: left; transition: border-color 0.2s var(--ease), box-shadow 0.2s var(--ease); }
+  .picker b { display: block; font-size: 14px; }
+  .picker small { display: block; font-size: 12px; color: var(--color-gray-500); }
+  .picker .tag { width: 30px; height: 30px; border-radius: 9px; background: var(--color-gray-50); display: inline-flex; align-items: center; justify-content: center; font-weight: 700; }
+  .picker button[aria-pressed='true'] { border-color: var(--color-primary); box-shadow: 0 0 0 3px var(--primary-10); }
+  .picker button[aria-pressed='true'] .tag { background: var(--color-primary); color: var(--color-white); }
+  .desc { font-size: 14px; color: var(--color-gray-500); max-width: 860px; margin: 8px 0 18px; }
+  .desc b { color: var(--color-black); }
+
+  .steps { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+  .steps button { height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--color-gray-200); background: var(--color-white); font-size: 13px; cursor: pointer; }
+  .steps button[aria-pressed='true'] { background: var(--color-black); border-color: var(--color-black); color: var(--color-white); }
+  .steps .sep { width: 1px; background: var(--color-gray-200); margin: 4px 4px; }
+
+  /* browser frame */
+  .frame { border-radius: 14px; overflow: hidden; border: 1px solid var(--color-gray-200); box-shadow: var(--shadow-lg); background: var(--color-white); }
+  .chrome { height: 34px; display: flex; align-items: center; gap: 6px; padding: 0 14px; background: var(--color-gray-50); border-bottom: 1px solid var(--color-gray-100); font-size: 12px; color: var(--color-gray-400); }
+  .chrome i { width: 10px; height: 10px; border-radius: 50%; background: var(--color-gray-200); }
+  .chrome span { margin-left: 10px; padding: 3px 12px; border-radius: 999px; background: var(--color-white); border: 1px solid var(--color-gray-100); }
+  .stage { height: 640px; position: relative; overflow: hidden; }
+  .stage > * { animation: fade 0.3s var(--ease) both; }
+  @keyframes fade { from { opacity: 0; transform: translateY(6px); } }
+  @keyframes turn { 0%, 15% { transform: translateX(0) rotateY(0); } 50%, 70% { transform: translateX(-10px) rotateY(28deg); } 100% { transform: translateX(0) rotateY(0); } }
+  @keyframes scan { from { transform: translateY(-100%); } to { transform: translateY(100%); } }
+  @keyframes pop { from { transform: scale(0.6); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+  /* shared pieces */
+  .lg { width: 32px; height: 32px; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 12px; flex: none; }
+  .btn { height: 46px; padding: 0 20px; border-radius: 12px; border: 0; background: var(--color-primary); color: var(--color-white); font-weight: 600; font-size: 15px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: opacity 0.2s var(--ease), transform 0.15s var(--ease); }
+  .btn:active { transform: scale(0.98); }
+  .btn[disabled] { opacity: 0.4; cursor: not-allowed; }
+  .btn.ghost { background: transparent; color: var(--color-black); border: 1px solid var(--color-gray-200); }
+  .btn.dark { background: var(--color-black); }
+  .btn.light { background: var(--color-white); color: var(--color-black); }
+  .btn.link { background: none; color: var(--color-gray-500); padding: 0 8px; font-weight: 500; }
+  .kick { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-primary); }
+  .h { margin: 8px 0 0; font-size: 28px; line-height: 1.15; font-weight: 700; letter-spacing: -0.02em; }
+  .lead { margin: 10px 0 0; color: var(--color-gray-500); font-size: 15px; line-height: 1.55; }
+  .list { list-style: none; margin: 20px 0 0; padding: 0; display: grid; gap: 10px; }
+  .list li { display: flex; gap: 12px; align-items: flex-start; font-size: 14px; line-height: 1.45; }
+  .list .ic { width: 30px; height: 30px; border-radius: 9px; background: var(--primary-10); color: var(--color-primary); display: inline-flex; align-items: center; justify-content: center; flex: none; font-size: 14px; }
+  .list small { display: block; color: var(--color-gray-500); font-size: 13px; }
+  .agree { display: flex; gap: 10px; align-items: flex-start; margin-top: 20px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--color-gray-200); font-size: 13px; cursor: pointer; line-height: 1.45; }
+  .agree input { width: 18px; height: 18px; accent-color: var(--color-primary); margin: 1px 0 0; flex: none; }
+  .row { display: flex; gap: 10px; align-items: center; margin-top: 22px; flex-wrap: wrap; }
+  .fine { font-size: 12px; color: var(--color-gray-500); margin-top: 12px; }
+
+  /* the camera (a drawing: no real photos in mockups) */
+  .cam { position: relative; border-radius: 20px; overflow: hidden; background: #22303a; aspect-ratio: 4 / 3; }
+  .cam svg.person { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .cam .person .head { transform-origin: 50% 40%; transform-box: fill-box; }
+  .cam.turning .person .head { animation: turn 2.6s var(--ease) infinite; }
+  .cam .oval { position: absolute; left: 50%; top: 44%; width: 40%; height: 64%; transform: translate(-50%, -50%); border-radius: 50%; border: 3px solid rgb(255 255 255 / 0.85); box-shadow: 0 0 0 999px rgb(0 0 0 / 0.38); transition: border-color 0.3s var(--ease); }
+  .cam .oval.ok { border-color: var(--color-success); }
+  .cam .scanline { position: absolute; inset: 0; overflow: hidden; border-radius: 50%; }
+  .cam .scanline::after { content: ''; position: absolute; left: 0; right: 0; height: 40%; background: linear-gradient(transparent, rgb(255 255 255 / 0.18), transparent); animation: scan 1.8s linear infinite; }
+  .cam .tip { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); white-space: nowrap; padding: 7px 14px; border-radius: 999px; background: rgb(0 0 0 / 0.6); color: var(--color-white); font-size: 13px; font-weight: 500; display: inline-flex; gap: 8px; align-items: center; }
+  .cam .tip i { width: 8px; height: 8px; border-radius: 50%; background: var(--color-success); }
+  .cam .tip.warn i { background: var(--color-warning); }
+  .cam .card { position: absolute; right: 12%; top: 46%; width: 24%; aspect-ratio: 1.58; border-radius: 8px; border: 2.5px dashed rgb(255 255 255 / 0.85); }
+  .cam .card::after { content: 'ID card'; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: var(--color-white); font-size: 12px; font-weight: 600; }
+  .cam .arrow { position: absolute; top: 40%; left: 10%; font-size: 40px; color: var(--color-white); opacity: 0.9; }
+  .checks { display: grid; gap: 6px; margin-top: 16px; }
+  .checks div { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+  .checks b { width: 20px; height: 20px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; background: var(--success-10); color: var(--color-success); }
+  .checks .w b { background: var(--warning-15); color: var(--color-warning); }
+  .turnbar { height: 6px; border-radius: 6px; background: var(--color-gray-100); overflow: hidden; margin-top: 16px; }
+  .turnbar i { display: block; height: 100%; width: 62%; background: var(--color-primary); border-radius: 6px; }
+  .pics { display: grid; grid-template-columns: 1.4fr 1fr; gap: 12px; }
+  .pics .cam { aspect-ratio: 1; }
+  .pics .cap { font-size: 12px; color: var(--color-gray-500); margin-top: 6px; }
+  .pics .cam .ccard { position: absolute; inset: 22% 14%; border-radius: 10px; background: var(--color-white); display: grid; grid-template-columns: 34% 1fr; gap: 8%; padding: 8%; }
+  .pics .cam .ccard span { border-radius: 6px; background: var(--color-gray-200); }
+  .pics .cam .ccard div { display: grid; gap: 8px; align-content: start; }
+  .pics .cam .ccard div i { height: 7px; border-radius: 4px; background: var(--color-gray-200); }
+  .pics .cam .ccard div i:first-child { background: var(--color-primary); width: 70%; }
+  .bigtick { width: 84px; height: 84px; border-radius: 50%; background: var(--success-10); color: var(--color-success); display: inline-flex; align-items: center; justify-content: center; font-size: 40px; animation: pop 0.45s var(--ease) both; }
+  .bigwarn { width: 84px; height: 84px; border-radius: 50%; background: var(--warning-15); color: var(--color-warning); display: inline-flex; align-items: center; justify-content: center; font-size: 36px; }
+
+  /* =============== A · Split (like sign-in) =============== */
+  .A { display: grid; grid-template-columns: 340px 1fr; height: 100%; }
+  .A .side { background: var(--color-primary); color: var(--color-white); padding: 30px 28px; display: flex; flex-direction: column; position: relative; overflow: hidden; }
+  .A .side::after { content: ''; position: absolute; right: -90px; bottom: -110px; width: 280px; height: 280px; border-radius: 50%; border: 1px solid rgb(255 255 255 / 0.16); box-shadow: 0 0 0 40px rgb(255 255 255 / 0.03); }
+  .A .brand { display: flex; gap: 10px; align-items: center; font-size: 14px; font-weight: 600; }
+  .A .brand .lg { background: var(--color-white); color: var(--color-primary); }
+  .A .side h3 { margin: 44px 0 6px; font-size: 22px; font-weight: 700; }
+  .A .side p { margin: 0; color: var(--white-75); font-size: 13px; line-height: 1.5; }
+  .A ol { list-style: none; margin: 26px 0 0; padding: 0; display: grid; gap: 4px; }
+  .A ol li { display: flex; gap: 12px; align-items: center; padding: 9px 10px; border-radius: 10px; font-size: 14px; color: var(--white-75); }
+  .A ol li b { width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid rgb(255 255 255 / 0.4); display: inline-flex; align-items: center; justify-content: center; font-size: 11px; }
+  .A ol li.on { background: rgb(255 255 255 / 0.12); color: var(--color-white); font-weight: 600; }
+  .A ol li.on b { background: var(--color-white); color: var(--color-primary); border-color: var(--color-white); }
+  .A ol li.done b { background: rgb(255 255 255 / 0.2); border-color: transparent; }
+  .A ol li small { margin-left: auto; font-size: 11px; opacity: 0.7; font-weight: 400; }
+  .A .side .foot { margin-top: auto; font-size: 12px; color: var(--white-75); position: relative; z-index: 1; }
+  .A .main { padding: 44px 56px; display: flex; flex-direction: column; justify-content: center; overflow: auto; }
+  .A .two { display: grid; grid-template-columns: 1.25fr 1fr; gap: 36px; align-items: center; }
+  .A .main.center { align-items: center; text-align: center; }
+
+  /* =============== B · Centred card =============== */
+  .B { height: 100%; background: var(--color-gray-50); display: flex; flex-direction: column; }
+  .B .top { height: 64px; flex: none; display: flex; align-items: center; gap: 10px; padding: 0 28px; background: var(--color-white); border-bottom: 1px solid var(--color-gray-100); font-size: 14px; font-weight: 600; }
+  .B .top .lg { background: var(--color-primary); color: var(--color-white); }
+  .B .bar { margin-left: auto; display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--color-gray-500); font-weight: 500; }
+  .B .bar i { width: 28px; height: 5px; border-radius: 4px; background: var(--color-gray-200); }
+  .B .bar i.on { background: var(--color-primary); }
+  .B .body { flex: 1; display: flex; align-items: center; justify-content: center; padding: 24px; }
+  .B .card { background: var(--color-white); border-radius: 22px; box-shadow: var(--shadow-md); border: 1px solid var(--color-gray-100); width: 100%; max-width: 560px; padding: 34px 36px; }
+  .B .card.wide { max-width: 900px; display: grid; grid-template-columns: 1.2fr 1fr; gap: 30px; align-items: center; }
+  .B .card.center { text-align: center; }
+  .B .card .h { font-size: 26px; }
+
+  /* =============== C · Camera stage =============== */
+  .C { height: 100%; background: var(--color-black); color: var(--color-white); display: flex; flex-direction: column; position: relative; }
+  .C .top { display: flex; align-items: center; gap: 10px; padding: 18px 26px; font-size: 13px; color: var(--color-gray-400); }
+  .C .top .lg { width: 26px; height: 26px; font-size: 10px; background: var(--color-white); color: var(--color-black); }
+  .C .dots { margin-left: auto; display: flex; gap: 6px; }
+  .C .dots i { width: 7px; height: 7px; border-radius: 50%; background: rgb(255 255 255 / 0.25); }
+  .C .dots i.on { background: var(--color-white); width: 22px; border-radius: 4px; }
+  .C .center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 24px 24px; }
+  .C .center .lead { color: var(--color-gray-400); max-width: 460px; }
+  .C .center .h { font-size: 30px; }
+  .C .bigcam { width: 560px; max-width: 70%; }
+  .C .bigcam .cam { border-radius: 28px; }
+  .C .sheet { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); width: min(560px, 86%); background: rgb(255 255 255 / 0.08); backdrop-filter: blur(14px); border: 1px solid rgb(255 255 255 / 0.12); border-radius: 20px; padding: 16px 18px; display: flex; gap: 14px; align-items: center; text-align: left; }
+  .C .sheet b { display: block; font-size: 16px; }
+  .C .sheet span { color: var(--color-gray-400); font-size: 13px; }
+  .C .sheet .btn { margin-left: auto; }
+  .C .list li { color: var(--color-white); text-align: left; }
+  .C .list .ic { background: rgb(255 255 255 / 0.1); color: var(--color-white); }
+  .C .list small { color: var(--color-gray-400); }
+  .C .agree { border-color: rgb(255 255 255 / 0.2); text-align: left; }
+  .C .fine { color: var(--color-gray-400); }
+  .C .btn.ghost { color: var(--color-white); border-color: rgb(255 255 255 / 0.3); }
+  .C .btn.link { color: var(--color-gray-400); }
+
+  /* admin */
+  .admin { margin-top: 40px; }
+  .admin h2 { margin: 0; font-size: 20px; font-weight: 600; }
+  .admin > p { margin: 6px 0 14px; color: var(--color-gray-500); font-size: 14px; max-width: 820px; }
+  table { border-collapse: separate; border-spacing: 0; width: 100%; max-width: 960px; background: var(--color-white); border: 1px solid var(--color-gray-100); border-radius: 14px; overflow: hidden; font-size: 14px; }
+  th, td { padding: 12px 14px; text-align: left; border-bottom: 1px solid var(--color-gray-50); vertical-align: middle; }
+  th { background: var(--color-gray-50); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--color-gray-500); }
+  tr:last-child td { border-bottom: 0; }
+  .thumb { width: 38px; height: 38px; border-radius: 10px; background: #22303a; display: inline-block; vertical-align: middle; position: relative; overflow: hidden; }
+  .thumb::after { content: ''; position: absolute; left: 30%; top: 18%; width: 40%; height: 44%; border-radius: 50%; background: #c99a7a; }
+  .thumb.none { background: var(--color-gray-100); }
+  .thumb.none::after { display: none; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 500; }
+  .pill.p { background: var(--primary-10); color: var(--color-primary); }
+  .pill.g { background: var(--color-gray-50); color: var(--color-gray-500); }
+  .pill.w { background: var(--warning-15); color: var(--color-black); }
+  .act { background: none; border: 1px solid var(--color-gray-200); border-radius: 8px; height: 32px; padding: 0 12px; font-size: 13px; cursor: pointer; }
+  .rules { margin-top: 32px; background: var(--color-white); border: 1px solid var(--color-gray-100); border-radius: 16px; padding: 18px 22px; max-width: 960px; font-size: 14px; color: var(--color-gray-500); }
+  .rules b { color: var(--color-black); }
+  .rules ul { margin: 8px 0 0; padding-left: 18px; }
+  .rules li { margin: 5px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="intro">
+    <h1>First photo: 3 designs</h1>
+    <p>A student with no reference photo sees this once after signing in, before the exam code page. Pick a design (A, B or C), then click through the steps. Same steps and words in all three; only the look differs.</p>
+  </div>
+
+  <div class="picker" role="group" aria-label="Design">
+    <button type="button" data-pick="A" aria-pressed="true"><span class="tag">A</span><span><b>Split, like sign-in</b><small>Teal side panel with the steps</small></span></button>
+    <button type="button" data-pick="B" aria-pressed="false"><span class="tag">B</span><span><b>Centred card</b><small>Light page, one card, progress bar</small></span></button>
+    <button type="button" data-pick="C" aria-pressed="false"><span class="tag">C</span><span><b>Camera stage</b><small>Dark, big camera, like phone face setup</small></span></button>
+  </div>
+  <p class="desc" id="desc"></p>
+
+  <div class="steps" role="group" aria-label="Step">
+    <button type="button" data-step="why">1 · Why</button>
+    <button type="button" data-step="photo">2 · Photo</button>
+    <button type="button" data-step="turn">3 · Head turn</button>
+    <button type="button" data-step="card">4 · ID card</button>
+    <button type="button" data-step="review">5 · Review</button>
+    <button type="button" data-step="done">6 · Done</button>
+    <span class="sep"></span>
+    <button type="button" data-step="down">If the photo check is down</button>
+  </div>
+
+  <div class="frame">
+    <div class="chrome"><i></i><i></i><i></i><span>examlytic.app/welcome/photo</span></div>
+    <div class="stage" id="stage"></div>
+  </div>
+
+  <section class="admin">
+    <h2>Admin · Students → Face photos</h2>
+    <p>Where each photo came from, and "Ask again" (the existing delete face data) so the student takes a new one at their next sign-in.</p>
+    <table>
+      <thead><tr><th>Student</th><th>Roll no.</th><th>Photo</th><th>Where it came from</th><th></th></tr></thead>
+      <tbody>
+        <tr><td>Aarav Mehta</td><td>ISU-23-014</td><td><span class="thumb"></span></td><td><span class="pill p">Taken by the student · 14 Dec 2026</span> <span class="pill g">ID card added</span></td><td><button type="button" class="act">Ask again</button></td></tr>
+        <tr><td>Diya Nair</td><td>ISU-23-027</td><td><span class="thumb"></span></td><td><span class="pill g">Uploaded by an admin · 2 Dec 2026</span></td><td><button type="button" class="act">Replace</button></td></tr>
+        <tr><td>Kabir Shah</td><td>ISU-23-031</td><td><span class="thumb"></span></td><td><span class="pill p">Taken by the student · 13 Dec 2026</span> <span class="pill w">No ID card</span></td><td><button type="button" class="act">Ask again</button></td></tr>
+        <tr><td>Meera Iyer</td><td>ISU-23-040</td><td><span class="thumb none"></span></td><td><span class="pill g">Not added yet · asked at next sign-in</span></td><td><button type="button" class="act">Upload</button></td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <div class="rules">
+    <b>Same in every design</b> (the plan you agreed):
+    <ul>
+      <li><b>Asked once:</b> only when the student has no reference photo. The server refuses a second photo; only an admin's "Ask again" lets them take a new one.</li>
+      <li><b>Required:</b> no exam code page until it's done, except when the photo check is down (then: carry on, asked next time). Nobody is locked out.</li>
+      <li><b>Head turn</b> so a printed photo doesn't work; <b>ID card</b> optional, compared with the new photo as a hint for teachers.</li>
+      <li>A mismatch in exams stays a <b>yellow flag</b>, never a block. Photos stay in the private <code>face-references</code> bucket.</li>
+    </ul>
+  </div>
+</div>
+
+<div class="mockbar">First photo · pick A, B or C<a href="index.html">All screens</a></div>
+
+<script>
+const ORDER = ['why', 'photo', 'turn', 'card', 'review', 'done'];
+const LABEL = { why: 'Why', photo: 'Photo', turn: 'Head turn', card: 'ID card', review: 'Review', done: 'Done' };
+const DESC = {
+  A: '<b>A · Split, like sign-in.</b> The teal panel from the sign-in page on the left lists the steps (done ones ticked); the step itself on the right. Feels like part of signing in.',
+  B: '<b>B · Centred card.</b> A light page with your college in the top bar and a 6-part progress bar; each step is one white card in the middle. The calmest and simplest.',
+  C: '<b>C · Camera stage.</b> A dark screen where the camera is the hero, like setting up face unlock on a phone; instructions sit in a glass bar at the bottom.',
+};
+let design = 'A', step = 'why', agreed = false;
+
+const person = (extra = '') => `<svg class="person" viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  <rect width="400" height="300" fill="#2b3b46"/><rect y="210" width="400" height="90" fill="#24323c"/>
+  <path d="M110 300c8-62 44-88 90-88s82 26 90 88z" fill="#3d5a66"/>
+  <g class="head"><ellipse cx="200" cy="128" rx="46" ry="56" fill="#c99a7a"/><path d="M152 118c2-40 28-58 52-58 30 0 50 22 46 60-10-18-30-26-52-26-20 0-36 8-46 24z" fill="#2a1d17"/>
+  <ellipse cx="183" cy="130" rx="5" ry="3.5" fill="#2a1d17"/><ellipse cx="217" cy="130" rx="5" ry="3.5" fill="#2a1d17"/><path d="M188 158q12 8 24 0" stroke="#7a4b3a" stroke-width="3" fill="none" stroke-linecap="round"/></g>${extra}</svg>`;
+const cam = ({ turning = false, ok = false, tip = '', warn = false, card = false, scan = false, arrow = false } = {}) => `
+  <div class="cam${turning ? ' turning' : ''}">${person()}
+    <div class="oval${ok ? ' ok' : ''}">${scan ? '<span class="scanline"></span>' : ''}</div>
+    ${card ? '<div class="card"></div>' : ''}${arrow ? '<div class="arrow" aria-hidden="true">←</div>' : ''}
+    ${tip ? `<span class="tip${warn ? ' warn' : ''}"><i></i>${tip}</span>` : ''}
+  </div>`;
+const checks = () => `<div class="checks">
+  <div><b>✓</b>One face, only you</div><div><b>✓</b>Face in the oval</div><div class="w"><b>!</b>Move a little closer</div><div><b>✓</b>Light is good</div></div>`;
+
+/* The words of each step (same in every design). */
+const C = {
+  why: {
+    kick: 'One-time setup', h: 'Add your photo',
+    lead: 'Your college uses it to confirm it’s really you when you take an exam. It takes about a minute, and you only do it once.',
+    body: () => `<ul class="list">
+      <li><span class="ic">◎</span><span>Used only to confirm it’s you in exams<small>Compared with your camera during exams; a mismatch is checked by a teacher, it never stops your exam.</small></span></li>
+      <li><span class="ic">🔒</span><span>Stored privately<small>Only your college’s exam team can see it.</small></span></li>
+      <li><span class="ic">1×</span><span>Asked once<small>You won’t be asked again. If it needs changing, your teacher can ask you for a new one.</small></span></li>
+      <li><span class="ic">⌫</span><span>Deleted when you leave<small>Your college removes it when your account is closed.</small></span></li></ul>
+      <label class="agree"><input type="checkbox" id="agree" ${agreed ? 'checked' : ''}> I agree to my photo being stored and used to confirm my identity in my college’s exams.</label>`,
+    actions: () => `<button type="button" class="btn" data-go="photo" ${agreed ? '' : 'disabled'}>Continue</button>`,
+  },
+  photo: {
+    kick: 'Step 1 of 3', h: 'Look at the camera',
+    lead: 'Fit your face in the oval, with light in front of you. Glasses are fine; take off caps and masks.',
+    cam: () => cam({ tip: 'Move a little closer', warn: true }), body: checks,
+    actions: () => `<button type="button" class="btn" data-go="turn">Take photo</button>`,
+  },
+  turn: {
+    kick: 'Step 2 of 3', h: 'Slowly turn your head left',
+    lead: 'Then back to the middle. This shows it’s really you in front of the camera, not a photo.',
+    cam: () => cam({ turning: true, ok: true, scan: true, arrow: true, tip: 'Turning… keep going' }),
+    body: () => `<div class="turnbar" aria-hidden="true"><i></i></div><p class="fine">The direction is picked at random each time.</p>`,
+    actions: () => `<button type="button" class="btn" data-go="card">Next</button>`,
+  },
+  card: {
+    kick: 'Step 3 of 3 · optional', h: 'Hold up your college ID card',
+    lead: 'Next to your face, photo side to the camera. Your teacher uses it to check the photo is yours.',
+    cam: () => cam({ ok: true, card: true, tip: 'Card in the box' }),
+    body: () => `<p class="fine">Don’t have it with you? You can skip this; your teacher will see that it was skipped.</p>`,
+    actions: () => `<button type="button" class="btn" data-go="review">Take photo</button><button type="button" class="btn link" data-go="review">Skip</button>`,
+  },
+  review: {
+    kick: 'Almost done', h: 'Use this photo?',
+    lead: 'Check your face is clear and not cut off. After this, only your teacher can ask you for a new one.',
+    cam: () => `<div class="pics"><div>${cam({})}<div class="cap">Your photo</div></div><div><div class="cam"><span class="ccard"><span></span><div><i></i><i></i><i></i></div></span></div><div class="cap">ID card</div></div></div>`,
+    body: () => '',
+    actions: () => `<button type="button" class="btn" data-go="done">Use this photo</button><button type="button" class="btn ghost" data-go="photo">Retake</button>`,
+  },
+  done: {
+    center: true, icon: '<span class="bigtick">✓</span>', h: 'Your photo is saved',
+    lead: 'You won’t be asked again. Next, enter the exam code from your teacher.',
+    body: () => '', actions: () => `<button type="button" class="btn">Continue to exam code →</button>`,
+  },
+  down: {
+    center: true, icon: '<span class="bigwarn">!</span>', h: 'We couldn’t reach the photo check',
+    lead: 'It’s not your fault. Carry on to your exam; we’ll ask for your photo the next time you sign in.',
+    body: () => '', actions: () => `<button type="button" class="btn">Continue to exam code →</button><button type="button" class="btn ghost">Try again</button>`,
+  },
+};
+
+const idx = () => Math.max(0, ORDER.indexOf(step));
+const head = (c) => `${c.icon || ''}${c.kick ? `<div class="kick">${c.kick}</div>` : ''}<h2 class="h">${c.h}</h2><p class="lead">${c.lead}</p>`;
+
+function renderA(c) {
+  const list = ORDER.map((k, i) => `<li class="${k === step ? 'on' : i < idx() && step !== 'down' ? 'done' : ''}"><b>${i < idx() && step !== 'down' ? '✓' : i + 1}</b>${LABEL[k]}${k === 'card' ? '<small>optional</small>' : ''}</li>`).join('');
+  const main = c.center
+    ? `<div class="main center"><div style="max-width:440px">${head(c)}<div class="row" style="justify-content:center">${c.actions()}</div></div></div>`
+    : c.cam
+      ? `<div class="main"><div class="two"><div>${c.cam()}</div><div>${head(c)}${c.body()}<div class="row">${c.actions()}</div></div></div></div>`
+      : `<div class="main"><div style="max-width:560px">${head(c)}${c.body()}<div class="row">${c.actions()}</div></div></div>`;
+  return `<div class="A"><aside class="side"><div class="brand"><span class="lg">IS</span>Itm Skills University</div>
+    <h3>Welcome, Aarav</h3><p>One quick setup before your first exam.</p><ol>${list}</ol>
+    <div class="foot">Exams powered by Examlytic</div></aside>${main}</div>`;
+}
+function renderB(c) {
+  const bar = ORDER.map((k, i) => `<i class="${i <= idx() && step !== 'down' ? 'on' : ''}"></i>`).join('');
+  const card = c.center
+    ? `<div class="card center">${head(c)}<div class="row" style="justify-content:center">${c.actions()}</div></div>`
+    : c.cam
+      ? `<div class="card wide"><div>${c.cam()}</div><div>${head(c)}${c.body()}<div class="row">${c.actions()}</div></div></div>`
+      : `<div class="card">${head(c)}${c.body()}<div class="row">${c.actions()}</div></div>`;
+  return `<div class="B"><div class="top"><span class="lg">IS</span>Itm Skills University<div class="bar">${step === 'down' ? '' : `${LABEL[step]} · ${idx() + 1} of 6 ${bar}`}</div></div><div class="body">${card}</div></div>`;
+}
+function renderC(c) {
+  const dots = ORDER.map((k) => `<i class="${k === step ? 'on' : ''}"></i>`).join('');
+  const top = `<div class="top"><span class="lg">IS</span>Itm Skills University<div class="dots">${step === 'down' ? '' : dots}</div></div>`;
+  if (c.cam) {
+    return `<div class="C">${top}<div class="center" style="padding-bottom:110px"><div class="bigcam">${c.cam()}</div></div>
+      <div class="sheet"><div><b>${c.h}</b><span>${c.lead}</span></div>${c.actions()}</div></div>`;
+  }
+  return `<div class="C">${top}<div class="center"><div style="max-width:520px">${head(c)}${c.body()}<div class="row" style="justify-content:center">${c.actions()}</div></div></div></div>`;
+}
+
+function render() {
+  const c = C[step];
+  document.getElementById('stage').innerHTML = { A: renderA, B: renderB, C: renderC }[design](c);
+  document.getElementById('desc').innerHTML = DESC[design];
+  document.querySelectorAll('[data-pick]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.pick === design)));
+  document.querySelectorAll('[data-step]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.step === step)));
+  const a = document.getElementById('agree');
+  if (a) a.addEventListener('change', () => { agreed = a.checked; render(); });
+}
+document.addEventListener('click', (e) => {
+  const p = e.target.closest('[data-pick]'); if (p) { design = p.dataset.pick; render(); return; }
+  const s = e.target.closest('[data-step]'); if (s) { step = s.dataset.step; render(); return; }
+  const g = e.target.closest('[data-go]'); if (g && !g.disabled) { step = g.dataset.go; if (step === 'photo') agreed = true; render(); }
+});
+render();
+</script>
+</body>
+</html>

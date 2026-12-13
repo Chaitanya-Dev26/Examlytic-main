@@ -145,12 +145,87 @@
 .admin-v2 .v2-nav-item.is-active .v2-nav-item__badge { background: var(--color-white); color: var(--color-primary); }
 
 /* ---- User card ---- */
+/* College branding at the top (Settings → institution name and logo). */
+.admin-v2 .v2-brand { display: inline-flex; align-items: center; gap: var(--space-3); flex: 1; min-width: 0; }
+.admin-v2 .v2-brand__logo {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: var(--radius-md);
+  object-fit: contain;
+}
+.admin-v2 .v2-brand__logo--initial {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-primary);
+  color: var(--color-white);
+  font-size: var(--fs-body-1);
+  font-weight: var(--fw-semibold);
+}
+.admin-v2 .v2-brand__text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.admin-v2 .v2-brand__name {
+  font-size: var(--fs-body-1);
+  font-weight: var(--fw-semibold);
+  color: var(--color-black);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.admin-v2 .v2-brand__by { font-size: 11px; color: var(--text-secondary); }
+
+/* Profile box that flips over to show Log Out (design D). */
+.admin-v2 .v2-user-flip {
+  position: relative;
+  display: grid;
+  /* One column exactly as wide as the sidebar: a long email shortens with "…"
+     instead of pushing the box past the edge. */
+  grid-template-columns: minmax(0, 1fr);
+  margin-top: var(--space-8);
+  perspective: 800px;
+}
+.admin-v2 .v2-user-flip > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+  backface-visibility: hidden;
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.admin-v2 .v2-user-flip__back { transform: rotateX(180deg); }
+.admin-v2 .v2-user-flip.is-flipped .v2-user-flip__front { transform: rotateX(-180deg); }
+.admin-v2 .v2-user-flip.is-flipped .v2-user-flip__back { transform: rotateX(0deg); }
+.admin-v2 .v2-user-flip__back {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-2);
+}
+.admin-v2 .v2-user-flip__logout,
+.admin-v2 .v2-user-flip__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-md);
+  font-size: var(--fs-body-2);
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+  transition: background-color 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.admin-v2 .v2-user-flip__logout { background: var(--color-danger-10); color: var(--color-danger); }
+.admin-v2 .v2-user-flip__logout:hover { background: rgb(231 0 11 / 0.16); }
+.admin-v2 .v2-user-flip__close { width: 52px; background: var(--bg-muted); color: var(--text-secondary); }
+.admin-v2 .v2-user-flip__close:hover { background: var(--color-gray-100); }
+.admin-v2 .v2-user-flip__logout svg,
+.admin-v2 .v2-user-flip__close svg { width: 18px; height: 18px; }
+.admin-v2 .v2-user-flip__logout:focus-visible,
+.admin-v2 .v2-user-flip__close:focus-visible,
+.admin-v2 .v2-user-card:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+
 .admin-v2 .v2-user-card {
   display: flex;
   align-items: center;
   gap: var(--space-3);
   width: 100%;
-  margin-top: var(--space-8);
   padding: var(--space-3);
   border: 0;
   border-radius: var(--radius-md);
@@ -254,4 +329,9 @@
 
 @media (prefers-reduced-motion: reduce) {
   .admin-v2 .v2-sidebar { transition: none; }
+  /* Fade instead of flip */
+  .admin-v2 .v2-user-flip > * { transition: opacity 0.2s linear; transform: none !important; backface-visibility: visible; }
+  .admin-v2 .v2-user-flip .v2-user-flip__back,
+  .admin-v2 .v2-user-flip.is-flipped .v2-user-flip__front { opacity: 0; }
+  .admin-v2 .v2-user-flip.is-flipped .v2-user-flip__back { opacity: 1; }
 }

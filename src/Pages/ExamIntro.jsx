@@ -19,7 +19,8 @@ import { releaseScreenShare } from "../services/proctoring/screenShare.js";
 import Loader from "../Components/common/Loader";
 import { getDisplayInstructions, resolveExamConfigFlag } from "../utils/examConfig";
 import { consentFor } from "../services/proctoring/identity";
-import { faceClient } from "../services/identityService";
+import { faceClient, faceQuickClient } from "../services/identityService";
+import { idCardRegistered } from "../student/pages/firstPhotoRules.js";
 import { useAuth } from "../hooks/useAuth";
 import { findTakenAttempt } from "../services/attemptAccess";
 import { Banner, Button, Modal, StatusPill, StudentShell, displayName } from "../student/ui";
@@ -143,6 +144,9 @@ export default function ExamIntro() {
   // Identity check (Phase 8a): after consent, before entering. Only when the
   // exam has the setting on and this site has a face service.
   const [showIdentity, setShowIdentity] = useState(false);
+  // Did the student register an ID card with their first photo? Only then does
+  // the identity check ask for the card (null = not known yet: no card step).
+  const [cardRegistered, setCardRegistered] = useState(null);
   const [countdown, setCountdown] = useState(null); // 3, 2, 1 before the exam screen
   // Each student gets one attempt. If it's already taken, say so here
   // instead of letting "Start exam" silently bounce to the done page.
@@ -180,6 +184,16 @@ export default function ExamIntro() {
     const t = setTimeout(() => setCountdown((c) => c - 1), 700);
     return () => clearTimeout(t);
   }, [countdown, id, navigate]);
+
+  const wantsIdentity = Boolean(exam) && faceClient.configured && resolveExamConfigFlag(exam, 'identity_check', false);
+  useEffect(() => {
+    if (!wantsIdentity) return undefined;
+    let cancelled = false;
+    faceQuickClient.enrollment()
+      .then((res) => { if (!cancelled) setCardRegistered(idCardRegistered(res)); })
+      .catch(() => { if (!cancelled) setCardRegistered(false); });
+    return () => { cancelled = true; };
+  }, [wantsIdentity]);
 
   if (!exam) {
     return <Loader fullPage message="Opening the exam" detail="Getting the exam details and rules." />;
@@ -254,7 +268,9 @@ export default function ExamIntro() {
     { Icon: LuMonitor, title: 'Your entire screen', text: 'Shared and recorded.' },
     { Icon: LuMaximize, title: 'Fullscreen and tabs', text: 'Leaving fullscreen or switching to other tabs and apps is recorded.' },
     { Icon: LuClipboardCopy, title: 'Copy and paste', text: 'Text you copy or paste is recorded.' },
-    identityOn && { Icon: LuScanFace, title: 'Identity check', text: 'Before you start: a short face check, then a photo of your college ID card. Both are compared with the photo your college has on file. Quiet face checks continue during the exam.' },
+    identityOn && { Icon: LuScanFace, title: 'Identity check', text: cardRegistered
+      ? 'Before you start: a short face check, then a photo of your college ID card. Both are compared with the photo your college has on file. Quiet face checks continue during the exam.'
+      : 'Before you start: a short face check, compared with the photo your college has on file. Quiet face checks continue during the exam.' },
     { Icon: LuUndo2, title: 'Back button', text: 'Pressing Back submits your exam, so don\'t.' },
   ].filter(Boolean);
 
@@ -417,7 +433,7 @@ export default function ExamIntro() {
       </Modal>
 
       {showIdentity && (
-        <IdentityCheck examId={id} name={firstName} onFinish={enterRoom} onCancel={() => { setShowIdentity(false); void exitFullscreen(); }} />
+        <IdentityCheck examId={id} name={firstName} withCard={cardRegistered === true} onFinish={enterRoom} onCancel={() => { setShowIdentity(false); void exitFullscreen(); }} />
       )}
 
       <Modal open={countdown !== null} onClose={() => {}} dismissible={false} title="Starting your exam" description="The timer starts when the first question appears." width={420}>

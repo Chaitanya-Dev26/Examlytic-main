@@ -76,6 +76,25 @@ class FakeStore:
         self.files[f"{user_id}/reference.jpg"] = jpeg
         return f"{user_id}/reference.jpg"
 
+    def has_reference(self, user_id):
+        return user_id in self.references
+
+    def save_self_reference(self, user_id, embedding, jpeg):
+        if user_id in self.references:
+            return False
+        self.references[user_id] = embedding
+        self.enrolled_by = getattr(self, "enrolled_by", {})
+        self.enrolled_by[user_id] = user_id
+        self.files[f"{user_id}/reference.jpg"] = jpeg
+        return True
+
+    def has_reference_id_card(self, user_id):
+        return f"{user_id}/reference-id.jpg" in self.files
+
+    def save_reference_id_card(self, user_id, jpeg):
+        self.files[f"{user_id}/reference-id.jpg"] = jpeg
+        return f"{user_id}/reference-id.jpg"
+
     def user_exists(self, user_id):
         return user_id in (STUDENT, OTHER)
 
@@ -411,3 +430,77 @@ def test_the_id_card_is_compared_with_the_reference_and_saved_once(env, monkeypa
     assert store.flags == []  # a hint for the reviewer, never a flag
     again = client.post("/v1/identity/id-card", json=body, headers=auth("student"))
     assert again.status_code == 409 and again.json()["detail"]["code"] == "ID_CARD_ALREADY_SAVED"
+
+
+# ---- a student's own first photo (asked once) ---------------------------------------
+
+def enroll_body(client, who="student", photo="collins.jpg", card=False):
+    r = client.post("/v1/identity/enroll/challenge", headers=auth(who))
+    assert r.status_code == 200, r.text
+    body = {"token": r.json()["token"], "photo": to_b64(webcam_frame(photo)), "frames": [to_b64(webcam_frame(photo))] * 3}
+    if card:
+        body["id_card"] = to_b64(holding_card("collins.jpg", "collins.jpg"))
+    return body
+
+
+@requires_models
+def test_a_student_saves_their_own_photo_once(env, monkeypatch):
+    client, store = env
+    assert client.get("/v1/identity/enrollment", headers=auth("student")).json() == {"needed": True, "id_card": False}
+    monkeypatch.setattr(main_module, "analyze_start", fake_start("match", 0.9, None))
+    r = client.post("/v1/identity/enroll", json=enroll_body(client, card=True), headers=auth("student"))
+    assert r.status_code == 200, r.text
+    assert r.json()["status"] == "enrolled" and r.json()["id_card_saved"] is True
+    assert STUDENT in store.references and store.enrolled_by[STUDENT] == STUDENT
+    assert f"{STUDENT}/reference-id.jpg" in store.files
+    assert client.get("/v1/identity/enrollment", headers=auth("student")).json() == {"needed": False, "id_card": True}
+    # never a second photo: no new challenge, and an old one is refused too
+    r = client.post("/v1/identity/enroll/challenge", headers=auth("student"))
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "ALREADY_ENROLLED"
+    # until an admin deletes it: then the student is asked again
+    client.delete(f"/v1/admin/students/{STUDENT}/face-data", headers=auth("admin"))
+    assert f"{STUDENT}/reference-id.jpg" not in store.files
+    assert client.get("/v1/identity/enrollment", headers=auth("student")).json() == {"needed": True, "id_card": False}
+
+
+@requires_models
+def test_a_second_photo_with_an_old_challenge_is_refused(env, monkeypatch):
+    client, store = env
+    monkeypatch.setattr(main_module, "analyze_start", fake_start("match", 0.9, None))
+    first, second = enroll_body(client), enroll_body(client)
+    assert client.post("/v1/identity/enroll", json=first, headers=auth("student")).json()["status"] == "enrolled"
+    # no ID card with this one: the exam's identity check won't ask for the card
+    assert client.get("/v1/identity/enrollment", headers=auth("student")).json() == {"needed": False, "id_card": False}
+    r = client.post("/v1/identity/enroll", json=second, headers=auth("student"))
+    assert r.status_code == 409 and r.json()["detail"]["code"] == "ALREADY_ENROLLED"
+
+
+@requires_models
+def test_the_photo_and_the_head_turn_must_be_the_same_live_person(env, monkeypatch):
+    client, store = env
+    monkeypatch.setattr(main_module, "analyze_start", fake_start("mismatch", 0.1, None))
+    r = client.post("/v1/identity/enroll", json=enroll_body(client), headers=auth("student"))
+    assert r.json()["status"] == "retry" and r.json()["reason"] == "NOT_SAME_PERSON"
+    monkeypatch.setattr(main_module, "analyze_start", lambda *a, **k: StartOutcome("unclear", "LIVENESS_FAILED", None, None, None, {}))
+    r = client.post("/v1/identity/enroll", json=enroll_body(client), headers=auth("student"))
+    assert r.json()["status"] == "retry"
+    assert STUDENT not in store.references
+
+
+@requires_models
+def test_a_photo_without_one_clear_face_is_retaken(env):
+    client, store = env
+    body = enroll_body(client)
+    body["photo"] = to_b64(side_by_side("collins.jpg", "hopper.jpg"))
+    r = client.post("/v1/identity/enroll", json=body, headers=auth("student"))
+    assert r.json() ["status"] == "retry" and r.json()["reason"] == "MULTIPLE_FACES_DETECTED"
+    assert STUDENT not in store.references
+
+
+def test_an_exam_challenge_cannot_save_a_photo(env):
+    client, store = env
+    tok = challenge(client)["token"]
+    body = {"token": tok, "photo": to_b64(webcam_frame("collins.jpg")), "frames": [to_b64(webcam_frame("collins.jpg"))] * 3}
+    r = client.post("/v1/identity/enroll", json=body, headers=auth("student"))
+    assert r.status_code == 409
+    assert STUDENT not in store.references

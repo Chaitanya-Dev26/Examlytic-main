@@ -19,6 +19,19 @@ function InsightCard({ title, onOpen, children }) {
   );
 }
 
+/** One number with its label under it (the same two-line value as the stat cards). */
+function Fact({ value, label, tone, title, children }) {
+  return (
+    <div className="v2-insight__fact" title={title}>
+      <span className={`v2-insight__num ${tone === 'danger' ? 'v2-insight__danger' : ''}`}>{value}</span>
+      <span className="v2-insight__label">
+        {label}
+        {children}
+      </span>
+    </div>
+  );
+}
+
 /** Skipped questions (from all finished attempts) and attempts confirmed as cheating in the Review Queue. */
 export default function InsightCards() {
   const navigate = useNavigate();
@@ -27,7 +40,7 @@ export default function InsightCards() {
   if (error) return <ErrorState error={error} onRetry={refetch} />;
   if (loading || !data) {
     return (
-      <div className="v2-insights">
+      <div className="v2-dash-insights">
         <Skeleton height={160} style={{ borderRadius: 16 }} />
         <Skeleton height={160} style={{ borderRadius: 16 }} />
       </div>
@@ -37,29 +50,32 @@ export default function InsightCards() {
   const { questions, proctoring } = data;
 
   return (
-    <div className="v2-insights">
+    <div className="v2-dash-insights">
       <InsightCard title="Questions Performance" onOpen={() => navigate(`${ADMIN_V2_BASE}/results`)}>
         {questions ? (
-          <>
-            <p className="v2-insight__line" title="Questions that more than half of the students left unanswered">
-              Most Skipped Questions :{' '}
-              <span className="v2-insight__num">{String(questions.mostSkipped).padStart(2, '0')}</span>{' '}
-              {questions.mostSkippedSubject && <span className="v2-insight__small">{questions.mostSkippedSubject}</span>}
-            </p>
-            <p className="v2-insight__line">
-              <span className="v2-insight__small">Skip Rate</span> <span className="v2-insight__num">{questions.skipRate}%</span>
-            </p>
-          </>
+          <div className="v2-insight__facts">
+            <Fact
+              value={String(questions.mostSkipped).padStart(2, '0')}
+              label="Most skipped questions"
+              title="Questions that more than half of the students left unanswered"
+            >
+              {questions.mostSkippedSubject && <span className="v2-insight__chip">{questions.mostSkippedSubject}</span>}
+            </Fact>
+            <Fact value={`${questions.skipRate}%`} label="Skip rate" />
+          </div>
         ) : (
-          <p className="v2-insight__line v2-insight__small">No answers yet.</p>
+          <p className="v2-insight__note">No answers yet.</p>
         )}
       </InsightCard>
 
       <InsightCard title="Advanced AI Proctoring Enabled" onOpen={() => navigate(`${ADMIN_V2_BASE}/reviews`)}>
-        <p className="v2-insight__line">Students Flagged for Cheating</p>
-        <p className="v2-insight__line v2-insight__danger" title="Attempts marked “Cheating confirmed” in the Review Queue">
-          <span className="v2-insight__small">Cheating Detected :</span> <span className="v2-insight__num">{proctoring.cheatingDetected}</span>
-        </p>
+        <p className="v2-insight__note">Students flagged for cheating</p>
+        <Fact
+          value={proctoring.cheatingDetected}
+          label="Cheating detected"
+          tone="danger"
+          title="Attempts marked “Cheating confirmed” in the Review Queue"
+        />
       </InsightCard>
     </div>
   );

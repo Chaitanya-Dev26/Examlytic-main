@@ -11,6 +11,7 @@ import {
   LuCode,
   LuDna,
   LuFlaskConical,
+  LuTv,
   LuUserRound,
 } from 'react-icons/lu';
 import { listExams } from '../../data/exams';
@@ -22,7 +23,7 @@ import { useElementWidth } from '../../components/useElementWidth';
 import { ADMIN_V2_BASE } from '../../layout/navItems';
 
 const MIN_CARD_W = 292;
-const MAX_CARD_W = 360;
+const MAX_CARD_W = 420;
 const GAP = 16;
 const REFRESH_MS = 60_000; // students in the exam
 
@@ -111,8 +112,11 @@ export default function LiveExams() {
   const count = cards.length;
   const index = Math.min(picked, Math.max(0, count - 1));
   const [viewportRef, viewportW] = useElementWidth();
-  // The active card takes about 60% of the row so the next card peeks in.
-  const cardW = Math.round(Math.min(MAX_CARD_W, Math.max(MIN_CARD_W, viewportW * 0.6)));
+  // As many whole cards as fit share the row (none cut off at the edge).
+  const visible = Math.max(1, Math.floor((viewportW + GAP) / (MIN_CARD_W + GAP)));
+  const cardW = viewportW > 0 ? Math.min(MAX_CARD_W, (viewportW - GAP * (visible - 1)) / visible) : MIN_CARD_W;
+  // Slide a page at a time so the picked card is always in view.
+  const start = Math.max(0, Math.min(Math.floor(index / visible) * visible, count - visible));
 
   useEffect(() => {
     const t = setInterval(() => refetch(), REFRESH_MS);
@@ -124,10 +128,17 @@ export default function LiveExams() {
   let body;
   if (error && !data) body = <ErrorState error={error} onRetry={refetch} />;
   else if (loading) body = <Skeleton height={257} width={MIN_CARD_W} style={{ borderRadius: 20 }} />;
-  else if (!count) body = <p className="v2-dash-empty">No exams are live right now.</p>;
+  else if (!count) {
+    body = (
+      <div className="v2-dash-empty" role="status">
+        <LuTv aria-hidden="true" />
+        <span>No exams are live right now.</span>
+      </div>
+    );
+  }
   else {
     body = (
-      <div className="v2-live__track" style={{ gap: GAP, transform: `translateX(-${index * (cardW + GAP)}px)` }}>
+      <div className="v2-live__track" style={{ gap: GAP, transform: `translateX(-${start * (cardW + GAP)}px)` }}>
         {cards.map((exam, i) => (
           <LiveExamCard
             key={exam.id}

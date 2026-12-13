@@ -4,7 +4,7 @@ import Modal from '../../components/Modal';
 import { Button, ErrorState, Skeleton } from '../../components/ui';
 import { useToast } from '../../components/toast/toastContext';
 import { useData } from '../../data/useData';
-import { deleteFaceData, faceServiceReady, getFaceProfiles, referencePhotoUrls, uploadReference } from '../../data/identity';
+import { deleteFaceData, faceServiceReady, getFaceProfiles, referenceIdCardUrl, referencePhotoUrls, uploadReference } from '../../data/identity';
 import { faceRoster, matchPhotoFiles } from '../../data/mappers/faces.js';
 
 const UPLOADS_AT_ONCE = 2;
@@ -229,11 +229,34 @@ export default function FacePhotosModal({ open, onClose, students }) {
                   <strong>{s.name}</strong>
                   <span>{[s.roll_no, s.email].filter(Boolean).join(' · ')}</span>
                 </span>
-                <span className={`v2-faces__status is-${s.face.tone}`}>{s.face.label}</span>
+                <span className="v2-faces__state">
+                  <span className={`v2-faces__status is-${s.face.tone}`}>{s.face.label}</span>
+                  {s.face.note && (
+                    s.face.note === 'ID card added' ? (
+                      <button
+                        type="button"
+                        className="v2-faces__note is-link"
+                        onClick={async () => {
+                          const url = await referenceIdCardUrl(s.id);
+                          if (url) window.open(url, '_blank', 'noopener');
+                          else toast({ message: 'Couldn’t open the ID card photo.', tone: 'danger' });
+                        }}
+                      >
+                        View ID card
+                      </button>
+                    ) : (
+                      <span className="v2-faces__note">{s.face.note}</span>
+                    )
+                  )}
+                </span>
                 <span className="v2-faces__actions">
                   {confirmDelete === s.id ? (
                     <>
-                      <span className="v2-faces__confirm">Delete every photo of this student?</span>
+                      <span className="v2-faces__confirm">
+                        {s.face.key === 'enrolled'
+                          ? 'Delete every photo of this student? They take a new one at their next sign-in.'
+                          : 'Delete every photo of this student?'}
+                      </span>
                       <Button variant="outline" size="sm" onClick={() => setConfirmDelete(null)} disabled={rowBusy === s.id}>Cancel</Button>
                       <Button variant="danger" size="sm" onClick={() => remove(s.id)} disabled={rowBusy === s.id}>Delete</Button>
                     </>
@@ -255,11 +278,12 @@ export default function FacePhotosModal({ open, onClose, students }) {
                           variant="outline"
                           size="sm"
                           aria-label={`Delete the face data of ${s.name}`}
-                          title="Delete face data"
+                          title={s.face.key === 'enrolled' ? 'Delete the photo: the student takes a new one at their next sign-in' : 'Delete face data'}
                           disabled={!ready || rowBusy === s.id || busy}
                           onClick={() => setConfirmDelete(s.id)}
                         >
                           <LuTrash2 aria-hidden="true" />
+                          {s.face.selfTaken && <span>Ask again</span>}
                         </Button>
                       )}
                     </>

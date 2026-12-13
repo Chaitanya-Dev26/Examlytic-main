@@ -165,8 +165,25 @@ describe('Face photos: bulk upload matching', () => {
     ]);
     assert.equal(faceStatus(profiles.get('u1')).label, 'Reference photo');
     assert.equal(faceStatus(profiles.get('u2')).label, 'Identity photos only');
-    assert.equal(faceStatus(undefined).label, 'No photo');
+    assert.equal(faceStatus(undefined).label, 'Not added yet · asked at next sign-in');
     assert.equal(faceStatus({ status: 'revoked' }).tone, 'warning');
     assert.deepEqual(faceRoster(students, profiles).map((s) => s.id), ['u3', 'u2', 'u1']);
+  });
+
+  it('where the photo came from (v2), and v1 without it', () => {
+    const profiles = mapFaceProfiles([
+      { user_id: 's', status: 'enrolled', updated_at: '2026-12-14T09:30:00Z', self_taken: true, id_card: true },
+      { user_id: 'n', status: 'enrolled', updated_at: '2026-12-13T09:30:00Z', self_taken: true, id_card: false },
+      { user_id: 'a', status: 'enrolled', updated_at: '2026-12-02T09:30:00Z', self_taken: false, id_card: false },
+      { user_id: 'old', status: 'enrolled' },
+    ]);
+    assert.deepEqual(
+      [faceStatus(profiles.get('s')).label, faceStatus(profiles.get('s')).note, faceStatus(profiles.get('s')).selfTaken],
+      ['Taken by the student · 14 Dec 2026', 'ID card added', true],
+    );
+    assert.equal(faceStatus(profiles.get('n')).note, 'No ID card');
+    assert.equal(faceStatus(profiles.get('a')).label, 'Uploaded by an admin · 2 Dec 2026');
+    assert.equal(faceStatus(profiles.get('old')).label, 'Reference photo');
+    assert.equal(profiles.get('old').selfTaken, null);
   });
 });

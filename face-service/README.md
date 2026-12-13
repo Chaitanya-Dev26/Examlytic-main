@@ -15,6 +15,12 @@ It was reviewed on 5 Dec 2026 and rebuilt as a per-exam identity check:
 
 ## What it does
 
+**First photo (asked once).** A student with no reference photo takes their own after signing
+in, on the site's "Add your photo" page (`src/student/pages/FirstPhoto.jsx`): a front photo, a
+head turn the server picks, and an optional ID card photo. It's saved with `enrolled_by` = the
+student. Only one is accepted; an admin's "delete face data" lets them take a new one. If the
+service can't be reached, the student carries on and is asked at the next sign-in.
+
 With an exam's **Identity check** setting on (Exam Builder → Proctoring):
 
 1. **Before the exam** (after the consent step), the student:
@@ -39,6 +45,8 @@ With an exam's **Identity check** setting on (Exam Builder → Proctoring):
    - the attempt review shows the photos side by side (Identity section);
    - Students → **Face photos** adds reference photos, one at a time or many at once
      (file name = roll number or email), and deletes a student's face data;
+   - it shows whether each photo was taken by the student or uploaded by an admin,
+     and the student's ID card photo, if they added one;
    - a start photo can become the reference ("Use as reference").
 
 The service never blocks an exam. If it is down, the exam goes ahead, and the review shows
@@ -53,6 +61,9 @@ that no identity check ran.
 | POST | `/v1/identity/start` | student | `{exam_id, token, frames[3-8], id_card?}` → `done` or `retry` |
 | POST | `/v1/identity/id-card` | student | `{exam_id, check_id, id_card}` → the card photo, attached to the student's own start check from the last 15 min (once) |
 | POST | `/v1/identity/during` | student | `{exam_id, attempt_id, frame}` → `{next_in_seconds}` |
+| GET | `/v1/identity/enrollment` | student | `{needed}`: true when the student has no reference photo yet |
+| POST | `/v1/identity/enroll/challenge` | student | a head-turn challenge for the first photo (409 `ALREADY_ENROLLED` once saved) |
+| POST | `/v1/identity/enroll` | student | `{token, photo, frames, id_card?}` → the student's own reference photo, **once**: one clear face, a live head turn by the same person; `retry` with a reason otherwise; a second photo is refused (`ALREADY_ENROLLED`) until an admin deletes the face data |
 | POST | `/v1/admin/references` | admin | `{user_id, image}` → reference photo (one clear, front-facing face, ≥80 px) |
 | POST | `/v1/admin/references/from-check` | admin | `{check_id}` → a start photo becomes the reference |
 | DELETE | `/v1/admin/students/{id}/face-data` | admin | reference, templates and every identity photo of the student |
@@ -77,6 +88,7 @@ Limits:
   - Students can't read it.
 - Storage bucket `face-references` (private):
   - `{user_id}/reference.jpg`;
+  - `{user_id}/reference-id.jpg` (the ID card photo a student took with their own first photo);
   - `checks/{exam_id}/{user_id}/{check_id}.jpg` (+ `-id.jpg` for the ID card photo).
 - **Retention:** identity photos and their templates are deleted after `RETENTION_DAYS` (90);
   the result rows stay. The service does this every 6 hours while it runs.

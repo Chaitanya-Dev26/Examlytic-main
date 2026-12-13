@@ -15,7 +15,9 @@
   display: grid;
   grid-template-columns: minmax(0, 0.96fr) minmax(0, 1fr);
   gap: var(--space-4);
-  align-items: stretch;
+  /* Each column keeps its own height: a long subject list must not stretch
+     the cards in the other column. */
+  align-items: start;
 }
 
 .admin-v2 .v2-results-page__col {
@@ -30,9 +32,8 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-4);
 }
-/* The growth chart fills the rest of the right column. */
-.admin-v2 .v2-results-page__grow { flex: 1; display: flex; flex-direction: column; }
-.admin-v2 .v2-results-page__grow > .v2-card { flex: 1; }
+/* The growth chart keeps its natural height. */
+.admin-v2 .v2-results-page__grow { display: flex; flex-direction: column; }
 
 /* ================= Heatmap ================= */
 .admin-v2 .v2-heatmap__body {
@@ -105,12 +106,23 @@
 
 /* ================= Acceleration table ================= */
 .admin-v2 .v2-results-page .v2-accel {
-  flex: 1;
   display: flex;
   flex-direction: column;
 }
 
-.admin-v2 .v2-accel__wrap { margin-top: var(--space-5); }
+/* Fixed height: the subjects scroll inside the card, header row stays put. */
+.admin-v2 .v2-accel__wrap {
+  margin-top: var(--space-5);
+  height: 360px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.admin-v2 .v2-accel__table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--color-white);
+}
 
 .admin-v2 .v2-accel__table {
   width: 100%;

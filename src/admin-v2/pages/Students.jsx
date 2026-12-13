@@ -8,7 +8,6 @@ import InviteStudentsModal from '../components/InviteStudentsModal';
 import StudentStats from './students/StudentStats';
 import StudentsTable from './students/StudentsTable';
 import IntegrityOverview from './students/IntegrityOverview';
-import TopViolations from './students/TopViolations';
 import TopPerformers from './students/TopPerformers';
 import RosterImportModal from './students/RosterImportModal';
 import FacePhotosModal from './students/FacePhotosModal';
@@ -45,27 +44,31 @@ export default function Students() {
         searchPlaceholder="Search by name, email or roll no..."
       >
         <NotificationBell />
-        <Button variant="outline" onClick={() => setModal('faces')} className="v2-students-page__export">
-          <LuScanFace aria-hidden="true" /> Face photos
-        </Button>
-        <Button variant="outline" onClick={() => setModal('import')} className="v2-students-page__export">
-          <LuFileUp aria-hidden="true" /> Import CSV
-        </Button>
-        <Button variant="outline" onClick={exportAll} className="v2-students-page__export">
-          <LuDownload aria-hidden="true" /> Export CSV
-        </Button>
-        <Button onClick={() => setModal('invite')}>
-          Invite Students <LuUserPlus aria-hidden="true" />
-        </Button>
+        {/* Second line of the header: the page's buttons. */}
+        <div className="v2-students-page__tools">
+          <Button variant="outline" onClick={() => setModal('faces')} className="v2-students-page__export">
+            <LuScanFace aria-hidden="true" /> Face photos
+          </Button>
+          <Button variant="outline" onClick={() => setModal('import')} className="v2-students-page__export">
+            <LuFileUp aria-hidden="true" /> Import CSV
+          </Button>
+          <Button variant="outline" onClick={exportAll} className="v2-students-page__export">
+            <LuDownload aria-hidden="true" /> Export CSV
+          </Button>
+          <Button onClick={() => setModal('invite')} className="v2-students-page__invite">
+            Invite Students <LuUserPlus aria-hidden="true" />
+          </Button>
+        </div>
       </PageHeader>
 
+      {/* Like the original page: stats across the top, then the student list
+          with Integrity Overview and Top Performers stacked on the right. */}
       <StudentStats />
 
-      <div className="v2-students-page__grid">
+      <div className="v2-students-page__layout">
         <StudentsTable search={search} />
-        <aside className="v2-students-page__side">
+        <aside className="v2-students-page__side" aria-label="Integrity and top performers">
           <IntegrityOverview />
-          <TopViolations />
           <TopPerformers />
         </aside>
       </div>

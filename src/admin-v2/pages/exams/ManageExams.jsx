@@ -40,6 +40,7 @@ import { useToast } from '../../components/toast/toastContext';
 import { ADMIN_V2_BASE } from '../../layout/navItems';
 import { STATUS_META, examStatus, formatWhen } from '../../utils/examStatus';
 import ExamsTable from './ExamsTable';
+import Pagination from '../../components/Pagination';
 import InviteStudentsModal from '../../components/InviteStudentsModal';
 import ExamAccessModal from './ExamAccessModal';
 
@@ -72,7 +73,8 @@ const SUBJECT_ICONS = {
   history: LuLandmark,
 };
 
-const CARD_W = 300;
+const LIST_PAGE_SIZE = 5; // exams per page in list view
+const CARD_W = 270; // smallest card width; cards stretch to fill the row
 const GAP = 16;
 
 function ExamCover({ exam, status }) {
@@ -107,10 +109,10 @@ function ExamCover({ exam, status }) {
   );
 }
 
-function ExamCard({ exam, highlighted, onOpen, menuItems }) {
+function ExamCard({ exam, width, highlighted, onOpen, menuItems }) {
   const status = examStatus(exam);
   return (
-    <article className="v2-exam-card" style={{ width: CARD_W }}>
+    <article className="v2-exam-card" style={{ width }}>
       <ExamCover exam={exam} status={status} />
       <ul className="v2-exam-card__meta">
         <li>
@@ -146,6 +148,7 @@ export default function ManageExams({ search = '' }) {
   const [statusFilter, setStatusFilter] = useState('all');
   const [sort, setSort] = useState('date-asc');
   const [index, setIndex] = useState(0);
+  const [listPage, setListPage] = useState(1);
   const [confirmDelete, setConfirmDelete] = useState(null);
   // The exam stays set while the dialog fades out.
   const [accessFor, setAccessFor] = useState({ open: false, exam: null });
@@ -170,14 +173,22 @@ export default function ManageExams({ search = '' }) {
     });
   }, [all, view, type, statusFilter, sort, search]);
 
-  // How many cards fit fully; the arrows stop when the last card is in view.
+  // How many whole cards fit; they share the row's width so none is cut off.
+  // The arrows move a page at a time and stop when the last card is in view.
   const visible = Math.max(1, Math.floor((viewportW + GAP) / (CARD_W + GAP)));
+  const cardW = viewportW > 0 ? (viewportW - GAP * (visible - 1)) / visible : CARD_W;
   const maxIndex = Math.max(0, exams.length - visible);
   const current = Math.min(index, maxIndex);
+
+  // List view: 5 exams a page.
+  const listPages = Math.max(1, Math.ceil(exams.length / LIST_PAGE_SIZE));
+  const listCurrent = Math.min(listPage, listPages);
+  const listRows = exams.slice((listCurrent - 1) * LIST_PAGE_SIZE, listCurrent * LIST_PAGE_SIZE);
 
   const resetAnd = (setter) => (v) => {
     setter(v);
     setIndex(0);
+    setListPage(1);
   };
 
   /* ---- Actions ---- */
@@ -276,7 +287,7 @@ export default function ManageExams({ search = '' }) {
           <span className="v2-manage__sort-label">Sort</span>
           <label className="v2-icon-select" title="Sort exams">
             <LuArrowDownUp aria-hidden="true" />
-            <select aria-label="Sort exams" value={sort} onChange={(e) => setSort(e.target.value)}>
+            <select aria-label="Sort exams" value={sort} onChange={(e) => resetAnd(setSort)(e.target.value)}>
               {SORTS.map((s) => (
                 <option key={s.value} value={s.value}>
                   {s.label}
@@ -336,7 +347,7 @@ export default function ManageExams({ search = '' }) {
                 label="Previous exams"
                 className="v2-manage__nav-btn"
                 disabled={current === 0}
-                onClick={() => setIndex(Math.max(0, current - 1))}
+                onClick={() => setIndex(Math.max(0, current - visible))}
               >
                 <LuChevronLeft />
               </IconButton>
@@ -345,7 +356,7 @@ export default function ManageExams({ search = '' }) {
                 variant="primary"
                 className="v2-manage__nav-btn"
                 disabled={current >= maxIndex}
-                onClick={() => setIndex(Math.min(maxIndex, current + 1))}
+                onClick={() => setIndex(Math.min(maxIndex, current + visible))}
               >
                 <LuChevronRight />
               </IconButton>
@@ -362,24 +373,30 @@ export default function ManageExams({ search = '' }) {
         ) : exams.length === 0 ? (
           <p className="v2-manage__empty">No exams match your filters.</p>
         ) : (
-          <ExamsTable exams={exams} menuItemsFor={menuItemsFor} onOpen={openEditor} onCopyCode={copyCode} onToggleLock={toggleLock} />
+          <>
+            <ExamsTable exams={listRows} menuItemsFor={menuItemsFor} onOpen={openEditor} onCopyCode={copyCode} onToggleLock={toggleLock} />
+            <div className="v2-manage__pager">
+              <Pagination page={listCurrent} pageSize={LIST_PAGE_SIZE} total={exams.length} onChange={setListPage} />
+            </div>
+          </>
         )
       ) : (
         <div className="v2-manage__viewport" ref={viewportRef}>
           {loading ? (
             <div className="v2-manage__track" style={{ gap: GAP }}>
-              {[0, 1, 2].map((i) => (
-                <Skeleton key={i} width={CARD_W} height={330} style={{ borderRadius: 16, flex: 'none' }} />
+              {Array.from({ length: visible }, (_, i) => (
+                <Skeleton key={i} width={cardW} height={330} style={{ borderRadius: 16, flex: 'none' }} />
               ))}
             </div>
           ) : exams.length === 0 ? (
             <p className="v2-manage__empty">No exams match your filters.</p>
           ) : (
-            <div className="v2-manage__track" style={{ gap: GAP, transform: `translateX(-${current * (CARD_W + GAP)}px)` }}>
+            <div className="v2-manage__track" style={{ gap: GAP, transform: `translateX(-${current * (cardW + GAP)}px)` }}>
               {exams.map((exam, i) => (
                 <ExamCard
                   key={exam.id}
                   exam={exam}
+                  width={cardW}
                   highlighted={i === current}
                   onOpen={() => openEditor(exam)}
                   menuItems={menuItemsFor(exam)}

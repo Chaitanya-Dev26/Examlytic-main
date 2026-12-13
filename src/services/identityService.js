@@ -13,6 +13,13 @@ export const faceClient = createFaceClient({
   getToken: async () => (await supabase.auth.getSession()).data?.session?.access_token || '',
 });
 
+/** The same service with a short wait, for the "do I still need a photo?" question before pages open. */
+export const faceQuickClient = createFaceClient({
+  baseUrl: import.meta.env.VITE_FACE_SERVICE_URL || '',
+  getToken: async () => (await supabase.auth.getSession()).data?.session?.access_token || '',
+  timeoutMs: 6000,
+});
+
 /** One JPEG of what the camera sees now (not mirrored), as base64 without the data: prefix; null if not ready. */
 export function grabFrame(video, { maxWidth = 640, quality = 0.85 } = {}) {
   if (!video || video.readyState < 2 || !video.videoWidth) return null;

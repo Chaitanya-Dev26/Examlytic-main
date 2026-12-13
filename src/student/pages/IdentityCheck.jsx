@@ -25,7 +25,9 @@ const BUSY_STEPS = ['capturing', 'sending', 'id-sending'];
  * after 3 failed tries or when the check can't run, and can skip the card.
  * The teacher sees the photos and every try in the attempt review.
  */
-export default function IdentityCheck({ examId, name, onFinish, onCancel }) {
+// withCard: the student registered an ID card with their first photo
+// (FirstPhoto.jsx). Without one, there's no card step: face check only.
+export default function IdentityCheck({ examId, name, withCard = true, onFinish, onCancel }) {
   const videoRef = useRef(null);
   const streamRef = useRef(null);
   const finishedRef = useRef(false);
@@ -103,6 +105,14 @@ export default function IdentityCheck({ examId, name, onFinish, onCancel }) {
     setStep('id');
   };
 
+  // After the face check: the ID card step, or done when no card was registered.
+  const afterFace = () => {
+    if (withCard) { goToCard(); return; }
+    setNotice('');
+    setCardNote('');
+    setStep('done');
+  };
+
   const runTurn = async () => {
     if (!challenge) return;
     setNotice('');
@@ -123,7 +133,7 @@ export default function IdentityCheck({ examId, name, onFinish, onCancel }) {
       const next = afterStart(res, failed);
       if (next.done) {
         setStep('face-done');
-        setTimeout(goToCard, 1300);
+        setTimeout(afterFace, withCard ? 1300 : 900);
         return;
       }
       setResult(next);
@@ -195,7 +205,7 @@ export default function IdentityCheck({ examId, name, onFinish, onCancel }) {
 
   const inFace = FACE_STEPS.includes(step);
   const inCard = CARD_STEPS.includes(step);
-  const label = inFace ? 'Step 1 of 2 · Face check' : inCard ? 'Step 2 of 2 · ID card' : step === 'done' ? 'All done' : 'Identity check';
+  const label = inFace ? (withCard ? 'Step 1 of 2 · Face check' : 'Face check') : inCard ? 'Step 2 of 2 · ID card' : step === 'done' ? 'All done' : 'Identity check';
   const showVideo = ['camera', 'turn', 'capturing', 'id'].includes(step);
   const turnLeft = /left/i.test(challenge?.challenge || challenge?.prompt || '');
   const ringFill = BURST.frames ? progress / BURST.frames : 0;
@@ -212,7 +222,7 @@ export default function IdentityCheck({ examId, name, onFinish, onCancel }) {
         return (
           <>
             {result?.canContinue && (
-              <Button variant={result.canRetry ? 'outline' : 'primary'} onClick={checkId ? goToCard : finish}>
+              <Button variant={result.canRetry ? 'outline' : 'primary'} onClick={checkId ? afterFace : finish}>
                 Continue
               </Button>
             )}
@@ -274,7 +284,7 @@ export default function IdentityCheck({ examId, name, onFinish, onCancel }) {
       <div className="st-idc">
         <div className="st-idc__bars" aria-hidden="true">
           <i className={inFace ? (step === 'face-done' ? 'is-done' : 'is-active') : 'is-done'} />
-          <i className={step === 'done' ? 'is-done' : inCard ? 'is-active' : ''} />
+          {withCard && <i className={step === 'done' ? 'is-done' : inCard ? 'is-active' : ''} />}
         </div>
 
         <div className={`st-idc__view${showVideo ? '' : ' is-hidden'}`}>
@@ -316,7 +326,7 @@ export default function IdentityCheck({ examId, name, onFinish, onCancel }) {
           <div className="st-idc__center" role="status">
             <span className="st-idc__ok"><LuCheck aria-hidden="true" /></span>
             <h3>Face check done</h3>
-            <p>Next: your college ID card.</p>
+            <p>{withCard ? 'Next: your college ID card.' : 'That\u2019s all.'}</p>
           </div>
         )}
 

@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { LuArrowUpRight, LuTrendingDown, LuTrendingUp } from 'react-icons/lu';
+import { LuArrowUpRight, LuChartPie, LuTrendingDown, LuTrendingUp } from 'react-icons/lu';
 import { getResultOverview } from '../../data/dashboard';
 import { useData } from '../../data/useData';
 import { Card, ErrorState, IconButton, Skeleton } from '../../components/ui';
@@ -80,7 +80,14 @@ export default function ResultOverview() {
   let body;
   if (error) body = <ErrorState error={error} onRetry={refetch} />;
   else if (loading) body = <Skeleton height={220} />;
-  else if (!data) body = <p className="v2-dash-empty">Results appear once students finish exams.</p>;
+  else if (!data) {
+    body = (
+      <div className="v2-dash-empty" role="status">
+        <LuChartPie aria-hidden="true" />
+        <span>Results appear once students finish exams.</span>
+      </div>
+    );
+  }
   else {
     body = (
       <>

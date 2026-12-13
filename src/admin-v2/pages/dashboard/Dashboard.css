@@ -11,9 +11,11 @@
   align-items: stretch;
 }
 
-/* Proportions taken from the reference: left 53% / right 47%, then 65% / 35% */
+/* Layout A: left 53% / right 47%, then 65% / 35%. The two columns of each
+   row end on the same line. */
 .admin-v2 .v2-dashboard__row--top { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
 .admin-v2 .v2-dashboard__row--bottom { grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); }
+.admin-v2 .v2-dashboard__row > * { min-width: 0; }
 
 .admin-v2 .v2-dashboard__col {
   display: flex;
@@ -21,6 +23,13 @@
   gap: var(--space-4);
   min-width: 0;
 }
+/* The chart takes any spare height on the left; on the right Live Exams does,
+   so the insight cards keep their natural height instead of stretching. */
+.admin-v2 .v2-dashboard__col > .v2-attendance { flex: 1; display: flex; flex-direction: column; }
+.admin-v2 .v2-dashboard__col > .v2-attendance .v2-chart { margin-top: auto; }
+.admin-v2 .v2-dashboard__col--side > .v2-live { flex: 1; display: flex; flex-direction: column; }
+.admin-v2 .v2-dashboard__col--side > .v2-live .v2-live__viewport { flex: 1; display: flex; align-items: center; }
+.admin-v2 .v2-dashboard__col--side > .v2-dash-insights { flex: none; }
 
 /* ================= Header ================= */
 .admin-v2 .v2-dash-header {
@@ -145,13 +154,14 @@
 
 .admin-v2 .v2-live__viewport {
   margin-top: var(--space-4);
+  margin-right: var(--space-6);
   overflow: hidden;
 }
 
 .admin-v2 .v2-live__track {
   display: flex;
   align-items: center;
-  transition: transform 0.3s ease;
+  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .admin-v2 .v2-live-card {
@@ -257,7 +267,7 @@
 .admin-v2 .v2-live-card__ring-label { font-size: var(--fs-body-3); }
 
 /* ================= Insight cards ================= */
-.admin-v2 .v2-insights {
+.admin-v2 .v2-dash-insights {
   flex: 1;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -280,52 +290,69 @@
 
 .admin-v2 .v2-insight__title {
   margin: 0;
-  max-width: 16ch;
   font-size: var(--fs-h3);
   font-weight: var(--fw-medium);
   line-height: 1.3;
 }
 
+/* The facts sit at the bottom: each a big number with its label under it,
+   like the stat cards. */
 .admin-v2 .v2-insight__body {
   margin-top: auto;
+  padding-top: var(--space-4);
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-3);
 }
-
-.admin-v2 .v2-insight__line {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-  margin: 0;
-  font-size: var(--fs-body-2);
-  font-weight: var(--fw-regular);
+.admin-v2 .v2-insight__facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: var(--space-4);
 }
-
+.admin-v2 .v2-insight__fact { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
 .admin-v2 .v2-insight__num {
-  font-size: var(--fs-h2);
+  font-size: var(--fs-h1);
   font-weight: var(--fw-medium);
+  letter-spacing: var(--ls-heading);
   line-height: 1;
 }
-
-.admin-v2 .v2-insight__small {
-  font-size: var(--fs-body-3);
-  font-weight: var(--fw-regular);
+.admin-v2 .v2-insight__label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-body-2);
+  color: var(--text-secondary);
 }
-
-.admin-v2 .v2-insight__up {
-  margin-left: var(--space-3);
-  font-size: var(--fs-h3);
-  color: var(--color-success);
-}
-
+.admin-v2 .v2-insight__note { margin: 0; font-size: var(--fs-body-2); color: var(--text-secondary); }
 .admin-v2 .v2-insight__danger { color: var(--color-danger); }
+.admin-v2 .v2-insight__chip {
+  padding: 1px 9px;
+  border-radius: var(--radius-full);
+  background: var(--color-primary-10);
+  color: var(--color-primary);
+  font-size: 12px;
+  font-weight: var(--fw-semibold);
+  white-space: nowrap;
+}
 
 /* ================= Upcoming exams ================= */
-.admin-v2 .v2-upcoming { display: flex; flex-direction: column; }
+.admin-v2 .v2-upcoming { display: flex; flex-direction: column; container-type: inline-size; }
+/* Next up and the list side by side when the card has room, stacked when not. */
+@container (max-width: 700px) {
+  .admin-v2 .v2-upcoming__body { grid-template-columns: minmax(0, 1fr); }
+}
 
-.admin-v2 .v2-upcoming__head { flex-wrap: wrap; }
+.admin-v2 .v2-upcoming__head { display: flex; align-items: center; gap: var(--space-3); }
+.admin-v2 .v2-upcoming__count {
+  padding: 2px 10px;
+  border-radius: var(--radius-full);
+  background: var(--bg-muted);
+  font-size: var(--fs-body-3);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+.admin-v2 .v2-upcoming__add { margin-left: auto; }
 
 .admin-v2 .v2-upcoming__filters {
   display: flex;
@@ -333,6 +360,7 @@
   gap: var(--space-3);
   flex: 1;
   justify-content: flex-end;
+  min-width: 0;
 }
 
 .admin-v2 .v2-search {
@@ -369,7 +397,165 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  margin-top: var(--space-6);
+  flex-wrap: wrap;
+  margin-top: var(--space-5);
+}
+
+/* Next up (teal spotlight) + the other exams beside it */
+.admin-v2 .v2-upcoming__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: var(--space-4);
+  margin-top: var(--space-5);
+  align-items: stretch;
+}
+
+.admin-v2 .v2-nextup {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-6);
+  border-radius: 20px;
+  background: var(--color-primary);
+  color: var(--color-white);
+}
+.admin-v2 .v2-nextup::after {
+  content: '';
+  position: absolute;
+  right: -48px;
+  top: -48px;
+  width: 180px;
+  height: 180px;
+  border-radius: var(--radius-full);
+  background: rgb(255 255 255 / 0.06);
+  pointer-events: none;
+}
+.admin-v2 .v2-nextup > * { position: relative; }
+.admin-v2 .v2-nextup__label {
+  font-size: var(--fs-body-3);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.75;
+}
+.admin-v2 .v2-nextup__title {
+  margin: 0;
+  font-size: var(--fs-h2);
+  font-weight: var(--fw-medium);
+  letter-spacing: var(--ls-heading);
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.admin-v2 .v2-nextup__sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--fs-body-3);
+  opacity: 0.85;
+}
+.admin-v2 .v2-nextup__chip {
+  padding: 2px 10px;
+  border-radius: var(--radius-full);
+  background: var(--color-white);
+  color: var(--color-primary);
+  font-weight: var(--fw-semibold);
+  font-size: 11px;
+}
+.admin-v2 .v2-nextup__bottom {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-top: auto;
+}
+.admin-v2 .v2-nextup__meta {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+  font-size: var(--fs-body-3);
+  min-width: 0;
+}
+.admin-v2 .v2-nextup__meta li { display: flex; align-items: center; gap: var(--space-2); white-space: nowrap; }
+.admin-v2 .v2-nextup__meta svg { width: 16px; height: 16px; flex: none; }
+.admin-v2 .v2-nextup__ring-num { font-size: var(--fs-h3); font-weight: var(--fw-semibold); line-height: 1.1; }
+.admin-v2 .v2-nextup__ring-label { font-size: 11px; opacity: 0.85; }
+.admin-v2 .v2-nextup__cta {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 36px;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--color-white);
+  color: var(--color-black);
+  font-size: var(--fs-body-3);
+  font-weight: var(--fw-medium);
+  cursor: pointer;
+}
+.admin-v2 .v2-nextup__cta svg { width: 16px; height: 16px; transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1); }
+.admin-v2 .v2-nextup__cta:hover svg { transform: translateX(3px); }
+.admin-v2 .v2-nextup__cta:focus-visible { outline: 2px solid var(--color-white); outline-offset: 3px; }
+
+.admin-v2 .v2-later {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+  min-width: 0;
+}
+.admin-v2 .v2-later__row {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: 14px;
+  background: var(--bg-muted);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.admin-v2 .v2-later__row:hover { transform: translateY(-1px); background: var(--color-gray-100); }
+.admin-v2 .v2-later__date {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: var(--color-white);
+  line-height: 1;
+}
+.admin-v2 .v2-later__date b { font-size: var(--fs-h3); font-weight: var(--fw-semibold); }
+.admin-v2 .v2-later__date small { margin-top: 3px; font-size: 11px; color: var(--text-secondary); text-transform: uppercase; }
+.admin-v2 .v2-later__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.admin-v2 .v2-later__name,
+.admin-v2 .v2-later__sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admin-v2 .v2-later__name { font-size: var(--fs-body-2); font-weight: var(--fw-semibold); }
+.admin-v2 .v2-later__sub { font-size: 12px; color: var(--text-secondary); }
+.admin-v2 .v2-later__left { font-size: 12px; font-weight: var(--fw-semibold); white-space: nowrap; }
+.admin-v2 .v2-later__empty {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
+  background: var(--bg-muted);
+  color: var(--color-black);
+  font-size: var(--fs-body-1);
+  font-weight: var(--fw-medium);
+  padding: var(--space-6);
 }
 
 .admin-v2 .v2-upcoming__types { display: flex; gap: var(--space-3); }
@@ -517,7 +703,32 @@
 
 /* Default card padding on the dashboard is a little roomier */
 .admin-v2 .v2-dashboard .v2-card { padding: var(--space-6); }
-.admin-v2 .v2-dashboard .v2-stat { padding: var(--space-4) var(--space-5) var(--space-5); }
+/* Dashboard stat cards (narrow: they share the left column three across):
+   a bit more room, and the value on two tidy lines in every card: the big
+   number, then its label (+ change) under it. The look is unchanged. */
+.admin-v2 .v2-dashboard .v2-stat {
+  min-height: 140px;
+  gap: var(--space-4);
+  padding: var(--space-5);
+}
+.admin-v2 .v2-dashboard .v2-stat__value {
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-2);
+  row-gap: var(--space-2);
+}
+.admin-v2 .v2-dashboard .v2-stat__num {
+  flex-basis: 100%;
+  font-size: var(--fs-h1);
+}
+.admin-v2 .v2-dashboard .v2-stat__unit,
+.admin-v2 .v2-dashboard .v2-stat__live {
+  margin-left: 0;
+  font-size: var(--fs-body-2);
+  color: var(--text-secondary);
+}
+.admin-v2 .v2-dashboard .v2-stat__live { color: var(--color-success); font-weight: var(--fw-medium); }
+.admin-v2 .v2-dashboard .v2-stat__value .v2-change { margin-left: auto; }
 .admin-v2 .v2-dashboard .v2-live { padding: var(--space-6) 0 var(--space-6) var(--space-6); }
 .admin-v2 .v2-dashboard .v2-live .v2-card-head { padding-right: var(--space-6); }
 .admin-v2 .v2-dashboard .v2-insight { padding: var(--space-5); }
@@ -527,19 +738,18 @@
 @media (min-width: 1600px) {
   .admin-v2 .v2-dashboard,
   .admin-v2 .v2-dashboard__row,
-  .admin-v2 .v2-dashboard__col,
-  .admin-v2 .v2-stats,
-  .admin-v2 .v2-insights { gap: var(--space-5); }
+  .admin-v2 .v2-dashboard .v2-stats,
+  .admin-v2 .v2-dash-insights { gap: var(--space-5); }
 }
 
-@media (max-width: 1279px) {
+@media (max-width: 1100px) {
   .admin-v2 .v2-dashboard__row--top,
   .admin-v2 .v2-dashboard__row--bottom { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 760px) {
-  .admin-v2 .v2-stats,
-  .admin-v2 .v2-insights { grid-template-columns: minmax(0, 1fr); }
+  .admin-v2 .v2-dashboard .v2-stats,
+  .admin-v2 .v2-dash-insights { grid-template-columns: minmax(0, 1fr); }
   .admin-v2 .v2-upcoming__filters { justify-content: stretch; }
   .admin-v2 .v2-search { flex: 1 1 auto; }
   .admin-v2 .v2-upcoming__toolbar { flex-wrap: wrap; }
@@ -549,13 +759,38 @@
 @media (prefers-reduced-motion: reduce) {
   .admin-v2 .v2-live__track,
   .admin-v2 .v2-live-card,
-  .admin-v2 .v2-chart__tooltip { transition: none; }
+  .admin-v2 .v2-chart__tooltip,
+  .admin-v2 .v2-later__row,
+  .admin-v2 .v2-nextup__cta svg { transition: none; }
 }
 
 /* Real-data states */
+/* Empty messages ("No exams are live right now.", …): a soft box with an
+   icon and readable text, centred in the space. */
 .admin-v2 .v2-dash-empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 160px;
   margin: var(--space-4) 0 0;
-  font-size: var(--fs-body-2);
-  color: var(--text-secondary);
+  padding: var(--space-6);
+  border-radius: 18px;
+  background: var(--bg-muted);
+  color: var(--color-black);
+  font-size: var(--fs-body-1);
+  font-weight: var(--fw-medium);
+  text-align: center;
+}
+.admin-v2 .v2-dash-empty svg {
+  width: 40px;
+  height: 40px;
+  padding: 10px;
+  border-radius: var(--radius-full);
+  background: var(--color-white);
+  color: var(--color-primary);
 }
 .admin-v2 .v2-results__change.is-down { color: var(--color-danger); }

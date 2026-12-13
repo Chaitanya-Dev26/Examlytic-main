@@ -244,6 +244,64 @@ class BiometricStore:
         self._references.drop(user_id)
         return path
 
+    def has_reference(self, user_id: str) -> bool:
+        """An enrolled reference photo, read fresh (not cached)."""
+        profile = self.get_profile(user_id)
+        return bool(profile and profile.get("enrollment_status") == "enrolled")
+
+    def save_self_reference(self, user_id: str, embedding: np.ndarray, jpeg: bytes) -> bool:
+        """The student's own first photo: only when they have no enrolled one. False when
+        one already exists (a second photo is refused until an admin deletes it)."""
+        path = f"{user_id}/reference.jpg"
+        stamp = now_iso()
+        row = {
+            "user_id": user_id,
+            "storage_path": path,
+            "enrollment_status": "enrolled",
+            "enrolled_at": stamp,
+            "updated_at": stamp,
+            "enrolled_by": user_id,
+        }
+        try:
+            self.client.table("face_profiles").insert(row).execute()
+        except Exception as err:  # noqa: BLE001
+            if str(getattr(err, "code", "")) != "23505":  # not "already exists"
+                raise
+            # A pending / revoked row may be taken over; an enrolled one never.
+            res = (
+                self.client.table("face_profiles")
+                .update(row)
+                .eq("user_id", user_id)
+                .neq("enrollment_status", "enrolled")
+                .execute()
+            )
+            if not getattr(res, "data", None):
+                return False
+        try:
+            self.bucket.upload(path=path, file=jpeg, file_options={"content-type": "image/jpeg", "upsert": "true"})
+            self._save_template(user_id, embedding)
+        except Exception:
+            # Undo the claim, so the student can try again.
+            self.client.table("face_profiles").delete().eq("user_id", user_id).eq("enrolled_by", user_id).execute()
+            self._references.drop(user_id)
+            raise
+        self._references.drop(user_id)
+        return True
+
+    def has_reference_id_card(self, user_id: str) -> bool:
+        """An ID card photo registered with the student's first photo ({user_id}/reference-id.jpg)."""
+        try:
+            items = self.bucket.list(user_id, {"search": "reference-id.jpg"}) or []
+        except Exception:  # noqa: BLE001 - can't tell: no card step
+            return False
+        return any((i or {}).get("name") == "reference-id.jpg" for i in items)
+
+    def save_reference_id_card(self, user_id: str, jpeg: bytes) -> str:
+        """The ID card photo taken with the student's own first photo (a hint for teachers)."""
+        path = f"{user_id}/reference-id.jpg"
+        self.bucket.upload(path=path, file=jpeg, file_options={"content-type": "image/jpeg", "upsert": "true"})
+        return path
+
     def user_exists(self, user_id: str) -> bool:
         res = self.client.table("users").select("id").eq("id", user_id).limit(1).execute()
         return bool(getattr(res, "data", None))
@@ -334,7 +392,7 @@ class BiometricStore:
 
         The check rows stay (when and whether a face matched), without any photo or template.
         """
-        photos: List[str] = [f"{user_id}/reference.jpg"]
+        photos: List[str] = [f"{user_id}/reference.jpg", f"{user_id}/reference-id.jpg"]
         res = (
             self.client.table("attempt_identity_checks")
             .select("id, photo_path, id_card_path")

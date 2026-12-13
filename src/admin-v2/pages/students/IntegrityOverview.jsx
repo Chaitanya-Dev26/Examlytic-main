@@ -13,7 +13,7 @@ const BANDS = [
 
 const EMPTY_TICK = 'var(--color-gray-100)';
 
-function TickRing({ counts, total }) {
+function TickRing({ counts, total, centerValue, centerLabel }) {
   const c = SIZE / 2;
   const rOuter = c - 2;
   const rInner = rOuter - 16;
@@ -46,8 +46,8 @@ function TickRing({ counts, total }) {
         })}
       </svg>
       <div className="v2-integrity__center">
-        <span className="v2-integrity__center-num">{total}</span>
-        <span className="v2-integrity__center-label">Tested</span>
+        <span className="v2-integrity__center-num">{centerValue}</span>
+        <span className="v2-integrity__center-label">{centerLabel}</span>
       </div>
     </div>
   );
@@ -55,28 +55,45 @@ function TickRing({ counts, total }) {
 
 export default function IntegrityOverview() {
   const { data, error, refetch } = useData(getIntegrityOverview);
+  const total = data?.total || 0;
+  const pct = (n) => (total ? Math.round((n / total) * 100) : 0);
 
   return (
     <Card className="v2-integrity">
-      <h2 className="v2-side-title">Integrity Overview</h2>
+      <div className="v2-integrity__head">
+        <h2 className="v2-side-title">Integrity Overview</h2>
+        {data && (
+          <span className="v2-integrity__chip">
+            <strong>{total}</strong> tested
+          </span>
+        )}
+      </div>
       {error ? (
         <ErrorState error={error} onRetry={refetch} compact style={{ marginTop: 16 }} />
       ) : !data ? (
-        <Skeleton height={180} style={{ marginTop: 16 }} />
+        <Skeleton height={320} style={{ marginTop: 16 }} />
       ) : (
-        <div className="v2-integrity__body">
-          <TickRing counts={data} total={data.total} />
-          <ul className="v2-integrity__legend">
+        <>
+          <TickRing counts={data} total={total} centerValue={total ? `${pct(data.high)}%` : '—'} centerLabel="High integrity" />
+          <ul className="v2-integrity__bands">
             {BANDS.map((b) => (
-              <li key={b.key} style={{ '--band-color': b.color }}>
-                <span className="v2-integrity__legend-label">{b.label}</span>
-                <span className="v2-integrity__legend-stats">
-                  <strong>{data[b.key]}</strong> · {b.range}
+              <li key={b.key} className="v2-integrity__band" style={{ '--band-color': b.color }}>
+                <span className="v2-integrity__dot" aria-hidden="true" />
+                <span className="v2-integrity__name">
+                  <strong>{b.label}</strong>
+                  <span>{b.range}</span>
+                </span>
+                <span className="v2-integrity__count">
+                  <strong>{data[b.key]}</strong>
+                  {data[b.key] === 1 ? 'student' : 'students'} · {pct(data[b.key])}%
+                </span>
+                <span className="v2-integrity__track" aria-hidden="true">
+                  <span className="v2-integrity__fill" style={{ transform: `scaleX(${pct(data[b.key]) / 100})` }} />
                 </span>
               </li>
             ))}
           </ul>
-        </div>
+        </>
       )}
     </Card>
   );
