@@ -4,6 +4,7 @@ import { LuBan, LuCalendarX, LuClock, LuLock, LuUserX } from 'react-icons/lu';
 import { useAuth } from '../hooks/useAuth';
 import { Button, StatusPill, StudentShell } from '../student/ui';
 import { countdownParts } from '../student/pages/examDetails.js';
+import { releaseScreenShare } from '../services/proctoring/screenShare.js';
 import '../student/pages/blocked.css';
 
 const formatWhen = (iso) => {
@@ -99,8 +100,15 @@ function ExamBlocked() {
   const msg = messageFor(reason, exam, user?.email);
   const Icon = msg.Icon;
 
+  // Nothing can start from here: stop a screen share kept from a device
+  // check (Chrome's "sharing your screen" bar would stay up while waiting).
+  useEffect(() => { releaseScreenShare(); }, []);
+
   // ExamStatusCheck loads the exam's availability once, so ask the server again with a reload.
   const recheck = () => window.location.replace(`/exam/${id}`);
+  // The exam just opened: go through the device check (it shares the screen
+  // for the exam), not straight to the exam page without a share.
+  const opened = () => window.location.replace(`/diagnostics/${id}`);
 
   // Sign out, then come back to the code page with the account the student picks.
   const switchAccount = async () => {
@@ -117,7 +125,7 @@ function ExamBlocked() {
           <p>{msg.body}</p>
 
           {reason === 'scheduled' && exam?.start_at && (
-            <OpensIn startAt={exam.start_at} onOpen={recheck} />
+            <OpensIn startAt={exam.start_at} onOpen={opened} />
           )}
 
           {exam?.title && (
@@ -129,7 +137,7 @@ function ExamBlocked() {
 
           <div className="st-bl__actions">
             {reason === 'not_assigned' && <Button onClick={switchAccount}>Switch account</Button>}
-            {reason === 'scheduled' && <Button onClick={() => navigate(`/diagnostics/${id}`)}>Check my device now</Button>}
+            {reason === 'scheduled' && <Button onClick={() => navigate(`/diagnostics/${id}`, { state: { practice: true } })}>Check my device now</Button>}
             {reason === 'locked' && <Button onClick={recheck}>Try again</Button>}
             <Button variant="outline" onClick={() => navigate('/examcode')}>Enter a different code</Button>
           </div>

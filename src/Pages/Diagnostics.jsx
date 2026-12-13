@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Navigate, useNavigate, useParams } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
     LuArrowRight,
     LuCheck,
@@ -14,8 +14,10 @@ import {
 } from 'react-icons/lu';
 import supabase from "../SupabaseClient";
 import { parseExamConfig, resolveExamConfigFlag } from "../utils/examConfig";
-import { resolveDeviceChecks, runEnvironmentChecks, wholeScreenShared } from "../services/proctoring/checks";
+import { markStep, passKey } from "../student/pages/checkInPass.js";
+import { CHECK_KEYS, resolveDeviceChecks, runEnvironmentChecks, wholeScreenShared } from "../services/proctoring/checks";
 import { faceClient } from "../services/identityService";
+import { SCREEN_VIDEO, keepScreenShare, releaseScreenShare } from "../services/proctoring/screenShare.js";
 import { doneRoute, findTakenAttempt } from "../services/attemptAccess";
 import Loader from "../Components/common/Loader";
 import { Button, Spinner, StatusPill, StudentShell } from "../student/ui";
@@ -103,9 +105,21 @@ function Tips() {
     );
 }
 
+/** Every teacher check set to Block: used when the exam's own choices can't be loaded. */
+function strictDeviceChecks() {
+    return Object.fromEntries(CHECK_KEYS.map((key) => [key, 'block']));
+}
+
 function DeviceCheck() {
     const { examCode: examId } = useParams();
     const navigate = useNavigate();
+    const location = useLocation();
+    // Opened from the "exam opens soon" page to practise: the exam can't start
+    // yet, so Continue goes back there and the screen share isn't kept.
+    const practice = Boolean(location.state?.practice);
+    const continuingRef = useRef(false); // going on to the exam: keep the screen share
+    const mountedRef = useRef(true);
+    const mediaTurnRef = useRef(0); // the newest camera request; older ones are stopped
 
     const videoRef = useRef(null);
     const streamRef = useRef(null);
@@ -114,6 +128,9 @@ function DeviceCheck() {
 
     const [exam, setExam] = useState(null);
     const [policy, setPolicy] = useState(() => resolveDeviceChecks(null));
+    // The teacher's Block / Flag choices: Continue waits for them. If they
+    // can't be loaded (after retries), every check blocks, so none is skipped.
+    const [policyState, setPolicyState] = useState('loading'); // loading | ready | strict
     const [identityOn, setIdentityOn] = useState(true);
     const [camera, setCamera] = useState({ status: 'checking' });
     const [mic, setMic] = useState({ status: 'checking', heard: false });
@@ -127,18 +144,31 @@ function DeviceCheck() {
     // ---- the exam: name, Block/Flag choices, identity step ----
     useEffect(() => {
         let cancelled = false;
-        supabase
-            .from('exams')
-            .select('title, code, instructions')
-            .eq('id', examId)
-            .maybeSingle()
-            .then(({ data }) => {
-                if (cancelled || !data) return;
+        let timer = 0;
+        const load = async (tries) => {
+            let data = null;
+            try {
+                const res = await supabase
+                    .from('exams')
+                    .select('title, code, instructions')
+                    .eq('id', examId)
+                    .maybeSingle();
+                data = res.error ? null : res.data;
+            } catch { data = null; }
+            if (cancelled) return;
+            if (data) {
                 setExam(data);
                 setPolicy(resolveDeviceChecks(parseExamConfig(data.instructions)));
                 setIdentityOn(faceClient.configured && resolveExamConfigFlag(data, 'identity_check', false));
-            });
-        return () => { cancelled = true; };
+                setPolicyState('ready');
+                return;
+            }
+            if (tries > 1) { timer = setTimeout(() => load(tries - 1), 1500); return; }
+            setPolicy(strictDeviceChecks());
+            setPolicyState('strict');
+        };
+        load(3);
+        return () => { cancelled = true; clearTimeout(timer); };
     }, [examId]);
 
     // ---- microphone level ----
@@ -196,6 +226,12 @@ function DeviceCheck() {
         setCameraId(s.deviceId || '');
         setMic(audio ? { status: 'pass', label: audio.label, heard: false } : { status: 'fail' });
         startAudio(stream);
+        // Unplugged or taken by another app after the check: show it again.
+        if (video) {
+            video.onended = () => {
+                if (streamRef.current === stream) setCamera({ status: 'fail' });
+            };
+        }
     }, [startAudio]);
 
     const listCameras = useCallback(async () => {
@@ -208,21 +244,35 @@ function DeviceCheck() {
     }, []);
 
     const openMedia = useCallback(async (deviceId) => {
+        // Only the newest request counts. A camera that arrives after a newer
+        // request, or after the page closed (Back while the permission prompt
+        // was open), is stopped at once so the camera light goes off.
+        const turn = ++mediaTurnRef.current;
+        const stale = (stream) => {
+            if (turn === mediaTurnRef.current && mountedRef.current) return false;
+            stream?.getTracks().forEach((t) => t.stop());
+            return true;
+        };
         stopStream();
         stopAudio();
         setCamera({ status: 'checking' });
         setMic({ status: 'checking', heard: false });
         const video = deviceId ? { deviceId: { exact: deviceId } } : true;
         try {
-            attachStream(await navigator.mediaDevices.getUserMedia({ video, audio: true }));
+            const stream = await navigator.mediaDevices.getUserMedia({ video, audio: true });
+            if (stale(stream)) return;
+            attachStream(stream);
         } catch (err) {
+            if (stale(null)) return;
             console.warn('[Diagnostics] camera + microphone failed:', err);
             try {
                 // Camera only, so we can say which one is blocked.
                 const stream = await navigator.mediaDevices.getUserMedia({ video });
+                if (stale(stream)) return;
                 attachStream(stream);
                 setMic({ status: 'fail' });
             } catch {
+                if (stale(null)) return;
                 setCamera({ status: 'fail' });
                 setMic({ status: 'fail' });
             }
@@ -243,6 +293,7 @@ function DeviceCheck() {
     }, []);
 
     useEffect(() => {
+        mountedRef.current = true;
         (async () => {
             await openMedia();
             // After the permission, so device names are visible.
@@ -255,8 +306,15 @@ function DeviceCheck() {
         return () => {
             navigator.mediaDevices?.removeEventListener?.('devicechange', onDevices);
             window.screen?.removeEventListener?.('change', onScreen);
+            mediaTurnRef.current += 1; // a camera still being asked for is stopped when it arrives
             stopStream();
             stopAudio();
+            // Left without continuing to the exam: stop the kept screen share.
+            // Deferred, so React's dev double-mount doesn't drop it.
+            mountedRef.current = false;
+            setTimeout(() => {
+                if (!mountedRef.current && !continuingRef.current) releaseScreenShare();
+            }, 0);
         };
         // Runs once on mount; the callbacks are stable.
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -311,12 +369,31 @@ function DeviceCheck() {
         setScreen({ status: 'checking', whole: null });
         try {
             const stream = await navigator.mediaDevices.getDisplayMedia({
-                video: { displaySurface: 'monitor' },
+                video: { displaySurface: 'monitor', ...SCREEN_VIDEO },
                 monitorTypeSurfaces: 'include',
                 selfBrowserSurface: 'exclude',
             });
             const whole = wholeScreenShared(stream.getVideoTracks()[0]?.getSettings?.());
-            stream.getTracks().forEach((t) => t.stop());
+            // Keep the share for the exam page, so it never opens a second
+            // picker (a picker throws Chrome out of fullscreen). Nothing is
+            // recorded or sent until the exam starts. A window or tab share
+            // isn't kept: the exam needs the entire screen.
+            if (whole === false) {
+                stream.getTracks().forEach((t) => t.stop());
+                releaseScreenShare();
+            } else if (practice) {
+                // Practice only: the exam isn't open yet, nothing to keep it for.
+                stream.getTracks().forEach((t) => t.stop());
+            } else {
+                keepScreenShare(stream);
+                // "Stop sharing" pressed after the check: ask for it again.
+                const track = stream.getVideoTracks()[0];
+                if (track) {
+                    track.onended = () => {
+                        if (mountedRef.current) setScreen({ status: 'idle', whole: null });
+                    };
+                }
+            }
             setScreen({ status: 'shared', whole });
         } catch (err) {
             console.warn('[Diagnostics] screen share cancelled:', err);
@@ -324,7 +401,10 @@ function DeviceCheck() {
         }
     };
 
-    const view = buildDeviceRows({ camera, mic, screen, connection, env, policy, ua: navigator.userAgent });
+    const rowsView = buildDeviceRows({ camera, mic, screen, connection, env, policy, ua: navigator.userAgent });
+    const view = policyState === 'loading' && rowsView.canContinue
+        ? { ...rowsView, canContinue: false, reason: 'Loading the exam settings…' }
+        : rowsView;
     const screenRow = view.rows.find((r) => r.key === 'screen');
     const allPassed = view.total > 0 && view.passed === view.total;
     const shareButton = (
@@ -479,9 +559,15 @@ function DeviceCheck() {
                         size="lg"
                         className={view.canContinue ? 'st-dc__go is-ready' : 'st-dc__go'}
                         disabled={!view.canContinue}
-                        onClick={() => navigate(`/exam/${examId}`)}
+                        onClick={() => {
+                            if (practice) { navigate(`/exam/${examId}`, { replace: true }); return; }
+                            continuingRef.current = true;
+                            // Check-in pass, step 1 (src/student/pages/checkInPass.js).
+                            try { sessionStorage.setItem(passKey(examId), markStep(sessionStorage.getItem(passKey(examId)), 'checked')); } catch { /* storage off */ }
+                            navigate(`/exam/${examId}`);
+                        }}
                     >
-                        Continue to exam details <LuArrowRight aria-hidden="true" />
+                        {practice ? 'Done, back to waiting' : 'Continue to exam details'} <LuArrowRight aria-hidden="true" />
                     </Button>
                 </section>
             </div>

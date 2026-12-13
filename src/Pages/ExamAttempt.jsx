@@ -6,10 +6,16 @@ import Navbar from "../Components/common/Navbar"
 import { Room, Track } from 'livekit-client';
 import { FaVideo, FaVideoSlash, FaDesktop, FaExclamationTriangle, FaUser, FaFlag, FaRegFlag, FaLock, FaChevronLeft, FaChevronRight, FaCalculator, FaCheckCircle, FaInfoCircle, FaPencilAlt, FaEraser, FaTrash, FaShieldAlt } from 'react-icons/fa';
 import { useReactMediaRecorder } from 'react-media-recorder';
+import { LuArrowLeft, LuArrowRight, LuCheck, LuCircleAlert, LuClock, LuCornerUpLeft, LuFlag, LuMaximize, LuMessageSquare, LuRotateCcw, LuTriangleAlert, LuWifiOff } from 'react-icons/lu';
 import { uploadToCloudinary } from "../utils/cloudinary";
 import Loader from "../Components/common/Loader";
 import { toast } from 'react-toastify';
-import { fetchLiveKitToken, sendStudentHeartbeat, autoSaveAnswers, submitExamAttempt, fetchExamDetails } from "../services/examService";
+import { fetchLiveKitToken, sendStudentHeartbeat, autoSaveAnswers, submitExamAttempt, fetchExamDetails, saveAnswersOnce, saveAnswersKeepalive } from "../services/examService";
+import { RECORDING_BITS, SCREEN_VIDEO, isLiveShare, limitScreenShare, takeScreenShareWithReason } from "../services/proctoring/screenShare.js";
+import { createSwitchableTrack } from "../services/proctoring/recordingTracks.js";
+import { serverNow } from "../services/serverClock.js";
+import { createAnswerSync, readLocal, restoreAnswers, roughKey, saveStatusText, storageKey } from "../services/answerSync.js";
+import { enterFullscreen } from "../utils/fullscreen.js";
 import {
   logExamEvent,
   logExamFlag,
@@ -21,10 +27,25 @@ import { useIdentityChecks } from "../services/proctoring/useIdentityChecks";
 import { useExamLockdown } from "../services/proctoring/useExamLockdown";
 import { DEVICE_CHECKS, resolveDeviceChecks, wholeScreenShared } from "../services/proctoring/checks";
 import LockOverlay from "../Components/exam/LockOverlay";
+import { Button, ExamlyticMark, Modal, StatusPill, ErrorState } from "../student/ui";
+import { brandMarkKind, cameraPauseText, cameraProblemOf, clock, collegeInitials, examCounts, isAnswered, isLiveCamera, nudgeText, optionIndexForKey, paceMinutes, shownByFilter, timeWords, timerTone, wordCount } from "../student/pages/examScreen.js";
+import "../student/pages/exam.css";
+import { useBranding } from "../hooks/useBranding";
 import QuestionWatermark from "../Components/exam/QuestionWatermark";
 import { createAnswerTimeline, createTypingTracker, describeSelection, deviceSnapshot, tamperSignals } from "../services/proctoring/telemetry";
 import { webglRenderer } from "../services/proctoring/checks";
 import { parseExamConfig, resolveExamConfigFlag } from "../utils/examConfig";
+import { mayOpenAttempt, passKey } from "../student/pages/checkInPass.js";
+import { attemptOnOpen, autoSubmitRetryDelay, readSubmitResult, secondsUntil, shouldSendHeartbeat } from "../services/examRules.js";
+
+// The recorder's settings, made once (see useReactMediaRecorder below).
+const RECORDER_AUDIO = { echoCancellation: true, noiseSuppression: true, sampleRate: 44100 };
+const RECORDER_OPTIONS = {
+  // About 6.5 MB for 2 minutes (src/services/proctoring/screenShare.js).
+  audioBitsPerSecond: RECORDING_BITS.audio,
+  videoBitsPerSecond: RECORDING_BITS.video,
+  bitsPerSecond: RECORDING_BITS.video + RECORDING_BITS.audio,
+};
 
 export default function ExamAttempt() {
   const { id: examId } = useParams()
@@ -88,13 +109,54 @@ export default function ExamAttempt() {
     // Time on each question.
     if (activeQuestionId) typingRef.current.question(activeQuestionId, Date.now());
   }, [activeQuestionId]);
-  const [flags, setFlags] = useState([]);
+  const [, setFlags] = useState([]); // recent webcam flags (camera hint uses `nudge`)
   const [flaggedQuestions, setFlaggedQuestions] = useState({});
   const [notes, setNotes] = useState('');
+  // Exam screen (Phase 3, mockup ui-mockups/exam.html v2)
+  const [navFilter, setNavFilter] = useState('all'); // all | left | flag
+  const paletteRef = useRef(null); // the question palette's scrolling grid
+  const [paletteMore, setPaletteMore] = useState(false); // more tiles below: show the fade
+  const [paletteOpen, setPaletteOpen] = useState(false); // smaller screens: palette shown under the strip
+  // The top bar grows with its warning strips: the side columns stick below
+  // it (--st-x-bar-h), not at a fixed 94px that they'd slide under.
+  const barRef = useRef(null);
+  const [swapDir, setSwapDir] = useState(0); // question slide direction
+  const [confirmOpen, setConfirmOpen] = useState(false); // in-page submit check
+  const confirmReasonRef = useRef('finish_button');
+  const [restoredCount, setRestoredCount] = useState(0); // "Welcome back" strip
+  const [submitError, setSubmitError] = useState(null); // "didn't submit" strip
+  // This exam was opened in another tab: this one pauses (no saves, no submit).
+  const [otherTab, setOtherTab] = useState(false);
+  const otherTabRef = useRef(false);
+  const tabIdRef = useRef(null); // this tab's id for the one-tab check
+  const [submitReasonShown, setSubmitReasonShown] = useState(null); // time's up vs submitting
+  const [nudge, setNudge] = useState(null); // { episodeId, type } camera hint
+  const [examDurationSec, setExamDurationSec] = useState(0);
+  // Answer saving: on this computer first, then the server (src/services/answerSync.js).
+  const syncRef = useRef(null);
+  const accessTokenRef = useRef(null);
+  const [saveStatus, setSaveStatus] = useState(null);
+  const [isOnline, setIsOnline] = useState(() => (typeof navigator === 'undefined' ? true : navigator.onLine !== false));
+  const diagramImageRef = useRef(null); // the drawing as an image, kept on this computer
   const [currentDateTime, setCurrentDateTime] = useState(new Date());
   const [webcamReady, setWebcamReady] = useState(false);
+  // College logo + name from Settings for the top bar (same source as the other pages).
+  const branding = useBranding();
+  const [brandLogoFailed, setBrandLogoFailed] = useState(false);
+  // Camera off (couldn't start, or stopped mid-exam): the problem key for the
+  // pause card (cameraProblemOf, or 'lost'); null while it's fine or starting.
+  const [cameraOff, setCameraOff] = useState(null);
+  const cameraPendingRef = useRef(null); // the camera request in flight (one at a time)
+  const cameraOffLoggedRef = useRef(false); // CAMERA_OFF logged, CAMERA_RESTORED not yet
+  const cameraPubRef = useRef(null); // { room, track } shown on the teacher's live view
+  const recordingWaitsRef = useRef(false); // recording starts once camera + screen are on
+  // The recording's steady tracks, fed from the live screen share and mic
+  // (recordingTracks.js), so a new share or a restarted camera is recorded too.
+  const recVideoRef = useRef(null);
+  const recAudioRef = useRef(null);
+  const startScreenRecordingRef = useRef(null);
   const [referenceTab, setReferenceTab] = useState('notes'); // 'notes' | 'diagram'
-  const [diagramColor, setDiagramColor] = useState('#059669');
+  const [diagramColor, setDiagramColor] = useState('#000000');
   const [isEraser, setIsEraser] = useState(false);
   const diagramCanvasRef = useRef(null);
   const isDrawingRef = useRef(false);
@@ -111,17 +173,12 @@ export default function ExamAttempt() {
     typeof document !== 'undefined' ? Boolean(document.fullscreenElement) : false
   );
 
+  // Normally the rules page already turned fullscreen on (inside the student's
+  // click). This is the fallback, and the "Back to fullscreen" button.
   const requestFullscreenLock = useCallback(async () => {
-    try {
-      const elem = document.documentElement;
-      if (!document.fullscreenElement) {
-        if (elem.requestFullscreen) await elem.requestFullscreen();
-        else if (elem.webkitRequestFullscreen) await elem.webkitRequestFullscreen();
-      }
-      setIsFullscreenLocked(Boolean(document.fullscreenElement || document.webkitFullscreenElement));
-    } catch (err) {
-      console.warn('[BrowserLock] Fullscreen request requires user gesture or was declined:', err);
-    }
+    const on = await enterFullscreen();
+    if (!on) console.warn('[BrowserLock] Fullscreen needs a click, or was declined.');
+    setIsFullscreenLocked(on);
   }, []);
 
   useEffect(() => {
@@ -190,18 +247,6 @@ export default function ExamAttempt() {
     return () => window.removeEventListener('online', handleOnline)
   }, [])
 
-  const formatTime = (totalSeconds) => {
-    const hours = Math.floor(totalSeconds / 3600)
-    const minutes = Math.floor((totalSeconds % 3600) / 60)
-    const seconds = totalSeconds % 60
-    return {
-      hours: hours.toString().padStart(2, '0'),
-      minutes: minutes.toString().padStart(2, '0'),
-      seconds: seconds.toString().padStart(2, '0')
-    }
-  }
-
-  const { hours, minutes, seconds } = formatTime(timeLeft)
 
   // Save a webcam flag (exam_flags) through the shared retry + offline queue.
   // `occurredAt` = when it really happened (the episode start), so the flag
@@ -244,14 +289,8 @@ export default function ExamAttempt() {
     nativePromptsOpenRef.current = Math.max(0, nativePromptsOpenRef.current - 1);
     blurQuietUntilRef.current = Date.now() + 1500;
   }, []);
-  const recorderPromptRef = useRef(false)
   // Last recorder state written to exam_logs (one RECORDING_STARTED / STOPPED each).
   const recordingStateLoggedRef = useRef(null)
-  const endRecorderPrompt = useCallback(() => {
-    if (!recorderPromptRef.current) return;
-    recorderPromptRef.current = false;
-    endNativePrompt();
-  }, [endNativePrompt]);
 
   // Webcam episodes (src/services/proctoring/useWebcamProctoring.js):
   // one flag when an episode starts, one log row when it ends (with duration).
@@ -270,16 +309,20 @@ export default function ExamAttempt() {
         message: 'Webcam checks could not run',
       }, activityCtx());
     }
+    if (nudgeText(ep.type)) setNudge({ episodeId: ep.episodeId, type: ep.type });
     return saveFlag(ep.type, { ...ep.details, episode_id: ep.episodeId, started_at: startedAt }, ep.startedAt);
   }, [saveFlag]);
-  const handleEpisodeEnd = useCallback((ep) => logExamEvent('PROCTOR_EPISODE_ENDED', {
+  const handleEpisodeEnd = useCallback((ep) => {
+    setNudge((n) => (n && n.episodeId === ep.episodeId ? null : n));
+    return logExamEvent('PROCTOR_EPISODE_ENDED', {
     flag_type: ep.type,
     episode_id: ep.episodeId,
     started_at: new Date(ep.startedAt).toISOString(),
     ended_at: new Date(ep.endedAt).toISOString(),
     duration_ms: ep.durationMs,
     details: ep.details,
-  }, activityCtx()), []);
+  }, activityCtx());
+  }, []);
 
   useWebcamProctoring({
     videoRef,
@@ -314,6 +357,10 @@ export default function ExamAttempt() {
   const cleanupResources = useCallback(() => {
     console.log('Cleaning up resources...');
     isDisposedRef.current = true;
+    // Stop copying the share and mic into the recording; the recording itself
+    // is stopped and finished by the submit or the unmount finalizer.
+    recVideoRef.current?.setSource(null);
+    recAudioRef.current?.setSource(null);
     
     if (webcamStreamRef.current) {
       webcamStreamRef.current.getTracks().forEach(track => track.stop());
@@ -339,7 +386,10 @@ export default function ExamAttempt() {
   
   // Configure react-media-recorder with optimized settings
   const [recordingBlob, setRecordingBlob] = useState(null);
-  const [_isRecording, setIsRecording] = useState(false);
+  // What the recorder records: a copy of the one screen share plus the
+  // microphone, added when recording starts (startScreenRecording).
+  const [recordStream] = useState(() => (typeof MediaStream === 'undefined' ? null : new MediaStream()));
+  const [isRecording, setIsRecording] = useState(false);
   const [_recordingReady, setRecordingReady] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [isUploading, setIsUploading] = useState(false);
@@ -350,26 +400,16 @@ export default function ExamAttempt() {
     startRecording,
     stopRecording
   } = useReactMediaRecorder({
+    // Records the one screen share (see startScreenRecording): with a
+    // customMediaStream the library never opens its own screen picker.
+    customMediaStream: recordStream,
     screen: true,
-    video: {
-      width: { ideal: 1280, max: 1280 },
-      height: { ideal: 720, max: 720 },
-      frameRate: { ideal: 10, max: 15 }
-    },
-    // Use audio constraints instead of audioBitsPerSecond for better compatibility
-    audio: {
-      echoCancellation: true,
-      noiseSuppression: true,
-      sampleRate: 44100
-    },
-    // Use a more compatible mime type
+    video: SCREEN_VIDEO,
+    // Fixed objects (made once, below the imports): the library redoes its
+    // setup whenever these change, and new ones every render did that every second.
+    audio: RECORDER_AUDIO,
     mimeType: 'video/webm',
-    // Add constraints to control quality without using bitrate
-    mediaRecorderOptions: {
-      audioBitsPerSecond: 32000,
-      videoBitsPerSecond: 1000000, // 1Mbps
-      bitsPerSecond: 1032000 // Total bitrate (1000kbps video + 32kbps audio)
-    },
+    mediaRecorderOptions: RECORDER_OPTIONS,
     onStop: async (blobUrl, blob) => {
       try {
         if (!blob || blob.size === 0) {
@@ -383,6 +423,10 @@ export default function ExamAttempt() {
         // Create a new blob reference to avoid potential issues with the original
         const blobCopy = new Blob([blob], { type: blob.type });
         
+        // The recording is finished: end its steady tracks.
+        recVideoRef.current?.stop();
+        recAudioRef.current?.stop();
+
         // Update state with the new blob
         setRecordingBlob(blobCopy);
         setRecordingUrl(blobUrl);
@@ -405,8 +449,6 @@ export default function ExamAttempt() {
 
   // Keep isRecording state synced with react-media-recorder status
   useEffect(() => {
-    // The recorder's screen picker is answered once it leaves these states.
-    if (status !== 'idle' && status !== 'acquiring_media') endRecorderPrompt();
     // The exact moment the screen recording starts / stops. Review markers are
     // measured from RECORDING_STARTED (examlytic_attempt_events), so they line
     // up with the video instead of the attempt start.
@@ -424,7 +466,7 @@ export default function ExamAttempt() {
     } else if (status === 'stopped' || status === 'idle') {
       setIsRecording(false);
     }
-  }, [status, endRecorderPrompt]);
+  }, [status]);
 
   // Clean up recording URL on unmount
   useEffect(() => {
@@ -442,6 +484,9 @@ export default function ExamAttempt() {
   // old share is replaced. Whether the WHOLE screen was shared is checked
   // here (Exam Builder → Device checks → "Whole screen shared").
   const startScreenShareRef = useRef(null);
+  const shareAskedRef = useRef(false); // a screen picker was opened on this page
+  const shareTakingRef = useRef(null); // the device check's share being handed over (once)
+  const pickerOpenRef = useRef(null); // the screen picker that is open, if any
   const devicePolicyRef = useRef(devicePolicy);
   useEffect(() => {
     devicePolicyRef.current = devicePolicy;
@@ -450,14 +495,33 @@ export default function ExamAttempt() {
     const ctx = activityCtx();
     try {
       let stream = reuse ? screenStreamRef.current : null;
+      let reaskReason = null;
+      // First start: use the share the student picked on the device check.
+      // It's handed over once per page. Two start-ups at the same time (React
+      // runs it twice while developing; a live-view reconnect) share that one
+      // hand-over: the second waits for the first instead of opening a picker.
+      if (reuse && !isLiveShare(stream)) {
+        if (!shareTakingRef.current) {
+          shareTakingRef.current = (async () => {
+            const taken = takeScreenShareWithReason();
+            if (taken.stream) {
+              screenStreamRef.current = taken.stream; // stored at once, before the resize
+              await limitScreenShare(taken.stream); // in case it was picked at full size
+            }
+            return taken;
+          })();
+        }
+        const taken = await shareTakingRef.current;
+        stream = isLiveShare(screenStreamRef.current) ? screenStreamRef.current : taken.stream;
+        if (!isLiveShare(stream)) reaskReason = taken.reason === 'kept' ? 'ended' : taken.reason;
+      }
       if (!stream || stream.getVideoTracks().length === 0 || !stream.active) {
+        shareAskedRef.current = true;
         const constraints = {
           video: {
             displaySurface: 'monitor',
             logicalSurface: true,
-            width: { ideal: 1280, max: 1280 },
-            height: { ideal: 720, max: 720 },
-            frameRate: { ideal: 10, max: 15 }
+            ...SCREEN_VIDEO
           },
           audio: false,
           // Chrome / Edge: offer whole screens, never this exam tab itself.
@@ -466,15 +530,34 @@ export default function ExamAttempt() {
           surfaceSwitching: 'exclude',
         };
 
-        beginNativePrompt();
-        const fresh = await navigator.mediaDevices.getDisplayMedia(constraints).finally(endNativePrompt).catch(err => {
-          console.warn('[LiveKit] Screen sharing dismissed or not permitted:', err);
-          void logExamEvent('SCREEN_SHARE_DECLINED', {
-            message: 'Screen sharing was dismissed or not permitted',
-            error: err?.name || String(err),
-          }, ctx);
-          return null;
-        });
+        // One picker at a time: a second caller waits for the open one.
+        let picking = pickerOpenRef.current;
+        const mine = !picking;
+        if (mine) {
+          if (reaskReason) {
+            // Asked again automatically: say why (the device check's share was
+            // never made, already used, or had ended).
+            void logExamEvent('SCREEN_SHARE_REASKED', {
+              message: reaskReason === 'ended'
+                ? 'The screen share from the device check had ended, so the student was asked again'
+                : 'There was no screen share from the device check, so the student was asked again',
+              reason: reaskReason,
+            }, ctx);
+          }
+          beginNativePrompt();
+          picking = navigator.mediaDevices.getDisplayMedia(constraints).finally(endNativePrompt).catch(err => {
+            console.warn('[LiveKit] Screen sharing dismissed or not permitted:', err);
+            void logExamEvent('SCREEN_SHARE_DECLINED', {
+              message: 'Screen sharing was dismissed or not permitted',
+              error: err?.name || String(err),
+            }, ctx);
+            return null;
+          }).finally(() => {
+            pickerOpenRef.current = null;
+          });
+          pickerOpenRef.current = picking;
+        }
+        const fresh = await picking;
         if (!fresh) {
           // Keep a share that is still running (a re-share was cancelled).
           const current = screenStreamRef.current;
@@ -483,7 +566,8 @@ export default function ExamAttempt() {
         }
 
         // Replace the previous share (the lock screen's "Share entire screen").
-        const old = screenStreamRef.current;
+        // Only the caller that opened the picker does this.
+        const old = mine ? screenStreamRef.current : null;
         if (old && old !== fresh) {
           const oldTrack = old.getVideoTracks()[0];
           if (oldTrack && room?.localParticipant) {
@@ -508,6 +592,10 @@ export default function ExamAttempt() {
         if (room?.localParticipant) {
           await room.localParticipant.publishTrack(videoTrack, { name: 'screen-share', source: Track.Source.ScreenShare });
         }
+
+        // Already recording: record this share from now on.
+        recVideoRef.current?.setSource(videoTrack);
+        startWaitingRecordingRef.current?.();
 
         const shareSettings = videoTrack.getSettings?.() || {};
         void logExamEvent('SCREEN_SHARE_STARTED', {
@@ -558,7 +646,75 @@ export default function ExamAttempt() {
     startScreenShareRef.current = startScreenShare;
   });
 
+  // Record the screen share the live view uses: copies of its tracks, so
+  // stopping the recorder at submit doesn't stop the live view, and no
+  // second screen picker opens. Returns false when there's no share.
+  const startScreenRecording = () => {
+    const screenTrack = screenStreamRef.current?.getVideoTracks?.()[0];
+    if (!recordStream || !screenTrack || screenTrack.readyState !== 'live') {
+      console.warn('[Recording] No screen share to record yet.');
+      return false;
+    }
+    recordStream.getTracks().forEach((t) => { recordStream.removeTrack(t); t.stop(); });
+    recVideoRef.current?.stop();
+    recAudioRef.current?.stop();
+    recVideoRef.current = null;
+    recAudioRef.current = null;
+    const mic = webcamStreamRef.current?.getAudioTracks?.()[0];
+    const video = createSwitchableTrack('video');
+    if (video && video.setSource(screenTrack)) {
+      // Chrome / Edge: steady tracks that follow a new share or camera.
+      recVideoRef.current = video;
+      recordStream.addTrack(video.track);
+      const audio = createSwitchableTrack('audio');
+      if (audio) {
+        recAudioRef.current = audio;
+        audio.setSource(mic);
+        recordStream.addTrack(audio.track);
+      }
+    } else {
+      // Other browsers: a plain copy of this share (a new share isn't recorded).
+      video?.stop();
+      recordStream.addTrack(screenTrack.clone());
+      if (mic && mic.readyState === 'live') recordStream.addTrack(mic.clone());
+    }
+    startRecording();
+    return true;
+  };
+  useEffect(() => {
+    startScreenRecordingRef.current = startScreenRecording;
+  });
+  // The recording waited for the camera or the screen share: start it once both are on.
+  const startWaitingRecording = () => {
+    if (!recordingWaitsRef.current || isDisposedRef.current) return;
+    if (!isLiveCamera(webcamStreamRef.current)) return;
+    if (startScreenRecordingRef.current?.()) recordingWaitsRef.current = false;
+  };
+  const startWaitingRecordingRef = useRef(null);
+  useEffect(() => {
+    startWaitingRecordingRef.current = startWaitingRecording;
+  });
+
+  // Show the camera on the teacher's live view (again, after it came back).
+  const publishCamera = async (room, stream) => {
+    const track = stream?.getVideoTracks?.()[0];
+    if (!room?.localParticipant || !track || track.readyState !== 'live') return;
+    const old = cameraPubRef.current;
+    if (old?.room === room && old.track === track) return;
+    if (old?.room === room && old.track) {
+      try { await room.localParticipant.unpublishTrack(old.track, false); } catch { /* already gone */ }
+    }
+    await room.localParticipant.publishTrack(track, { name: 'camera', source: Track.Source.Camera });
+    cameraPubRef.current = { room, track };
+  };
+  const publishCameraRef = useRef(null);
+  useEffect(() => {
+    publishCameraRef.current = publishCamera;
+  });
+
   const setupPeerConnection = useCallback(async () => {
+    // The page is gone (submitted, left): never connect, or ask for a screen.
+    if (isDisposedRef.current) return;
     if (reconnectAttempts.current >= maxReconnectAttempts) {
       setConnectionStatus('Failed to connect after multiple attempts. Please refresh the page.');
       return;
@@ -601,22 +757,25 @@ export default function ExamAttempt() {
         }, 2000);
       });
 
+      if (isDisposedRef.current) return;
+      // Stored before connecting, so leaving the page mid-connect disconnects it.
+      roomRef.current = room;
       await room.connect(url, token);
+      if (isDisposedRef.current) {
+        room.disconnect();
+        return;
+      }
       console.log('Connected to LiveKit room:', room.name);
       setConnectionStatus('Connected to streaming server');
       reconnectAttempts.current = 0;
       roomRef.current = room;
 
-      // 1. Immediately publish webcam video track for proctor live monitoring
+      // 1. Publish the camera for live monitoring. When it isn't on yet, it's
+      // published as soon as it starts (setupWebcamStream).
       try {
-        let webcamStream = webcamStreamRef.current;
-        if (!webcamStream || webcamStream.getVideoTracks().length === 0 || !webcamStream.active) {
-          webcamStream = await setupWebcamStream();
-        }
-        if (webcamStream && webcamStream.getVideoTracks().length > 0) {
-          const cameraTrack = webcamStream.getVideoTracks()[0];
+        if (isLiveCamera(webcamStreamRef.current)) {
           console.log('[LiveKit] Publishing student camera track...');
-          await room.localParticipant.publishTrack(cameraTrack, { name: 'camera', source: Track.Source.Camera });
+          await publishCamera(room, webcamStreamRef.current);
         }
       } catch (camErr) {
         console.warn('[LiveKit] Could not publish camera track:', camErr);
@@ -638,9 +797,10 @@ export default function ExamAttempt() {
       console.error('Error initializing LiveKit:', error);
       setConnectionStatus(`Error: ${error.message}. Retrying...`);
       reconnectAttempts.current++;
-      setTimeout(setupPeerConnection, 2000);
+      setTimeout(() => {
+        if (!isDisposedRef.current) setupPeerConnection();
+      }, 2000);
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [examId, studentId, examAttemptId]);
 
   // Stop all tracks in a stream
@@ -653,16 +813,83 @@ export default function ExamAttempt() {
     }
   };
 
-  // Set up webcam stream
-  const setupWebcamStream = useCallback(async () => {
-    // Skip if we already have a stream
-    if (webcamStreamRef.current) {
-      console.log('Webcam stream already exists');
-      return webcamStreamRef.current;
-    }
+  // Set up the webcam (camera + mic). One request at a time. retries: try
+  // again every 2.5 s first (a camera still waking up after a restart). When
+  // it can't start, the pause card asks for it (cameraOff). When it ends
+  // mid-exam (unplugged, Mac slept, another app took it), the same.
+  const setupWebcamStream = useCallback(async ({ retries = 0 } = {}) => {
+    if (isLiveCamera(webcamStreamRef.current)) return webcamStreamRef.current;
+    if (cameraPendingRef.current) return cameraPendingRef.current;
 
-    try {
-      console.log('Requesting webcam access...');
+    const started = (stream) => {
+      webcamStreamRef.current = stream;
+      setWebcamReady(true);
+      setCameraOff(null);
+      // Already recording: record this microphone from now on (camera restarted).
+      recAudioRef.current?.setSource(stream.getAudioTracks()[0]);
+
+      if (videoRef.current) {
+        if (videoRef.current.srcObject && videoRef.current.srcObject !== stream) {
+          videoRef.current.srcObject.getTracks().forEach(track => track.stop());
+        }
+        videoRef.current.srcObject = stream;
+        videoRef.current.muted = true;
+        videoRef.current.playsInline = true;
+        videoRef.current.setAttribute('playsinline', '');
+        videoRef.current.style.transform = 'scaleX(-1)'; // Mirror the video
+        videoRef.current.play().catch(err => console.warn('[Webcam] Play notice:', err));
+        // The webcam checks (useWebcamProctoring) pick the video up by
+        // themselves once it is playing.
+      }
+
+      const videoTrack = stream.getVideoTracks()[0];
+      if (videoTrack) {
+        // "ended" fires only when the camera stops by itself (stop() doesn't fire it).
+        videoTrack.onended = () => {
+          if (webcamStreamRef.current !== stream || isDisposedRef.current) return;
+          console.warn('[Webcam] Camera stopped sending video.');
+          setWebcamReady(false);
+          setCameraOff('lost');
+          if (!cameraOffLoggedRef.current) {
+            cameraOffLoggedRef.current = true;
+            void logExamEvent('CAMERA_OFF', { message: 'Camera stopped during the exam', reason: 'lost' }, activityCtx());
+          }
+        };
+      }
+      if (cameraOffLoggedRef.current) {
+        cameraOffLoggedRef.current = false;
+        void logExamEvent('CAMERA_RESTORED', { message: 'Camera is on again' }, activityCtx());
+      }
+      const room = roomRef.current;
+      if (room?.state === 'connected') {
+        publishCameraRef.current?.(room, stream)?.catch?.((err) => console.warn('[LiveKit] Could not publish camera track:', err));
+      }
+      startWaitingRecordingRef.current?.();
+      return stream;
+    };
+
+    const failed = (err) => {
+      const problem = cameraProblemOf(err);
+      console.error('Webcam error:', err);
+      setWebcamReady(false);
+      setCameraOff(problem);
+      setConnectionStatus('Camera is off. Turn it on to continue.');
+      if (!cameraOffLoggedRef.current) {
+        cameraOffLoggedRef.current = true;
+        void logExamEvent('CAMERA_OFF', { message: 'Camera could not start', reason: problem, error: err?.name || String(err) }, activityCtx());
+        // Only a refused permission is "access denied"; a busy or missing
+        // camera is in the CAMERA_OFF event above (with its reason).
+        if (problem === 'denied') void saveFlag('WEBCAM_ACCESS_DENIED', { reason: problem });
+      }
+      return null;
+    };
+
+    const run = async () => {
+      // A camera that ended (unplugged, sleep): drop it before asking again.
+      if (webcamStreamRef.current) {
+        webcamStreamRef.current.getTracks().forEach((track) => { track.onended = null; track.stop(); });
+        webcamStreamRef.current = null;
+      }
       const preferredCameraId = localStorage.getItem('examlytic_preferred_camera_id');
       const videoConstraints = {
         width: { ideal: 640 },
@@ -673,47 +900,33 @@ export default function ExamAttempt() {
       if (preferredCameraId) {
         videoConstraints.deviceId = { ideal: preferredCameraId };
       }
-
-      beginNativePrompt();
-      const stream = await navigator.mediaDevices.getUserMedia({ 
-        video: videoConstraints, 
-        audio: {
-          echoCancellation: true,
-          noiseSuppression: true,
-          autoGainControl: true
+      let lastErr = null;
+      for (let attempt = 0; attempt <= retries; attempt += 1) {
+        if (attempt) await new Promise((resolve) => setTimeout(resolve, 2500));
+        try {
+          console.log('Requesting webcam access...');
+          beginNativePrompt();
+          const stream = await navigator.mediaDevices.getUserMedia({
+            video: videoConstraints,
+            audio: {
+              echoCancellation: true,
+              noiseSuppression: true,
+              autoGainControl: true
+            }
+          }).finally(endNativePrompt);
+          return started(stream);
+        } catch (err) {
+          lastErr = err;
+          console.warn(`[Webcam] Start attempt ${attempt + 1} failed:`, err?.name || err);
         }
-      }).finally(endNativePrompt);
-      
-      // Store the stream reference
-      webcamStreamRef.current = stream;
-      setWebcamReady(true);
-      
-      // Setup video element
-      if (videoRef.current) {
-        console.log('Webcam access granted, setting up video element...');
-        
-        // Stop any existing tracks to prevent memory leaks
-        if (videoRef.current.srcObject && videoRef.current.srcObject !== stream) {
-          videoRef.current.srcObject.getTracks().forEach(track => track.stop());
-        }
-        
-        videoRef.current.srcObject = stream;
-        videoRef.current.muted = true;
-        videoRef.current.playsInline = true;
-        videoRef.current.setAttribute('playsinline', '');
-        videoRef.current.style.transform = 'scaleX(-1)'; // Mirror the video
-        videoRef.current.play().catch(err => console.warn('[Webcam] Play notice:', err));
-        
-        // The webcam checks (useWebcamProctoring) pick the video up by
-        // themselves once it is playing.
       }
-      return stream;
-    } catch (err) {
-      console.error("Webcam error:", err);
-      setConnectionStatus('Webcam access denied. Some features may not work.');
-      await saveFlag('WEBCAM_ACCESS_DENIED');
-      return null;
-    }
+      return failed(lastErr);
+    };
+
+    cameraPendingRef.current = run().finally(() => {
+      cameraPendingRef.current = null;
+    });
+    return cameraPendingRef.current;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -721,17 +934,16 @@ export default function ExamAttempt() {
   useEffect(() => {
     const init = async () => {
       try {
-        // Request notification permission
-        if (Notification.permission !== 'granted' && Notification.permission !== 'denied') {
-          console.log('Requesting notification permission...');
-          await Notification.requestPermission().then(permission => {
-            console.log('Notification permission:', permission);
-          });
-        }
-        
-        // Start webcam stream
+        // Camera first: never wait on the notification prompt (a tab the
+        // browser reopened after a restart can leave it unanswered).
         console.log('Setting up webcam stream...');
-        await setupWebcamStream();
+        const camera = setupWebcamStream({ retries: 2 });
+        if (typeof Notification !== 'undefined' && Notification.permission !== 'granted' && Notification.permission !== 'denied') {
+          Notification.requestPermission()
+            .then((permission) => console.log('Notification permission:', permission))
+            .catch(() => { /* optional */ });
+        }
+        await camera;
       } catch (error) {
         console.error('❌ Error during initialization:', {
           message: error.message,
@@ -758,7 +970,66 @@ export default function ExamAttempt() {
   }, []); // Removed dependencies to prevent re-runs
 
 
+  // Answer saving for this attempt: starts once the attempt is known.
+  // serverAnswers: what the server has. Anything newer on this computer wins
+  // and is sent straight away. Rough work (notes, drawing) is restored too.
+  // Returns the answers to show: the server's, plus any restored from this computer.
+  const startAnswerSync = useCallback((attemptId, serverAnswers) => {
+    if (!attemptId || syncRef.current) return serverAnswers || {};
+    let storage = null;
+    try { storage = window.localStorage; } catch { /* blocked: server saves still run */ }
+    const local = readLocal(storage, attemptId);
+    const { answers: merged, restored } = restoreAnswers(serverAnswers, local);
+    const sync = createAnswerSync({
+      attemptId,
+      save: (a) => saveAnswersOnce(attemptId, a),
+      storage,
+      deadlineAt: () => expiresAtRef.current,
+      now: serverNow, // the deadline is on the server's clock
+      onStatus: setSaveStatus,
+    });
+    syncRef.current = sync;
+    if (restored > 0) {
+      setAnswers(merged);
+      sync.change(merged); // keep the merged set here and send it now
+      setRestoredCount(restored);
+    }
+    try {
+      const savedNotes = storage?.getItem(roughKey(attemptId, 'notes'));
+      if (savedNotes) setNotes(savedNotes);
+      diagramImageRef.current = storage?.getItem(roughKey(attemptId, 'drawing')) || null;
+    } catch { /* ignore */ }
+    return merged;
+  }, []);
+
   useEffect(() => {
+    // The time ran out but the attempt was never submitted: submit the saved
+    // answers plus the ones kept on this computer. Returns the done page's
+    // state when the server took it, otherwise null (the caller shows "time's
+    // up" as before). The server decides: it refuses after its grace minute.
+    const submitLateAnswers = async (attemptId) => {
+      try {
+        const { data: row } = await supabase.from('exam_attempts')
+          .select('answers').eq('id', attemptId).maybeSingle();
+        let storage = null;
+        try { storage = window.localStorage; } catch { /* blocked */ }
+        const { answers: merged } = restoreAnswers(row?.answers || {}, readLocal(storage, attemptId));
+        const result = await submitExamAttempt(attemptId, merged, []);
+        if (!result || result.success === false) return null;
+        try {
+          storage?.removeItem(storageKey(attemptId));
+        } catch { /* ignore */ }
+        void logExamEvent('EXAM_EXPIRED', {
+          reason: 'submitted_after_reload',
+          message: 'Time ran out before the submit went through; the answers were sent after a reload',
+        }, { attemptId, examId });
+        return { attemptId, attemptStatus: 'expired' };
+      } catch (lateErr) {
+        console.warn('[Exam] Late submit after reload failed:', lateErr);
+        return null;
+      }
+    };
+
     const loadExam = async () => {
       setIsLoading(true);
       setError(null);
@@ -817,6 +1088,7 @@ export default function ExamAttempt() {
 
         const durationMinutes = Number(examMeta.duration_minutes) || 90;
         const durationSeconds = durationMinutes * 60;
+        setExamDurationSec(durationSeconds);
 
         // 3. One attempt per exam. The server decides (get_my_attempt_access_v1,
         // migration 20261212000100) and enforces it again when the attempt is
@@ -828,6 +1100,18 @@ export default function ExamAttempt() {
         const mayStartAgain = serverAccess ? ['admin', 'tester', 'retake'].includes(serverAccess.reason) : canRetake;
         if (serverAccess && !serverAccess.can_start) {
           isInitializingAttempt.current = false;
+          // The time ran out (by the server's clock) but the attempt was never
+          // submitted: e.g. the auto-submit at 00:00 failed and the student
+          // reloaded. The server still takes a submit for a minute after the
+          // deadline, so send the answers kept on this computer too.
+          const lastAttempt = serverAccess.attempt;
+          if (lastAttempt?.id && !lastAttempt.submitted_at && lastAttempt.status === 'expired') {
+            const ended = await submitLateAnswers(lastAttempt.id);
+            if (ended) {
+              navigate(`/exam/${examId}/done`, { replace: true, state: { examId, ...ended } });
+              return false;
+            }
+          }
           navigate(`/exam/${examId}/done`, {
             replace: true,
             state: { examId, attemptId: serverAccess.attempt?.id, alreadySubmitted: true, attemptStatus: serverAccess.attempt?.status },
@@ -866,17 +1150,36 @@ export default function ExamAttempt() {
           .limit(1)
           .maybeSingle();
 
+        // A new attempt only after the device check and the agreement in this
+        // tab (src/student/pages/checkInPass.js): typing /exam/<id>/attempt
+        // goes back to the exam details. Resuming never needs it.
+        const resumable = Boolean(existingAttempt && ['in_progress', 'interrupted'].includes(existingAttempt.status));
+        let passRaw = null;
+        try { passRaw = sessionStorage.getItem(passKey(examId)); } catch { /* storage off */ }
+        if (!mayOpenAttempt({ resumable, exempt: isUserAdmin || userProfile?.is_tester === true, raw: passRaw })) {
+          console.warn('[Exam Lifecycle] No device check / agreement in this tab: back to the exam details.');
+          isInitializingAttempt.current = false;
+          navigate(`/exam/${examId}`, { replace: true });
+          return false;
+        }
+
         let _activeAttemptId = null;
         let loadedAnswers = {};
         let attemptStartTime = Date.now();
 
         if (existingAttempt) {
+          // The server says there's time left: learn its clock first (one
+          // heartbeat), so a laptop clock that's off doesn't end it early.
+          if (serverAccess?.reason === 'resume' && ['in_progress', 'interrupted'].includes(existingAttempt.status)) {
+            try { await sendStudentHeartbeat(existingAttempt.id, 'STREAM_RECONNECTING'); } catch { /* the timer corrects itself on the next one */ }
+          }
           const startTime = new Date(existingAttempt.started_at || existingAttempt.created_at).getTime();
-          const elapsedSeconds = Math.max(0, Math.floor((Date.now() - startTime) / 1000));
-          const remainingSeconds = durationSeconds - elapsedSeconds;
+          // src/services/examRules.js: resume, done, or (admins / testers / retakes) fresh.
+          const onOpen = attemptOnOpen({ status: existingAttempt.status, startMs: startTime, durationSeconds, now: serverNow(), mayStartAgain });
+          const remainingSeconds = onOpen.remaining;
 
           // Time left: resume it (also after a lost connection, 'interrupted').
-          if (remainingSeconds > 0 && ['in_progress', 'interrupted'].includes(existingAttempt.status)) {
+          if (onOpen.action === 'resume') {
             console.log('Resuming active in-flight attempt:', existingAttempt.id);
             _activeAttemptId = existingAttempt.id;
             currentAttemptIdRef.current = existingAttempt.id;
@@ -889,7 +1192,7 @@ export default function ExamAttempt() {
               loadedAnswers = existingAttempt.answers;
               setAnswers(existingAttempt.answers);
             }
-          } else if (!mayStartAgain) {
+          } else if (onOpen.action === 'done') {
             // One attempt per exam: the time ran out, or the proctor ended it.
             // Never a fresh start (that used to give a full timer again).
             isInitializingAttempt.current = false;
@@ -899,7 +1202,7 @@ export default function ExamAttempt() {
                 examId,
                 attemptId: existingAttempt.id,
                 alreadySubmitted: true,
-                attemptStatus: existingAttempt.status === 'terminated' ? 'terminated' : 'expired',
+                attemptStatus: onOpen.attemptStatus,
               },
             });
             return false;
@@ -934,7 +1237,7 @@ export default function ExamAttempt() {
             _activeAttemptId = freshAttempt.id;
             currentAttemptIdRef.current = freshAttempt.id;
             setExamAttemptId(freshAttempt.id);
-            attemptStartTime = Date.now();
+            attemptStartTime = Date.parse(freshAttempt.started_at || freshAttempt.created_at) || serverNow();
             expiresAtRef.current = attemptStartTime + (durationSeconds * 1000);
             setTimeLeft(durationSeconds);
             setAnswers({});
@@ -954,7 +1257,7 @@ export default function ExamAttempt() {
 
           if (doubleCheckAttempt) {
             const startTime = new Date(doubleCheckAttempt.started_at || doubleCheckAttempt.created_at).getTime();
-            const elapsedSeconds = Math.max(0, Math.floor((Date.now() - startTime) / 1000));
+            const elapsedSeconds = Math.max(0, Math.floor((serverNow() - startTime) / 1000));
             const remainingSeconds = durationSeconds - elapsedSeconds;
 
             if (remainingSeconds > 0 && ['in_progress', 'interrupted'].includes(doubleCheckAttempt.status)) {
@@ -1012,7 +1315,7 @@ export default function ExamAttempt() {
               _activeAttemptId = freshAttempt.id;
               currentAttemptIdRef.current = freshAttempt.id;
               setExamAttemptId(freshAttempt.id);
-              attemptStartTime = Date.now();
+              attemptStartTime = Date.parse(freshAttempt.started_at || freshAttempt.created_at) || serverNow();
               expiresAtRef.current = attemptStartTime + (durationSeconds * 1000);
               setTimeLeft(durationSeconds);
               setAnswers({});
@@ -1079,6 +1382,10 @@ export default function ExamAttempt() {
           }
           isInitializingAttempt.current = false;
         }
+
+        // 4b. Answer saving. After a refresh or crash, answers this computer has
+        // but the server never got are put back and sent at once.
+        loadedAnswers = startAnswerSync(currentAttemptIdRef.current, loadedAnswers);
 
         // 5. Fetch sanitized exam configuration via secure RPC
         // (Active attempt is verified in DB, so get_student_exam_questions_v1 will return questions)
@@ -1157,18 +1464,22 @@ export default function ExamAttempt() {
     const startAssessment = async () => {
       try {
         isDisposedRef.current = false;
-        await setupWebcamStream();
+        // Not awaited: a camera that's slow or off doesn't hold up the exam
+        // loading; the pause card asks for it, and it joins the live view and
+        // the recording when it's on.
+        void setupWebcamStream({ retries: 2 });
         const attemptReady = await loadExam();
         if (attemptReady) {
           await setupPeerConnection();
-          console.log('Starting screen recording via react-media-recorder...');
-          // The recorder opens its own screen picker; not a tab switch.
-          if (!recorderPromptRef.current) {
-            recorderPromptRef.current = true;
-            beginNativePrompt();
-            setTimeout(endRecorderPrompt, 120000); // never leave blurs ignored for good
+          // No live share yet (the live view couldn't connect before reaching
+          // it, and the device check's share is gone): ask once here.
+          if (!isLiveShare(screenStreamRef.current) && !shareAskedRef.current) {
+            await startScreenShareRef.current?.(roomRef.current, { reuse: true });
           }
-          startRecording();
+          // The recording needs the camera's mic and the screen: if either
+          // isn't on yet, it starts as soon as both are.
+          recordingWaitsRef.current = true;
+          startWaitingRecording();
         }
       } catch (err) {
         console.error('Assessment startup error:', err);
@@ -1211,13 +1522,14 @@ export default function ExamAttempt() {
     if (!isExamLoaded || !examAttemptId) return;
 
     if (timeLeft <= 0) {
+      if (otherTabRef.current) return; // the tab in use submits
       toast.info("Exam time has expired. Submitting your assessment...");
       handleSubmit(null, { isAutoSubmit: true, reason: 'time_expired' });
       return;
     }
     const timer = setInterval(() => {
       if (expiresAtRef.current) {
-        const remaining = Math.max(0, Math.floor((expiresAtRef.current - Date.now()) / 1000));
+        const remaining = secondsUntil(expiresAtRef.current, serverNow());
         setTimeLeft(remaining);
       } else {
         setTimeLeft(prev => Math.max(0, prev - 1));
@@ -1227,11 +1539,60 @@ export default function ExamAttempt() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [timeLeft, examAttemptId, isExamLoaded]);
 
+  // Time is up but the submit failed (offline, server busy): try again by
+  // itself, sooner when the connection comes back. The server takes a submit
+  // for a minute after the deadline; after that it refuses, and the submit
+  // goes to the done page saying so.
+  const autoRetryRef = useRef(0);
+  useEffect(() => {
+    if (!submitError || timeLeft > 0 || !examAttemptId) return undefined;
+    const delay = autoSubmitRetryDelay(autoRetryRef.current);
+    const retry = () => {
+      if (isFinishingRef.current || otherTabRef.current) return;
+      autoRetryRef.current += 1;
+      handleSubmitRef.current?.(null, { isAutoSubmit: true, reason: 'time_expired_retry' });
+    };
+    const timer = setTimeout(retry, delay);
+    const onOnline = () => { clearTimeout(timer); retry(); };
+    window.addEventListener('online', onOnline);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('online', onOnline);
+    };
+  }, [submitError, timeLeft, examAttemptId]);
+
+  // One tab per attempt. Two tabs would each save their own copy of the
+  // answers over the other's. The newest tab takes over; an older one pauses
+  // (no saves, no submit) behind the pause card, and "Use this tab" reloads it
+  // with the latest answers.
+  useEffect(() => {
+    if (!examAttemptId || typeof BroadcastChannel === 'undefined') return undefined;
+    if (!tabIdRef.current) tabIdRef.current = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : String(Math.random());
+    const me = tabIdRef.current;
+    const channel = new BroadcastChannel(`examlytic-attempt-${examAttemptId}`);
+    channel.onmessage = (ev) => {
+      const msg = ev.data || {};
+      if (msg.type !== 'claim' || msg.tab === me || otherTabRef.current || isFinishingRef.current) return;
+      otherTabRef.current = true;
+      setOtherTab(true);
+      syncRef.current?.stop();
+      void logExamEvent('EXAM_OPEN_IN_ANOTHER_TAB', {
+        message: 'The exam was opened in another tab; this tab paused',
+      }, activityCtx());
+    };
+    channel.postMessage({ type: 'claim', tab: me });
+    return () => channel.close();
+  }, [examAttemptId]);
+
   // 15-second heartbeat ping for session vitality
   useEffect(() => {
     if (!examAttemptId) return;
 
     const pingHeartbeat = async () => {
+      // The server closes the attempt on a heartbeat after the deadline (no
+      // grace minute, unlike the submit): never send one while submitting or
+      // in the last seconds, or it could close the attempt under the auto-submit.
+      if (!shouldSendHeartbeat({ finishing: isFinishingRef.current, expiresAt: expiresAtRef.current, now: serverNow() })) return;
       try {
         const streamState = (roomRef.current && roomRef.current.state === 'connected')
           ? 'STREAM_CONNECTED'
@@ -1336,30 +1697,107 @@ export default function ExamAttempt() {
     };
   }, [examAttemptId]);
 
-  const handleOptionChange = async (questionId, selectedOption) => {
+  // typing: written answers wait for a 1.5 s pause before the server save;
+  // an option choice saves after 0.3 s. Either way it's on this computer at once.
+  const handleOptionChange = async (questionId, selectedOption, { typing = false } = {}) => {
     setAnswers(prev => {
       const updated = { ...prev, [questionId]: selectedOption };
-      
-      // Auto-save via examService (RPC or validated answers update)
-      if (examAttemptId) {
-        autoSaveAnswers(examAttemptId, updated);
-      }
+      if (syncRef.current) syncRef.current.change(updated, { typing });
+      else if (examAttemptId) autoSaveAnswers(examAttemptId, updated); // saver not started (shouldn't happen)
       return updated;
     });
   }
 
+  // Answer saving: back online, page hidden or closing, token for the last-chance save.
+  useEffect(() => {
+    let cancelled = false;
+    supabase.auth.getSession().then(({ data }) => {
+      if (!cancelled) accessTokenRef.current = data?.session?.access_token || null;
+    });
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      accessTokenRef.current = session?.access_token || null;
+    });
+    const goOnline = () => { setIsOnline(true); syncRef.current?.online(); };
+    const goOffline = () => setIsOnline(false);
+    const lastChance = () => {
+      const sync = syncRef.current;
+      if (!sync?.pending || otherTabRef.current) return;
+      saveAnswersKeepalive(currentAttemptIdRef.current, sync.answers, accessTokenRef.current);
+    };
+    const onVisibility = () => { if (document.visibilityState === 'hidden') lastChance(); };
+    const tick = setInterval(() => syncRef.current?.tick(), 5000);
+    window.addEventListener('online', goOnline);
+    window.addEventListener('offline', goOffline);
+    window.addEventListener('pagehide', lastChance);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      cancelled = true;
+      subscription?.unsubscribe();
+      clearInterval(tick);
+      window.removeEventListener('online', goOnline);
+      window.removeEventListener('offline', goOffline);
+      window.removeEventListener('pagehide', lastChance);
+      document.removeEventListener('visibilitychange', onVisibility);
+      syncRef.current?.stop();
+    };
+  }, []);
+
+  // Rough work stays on this computer (never sent, never marked).
+  useEffect(() => {
+    const id = currentAttemptIdRef.current;
+    if (!id || !isExamLoaded) return;
+    try { localStorage.setItem(roughKey(id, 'notes'), notes); } catch { /* storage full or blocked */ }
+  }, [notes, isExamLoaded]);
+
+  // Move to question i, sliding in from the side it comes from.
+  const goToQuestion = (i) => {
+    if (!questions?.length || i < 0 || i >= questions.length || i === currentQuestionIndex) return;
+    setSwapDir(i > currentQuestionIndex ? 1 : -1);
+    setCurrentQuestionIndex(i);
+  };
+
+  useEffect(() => {
+    const bar = barRef.current;
+    if (!bar || typeof ResizeObserver === 'undefined') return undefined;
+    const set = () => bar.parentElement?.style.setProperty('--st-x-bar-h', `${bar.offsetHeight}px`);
+    set();
+    const ro = new ResizeObserver(set);
+    ro.observe(bar);
+    return () => ro.disconnect();
+  }, [isLoading, isExamLoaded]);
+
+  // Question palette: show a fade while more tiles are below, and keep the
+  // question you're on in view (long exams scroll).
+  const updatePaletteMore = useCallback(() => {
+    const g = paletteRef.current;
+    setPaletteMore(Boolean(g) && g.scrollHeight - g.scrollTop - g.clientHeight > 4);
+  }, []);
+  useEffect(() => {
+    const g = paletteRef.current;
+    const now = g?.querySelector('[aria-current="step"]');
+    if (now) {
+      const top = now.offsetTop - g.offsetTop;
+      if (top < g.scrollTop || top + now.offsetHeight > g.scrollTop + g.clientHeight) {
+        g.scrollTo({ top: Math.max(0, top - g.clientHeight / 2 + now.offsetHeight / 2), behavior: 'smooth' });
+      }
+    }
+    updatePaletteMore();
+  }, [currentQuestionIndex, navFilter, questions.length, updatePaletteMore]);
+
+  // The in-page submit check (the browser's confirm() exits fullscreen).
+  const openSubmitCheck = (reason) => {
+    if (isFinishingRef.current) return;
+    confirmReasonRef.current = reason;
+    setConfirmOpen(true);
+  };
+
   const handleNextQuestion = () => {
     if (!questions || questions.length === 0) return;
-    if (currentQuestionIndex < questions.length - 1) {
-      setCurrentQuestionIndex(prev => prev + 1);
-    } else {
-      handleSubmit(null, { reason: 'last_question_button' });
-    }
+    if (currentQuestionIndex < questions.length - 1) goToQuestion(currentQuestionIndex + 1);
+    else openSubmitCheck('last_question_button');
   }
 
-  const handlePreviousQuestion = () => {
-    if (currentQuestionIndex > 0) setCurrentQuestionIndex(prev => prev - 1)
-  }
+  const handlePreviousQuestion = () => goToQuestion(currentQuestionIndex - 1)
 
   // Issue #4 — ONE consolidated activity listener system + Browser Lock enforcement.
   useEffect(() => {
@@ -1811,23 +2249,21 @@ export default function ExamAttempt() {
     const submitReason = options?.reason || (isAutoSubmit ? 'auto' : 'manual');
     if (isFinishingRef.current) return; // a submit is already running
     isFinishingRef.current = true;
-    if (!isAutoSubmit) {
-      const answeredCount = questions.filter((q) => answers[q.id]).length;
-      beginNativePrompt();
-      const ok = window.confirm(
-        `Submit the exam now? You answered ${answeredCount} of ${questions.length} questions. You cannot change your answers after submission.`
-      );
-      endNativePrompt();
-      if (!ok) {
-        isFinishingRef.current = false;
-        // The native dialog exits fullscreen in Chrome; put the lock back.
-        requestFullscreenLock();
-        return;
-      }
+    // A student's own submit goes through the in-page check first
+    // (openSubmitCheck → "Submit exam" passes confirmed: true).
+    if (!isAutoSubmit && !options?.confirmed) {
+      isFinishingRef.current = false;
+      openSubmitCheck(submitReason);
+      return;
     }
 
+    setConfirmOpen(false);
+    setSubmitError(null);
+    setSubmitReasonShown(submitReason);
     setIsSubmitting(true);
     setError(null);
+    // The submit carries every answer: no background saves while it runs.
+    syncRef.current?.stop();
 
     let user = null;
     let currentAttemptId = examAttemptId; // Store the current attempt ID
@@ -1838,31 +2274,6 @@ export default function ExamAttempt() {
       user = userResult?.data?.user;
       if (!user || userResult.error) {
         throw new Error('User not authenticated');
-      }
-
-      // Stop recording if it's active and wait for the blob
-      let blobToUpload = recordingBlob;
-      
-      if (status === 'recording') {
-        console.log('Stopping recording before submission...');
-        
-        const stopPromise = new Promise((resolve) => {
-          onStopResolver.current = resolve;
-          // Safety timeout in case onStop event is delayed
-          setTimeout(() => {
-            if (onStopResolver.current) {
-              console.warn('stopRecording timeout elapsed (5s), proceeding with existing recordingBlob');
-              resolve(recordingBlob);
-              onStopResolver.current = null;
-            }
-          }, 5000);
-        });
-        
-        stopRecording();
-        
-        // Wait for the onStop callback of useReactMediaRecorder to fire and resolve
-        blobToUpload = await stopPromise;
-        console.log('Received recording blob from stopped recorder:', blobToUpload);
       }
 
       // 0. Rare case: no attempt row yet (creation failed earlier). Create an
@@ -1905,10 +2316,55 @@ export default function ExamAttempt() {
         throw new Error('We could not submit your exam. Your answers are saved — check your internet connection and press Submit again.');
       }
 
-      // null = not graded yet (e.g. the server could not grade); never a fake 0
-      const finalScore = submitResult.score ?? null;
-      const isExpired = submitResult.status === 'expired' || submitResult.error === 'EXAM_EXPIRED' ||
-        ((expiresAtRef.current && Date.now() > expiresAtRef.current) || timeLeft <= 0);
+      // The server can refuse the submit without an error: the deadline passed
+      // (EXAM_EXPIRED) or the attempt was already closed (ATTEMPT_CLOSED). The
+      // answers sent now were not taken, so keep the copies on this computer
+      // and tell the done page how the exam really ended.
+      const { refused, closedStatus, score: finalScore } = readSubmitResult(submitResult);
+      if (refused) {
+        void logExamEvent('SUBMIT_REFUSED', {
+          message: 'The server did not accept the submit',
+          error: submitResult.error || null,
+          status: submitResult.status || null,
+        }, { attemptId: currentAttemptId, studentId: user.id, examId });
+      }
+
+      // finalScore: null = not graded yet (e.g. the server could not grade); never a fake 0
+
+      if (!refused) {
+        // Submitted: the copies on this computer aren't needed any more.
+        syncRef.current?.clear();
+        try {
+          localStorage.removeItem(roughKey(currentAttemptId, 'notes'));
+          localStorage.removeItem(roughKey(currentAttemptId, 'drawing'));
+        } catch { /* ignore */ }
+      }
+      const isExpired = closedStatus === 'expired' || submitResult.status === 'expired' || submitResult.error === 'EXAM_EXPIRED' ||
+        ((expiresAtRef.current && serverNow() > expiresAtRef.current) || timeLeft <= 0);
+
+      // Stop the recording only now the exam is over (a failed submit keeps
+      // the student on the page, still recording) and wait for the file.
+      // The recording is uploaded here, once: the unmount finalizer skips it.
+      recordingFinalizedRef.current = true;
+      let blobToUpload = recordingBlob;
+      if (status === 'recording') {
+        console.log('Stopping recording after submission...');
+        const stopPromise = new Promise((resolve) => {
+          onStopResolver.current = resolve;
+          // Safety timeout in case onStop event is delayed
+          setTimeout(() => {
+            if (onStopResolver.current) {
+              console.warn('stopRecording timeout elapsed (5s), proceeding with existing recordingBlob');
+              resolve(recordingBlobRef.current);
+              onStopResolver.current = null;
+            }
+          }, 5000);
+        });
+        stopRecording();
+        blobToUpload = await stopPromise;
+        console.log('Received recording blob from stopped recorder:', blobToUpload);
+      }
+      recordingBlobRef.current = null;
 
       // 2. Upload video recording to Cloudinary with real-time feedback
       let uploadWarningMsg = null;
@@ -1988,6 +2444,8 @@ export default function ExamAttempt() {
           questions: questions, // Use the questions from state
           score: finalScore,
           totalQuestions: questions.length,
+          attemptStatus: closedStatus,
+          submitRefused: refused,
           warning: uploadWarningMsg || uploadWarning,
           endedByProctor: submitReason === 'ended_by_proctor' ? (options?.proctorMessage || 'Your exam was ended by the proctor.') : null,
         }
@@ -1995,10 +2453,12 @@ export default function ExamAttempt() {
       
     } catch (error) {
       console.error('Error during exam submission:', error);
-      setError(error.message || 'Failed to submit exam. Please try again.');
+      // Stay on the exam: the strip under the top bar offers "Submit again".
+      setSubmitError(error.message || 'Failed to submit exam. Please try again.');
       // Allow the student to press Submit again (back-nav guard re-arms too).
       isFinishingRef.current = false;
       hasTriggeredBackSubmitRef.current = false;
+      syncRef.current?.resume(); // keep saving in the background until the next try
     } finally {
       setIsSubmitting(false);
     }
@@ -2077,7 +2537,6 @@ export default function ExamAttempt() {
       window.removeEventListener('popstate', handlePopState);
       window.removeEventListener('beforeunload', handleBeforeUnload);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isExamLoaded, isSubmitting, examAttemptId, examId, studentId]);
 
   // Interactive Diagram Sketchpad helpers
@@ -2096,6 +2555,7 @@ export default function ExamAttempt() {
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     const { x, y } = getCanvasCoordinates(e, canvas);
+    try { canvas.setPointerCapture?.(e.pointerId); } catch { /* mouse without pointer id */ }
     ctx.beginPath();
     ctx.moveTo(x, y);
     isDrawingRef.current = true;
@@ -2107,14 +2567,28 @@ export default function ExamAttempt() {
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     const { x, y } = getCanvasCoordinates(e, canvas);
-    ctx.lineWidth = isEraser ? 14 : 2.5;
+    ctx.lineWidth = isEraser ? 18 : 2.5;
     ctx.lineCap = 'round';
-    ctx.strokeStyle = isEraser ? '#ffffff' : diagramColor;
+    ctx.globalCompositeOperation = isEraser ? 'destination-out' : 'source-over';
+    ctx.strokeStyle = diagramColor;
     ctx.lineTo(x, y);
     ctx.stroke();
   };
 
+  // Keep the drawing on this computer (it used to vanish on a tab switch or refresh).
+  const keepDrawing = () => {
+    const canvas = diagramCanvasRef.current;
+    const id = currentAttemptIdRef.current;
+    if (!canvas || !id) return;
+    try {
+      const url = canvas.toDataURL('image/png');
+      diagramImageRef.current = url;
+      localStorage.setItem(roughKey(id, 'drawing'), url);
+    } catch { /* storage full or blocked */ }
+  };
+
   const stopDiagramDraw = () => {
+    if (isDrawingRef.current) keepDrawing();
     isDrawingRef.current = false;
   };
 
@@ -2123,1371 +2597,539 @@ export default function ExamAttempt() {
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, canvas.width, canvas.height);
+    keepDrawing();
   };
 
+  // Put the kept drawing back whenever the pad is shown.
+  useEffect(() => {
+    if (referenceTab !== 'diagram' || !isExamLoaded) return;
+    const canvas = diagramCanvasRef.current;
+    const url = diagramImageRef.current;
+    if (!canvas || !url) return;
+    const img = new Image();
+    img.onload = () => canvas.getContext('2d')?.drawImage(img, 0, 0, canvas.width, canvas.height);
+    img.src = url;
+  }, [referenceTab, isExamLoaded]);
+
   
+  // Pick an option (mouse or keyboard). Shown label = position; saved value = the option's letter.
+  const chooseOption = (key) => {
+    const q = questions[currentQuestionIndex];
+    if (!q) return;
+    if (answers[q.id] !== key) answerTimelineRef.current.choose(q.id, key, Date.now());
+    handleOptionChange(q.id, key);
+  };
+
+  // Keyboard: A–D choose, ← → move, F mark for review. Never inside a text
+  // box (there the arrows, and Option/Alt + arrows on a Mac, move the cursor),
+  // and never with Alt/Cmd/Ctrl (Alt+← is the browser's Back, blocked and
+  // logged separately). Off while a dialog, the pause card or the submit runs.
+  const examKeysRef = useRef(null);
+  examKeysRef.current = (e) => {
+    if (!isExamLoaded || isSubmitting || confirmOpen) return;
+    if (document.querySelector('.lock-overlay, .st-modal-root')) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const typing = e.target?.closest?.('textarea, input, select, [contenteditable="true"]');
+    if (typing) return;
+    const q = questions[currentQuestionIndex];
+    if (e.key === 'ArrowRight') { e.preventDefault(); handleNextQuestion(); return; }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); handlePreviousQuestion(); return; }
+    if (!q) return;
+    if (q.type === 'mcq') {
+      const i = optionIndexForKey(e.key, q.options?.length || 0);
+      if (i >= 0) { chooseOption(q.options[i].key); return; }
+    }
+    if (e.key === 'f' || e.key === 'F') setFlaggedQuestions((prev) => ({ ...prev, [q.id]: !prev[q.id] }));
+  };
+  useEffect(() => {
+    const onKey = (e) => examKeysRef.current?.(e);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   const currentQuestion = questions[currentQuestionIndex] || {}
   currentQuestionIdRef.current = currentQuestion.id || null;
 
   if (isLoading) return <Loader fullPage message="Loading your exam" detail="Getting your questions ready. This takes a few seconds." />;
-  if (isSubmitting) {
-    return (
-      <Loader
-        fullPage
-        message={isUploading ? 'Uploading the recording' : 'Submitting your exam'}
-        detail={isUploading
-          ? `Your answers are already in. ${uploadProgress}% uploaded. Please keep this page open.`
-          : 'Please keep this page open.'}
-        progress={isUploading ? uploadProgress : null}
-      />
-    );
-  }
   if (error) {
     return (
-      <div className="login-page" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <div className="login-card" style={{ maxWidth: '480px', textAlign: 'center', padding: '32px' }}>
-          <div style={{ fontSize: '48px', marginBottom: '16px' }}>⚠️</div>
-          <h2 style={{ fontSize: '1.4rem', fontWeight: 700, color: '#DC2626', marginBottom: '12px' }}>
-            Unable to Load Exam
-          </h2>
-          <p style={{ color: '#4B5563', fontSize: '0.95rem', lineHeight: '1.5', marginBottom: '24px' }}>
-            {error}
-          </p>
-          <button 
-            className="next-question-btn"
-            style={{ width: '100%', justifyContent: 'center' }}
-            onClick={() => navigate('/examcode')}
-          >
-            Return to Dashboard
-          </button>
-        </div>
+      <div className="student st-x" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
+        <ErrorState title="We couldn't load your exam" onRetry={() => navigate('/examcode')} retryLabel="Back to exam code">
+          {error}
+        </ErrorState>
       </div>
     );
   }
 
-  // Status indicator component with improved styling and animations
-  const StatusIndicator = () => {
-    // Determine status color based on connection state
-    const getStatusColor = () => {
-      if (connectionStatus.includes('Connected') || isScreenSharing) return '#4CAF50';
-      if (connectionStatus.includes('error') || connectionStatus.includes('Error')) return '#f44336';
-      if (connectionStatus.includes('Connecting') || connectionStatus.includes('Reconnecting')) return '#FFC107';
-      return '#9E9E9E';
-    };
-
-    // Get status text based on screen sharing state
-    const getStatusText = () => {
-      if (isScreenSharing) return 'Screen Sharing Active';
-      if (connectionStatus.includes('Connected')) return 'Connected';
-      if (connectionStatus.includes('Connecting')) return 'Connecting...';
-      if (connectionStatus.includes('Reconnecting')) return 'Reconnecting...';
-      return 'Disconnected';
-    };
-
-    // Get status description
-    const getStatusDescription = () => {
-      if (isScreenSharing) return 'Your screen is being shared with the proctor';
-      if (connectionStatus.includes('Connected')) return 'Ready to share screen when requested';
-      if (connectionStatus.includes('error') || connectionStatus.includes('Error')) {
-        return connectionStatus;
-      }
-      return 'Waiting for connection...';
-    };
-
-    return (
-      <div style={{
-        position: 'fixed',
-        bottom: '20px',
-        right: '20px',
-        background: 'rgba(0, 0, 0, 0.9)',
-        color: 'white',
-        padding: '12px 18px',
-        borderRadius: '8px',
-        fontSize: '14px',
-        zIndex: 1000,
-        display: 'flex',
-        alignItems: 'center',
-        gap: '12px',
-        boxShadow: '0 4px 12px rgba(0,0,0,0.15)',
-        borderLeft: `4px solid ${getStatusColor()}`,
-        maxWidth: '320px',
-        transition: 'all 0.3s ease',
-        backdropFilter: 'blur(4px)'
-      }}>
-        <div style={{
-          width: '12px',
-          height: '12px',
-          borderRadius: '50%',
-          background: getStatusColor(),
-          flexShrink: 0,
-          position: 'relative',
-          animation: connectionStatus.includes('Connecting') || connectionStatus.includes('Reconnecting') 
-            ? 'pulse 2s infinite' : 'none'
-        }}>
-          {/* Pulsing animation for connecting state */}
-          <style>{
-            `@keyframes pulse {
-              0% { transform: scale(1); opacity: 1; }
-              50% { transform: scale(1.5); opacity: 0.7; }
-              100% { transform: scale(1); opacity: 1; }
-            }`
-          }</style>
-        </div>
-        <div>
-          <div style={{ 
-            fontWeight: 600,
-            marginBottom: '4px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px'
-          }}>
-            <span>Proctoring Status:</span>
-            <span style={{ color: getStatusColor() }}>
-              {getStatusText()}
-            </span>
-          </div>
-          <div style={{ 
-            fontSize: '12px', 
-            opacity: 0.9,
-            lineHeight: '1.4'
-          }}>
-            {getStatusDescription()}
-          </div>
-        </div>
-      </div>
-    );
-  };
-
-  const formatDateTime = (date) => {
-    const yyyy = date.getFullYear();
-    const mm = String(date.getMonth() + 1).padStart(2, '0');
-    const dd = String(date.getDate()).padStart(2, '0');
-    const hh = String(date.getHours()).padStart(2, '0');
-    const min = String(date.getMinutes()).padStart(2, '0');
-    const sec = String(date.getSeconds()).padStart(2, '0');
-    return `${yyyy}-${mm}-${dd} ${hh}:${min}:${sec}`;
-  };
+  // ---------- Exam screen (Phase 3, mockup ui-mockups/exam.html v2) ----------
+  const counts = examCounts(questions, answers, flaggedQuestions);
+  const tone = timerTone(timeLeft);
+  const save = saveStatusText(saveStatus, isOnline);
+  const saveClass = { ok: '', busy: ' is-busy', warn: ' is-warn', bad: ' is-bad' }[save.tone] || '';
+  const totalMarks = questions.reduce((sum, q) => sum + (Number(q.marks) || 0), 0);
+  const isMcq = currentQuestion.type === 'mcq';
+  const isFlagged = !!flaggedQuestions[currentQuestion.id];
+  const isLast = currentQuestionIndex === questions.length - 1;
+  const pace = paceMinutes(timeLeft, counts.left);
+  const toggleFlag = () => setFlaggedQuestions((prev) => ({ ...prev, [currentQuestion.id]: !prev[currentQuestion.id] }));
+  const screenOk = isScreenSharing && shareState !== 'partial' && shareState !== 'none';
+  const nudgeMsg = nudge ? nudgeText(nudge.type) : null;
+  const watermark = [watermarkWho, examAttemptId ? `#${String(examAttemptId).slice(0, 8)}` : ''].filter(Boolean).join(' · ');
+  const ok = <LuCheck aria-hidden="true" />;
+  const bad = <LuTriangleAlert aria-hidden="true" />;
+  const submittingTitle = submitReasonShown === 'time_expired'
+    ? 'Time’s up'
+    : submitReasonShown === 'ended_by_proctor' ? 'Your proctor ended the exam' : 'Submitting your exam';
+  const submittingLead = submitReasonShown === 'time_expired'
+    ? 'We’re submitting your answers for you. Everything you answered counts.'
+    : 'Please keep this page open.';
 
   return (
-    <div className="exam-workspace-new">
-      {/* Dynamic styling injected inline */}
-      <style>{`
-        body {
-          background: #f8fafc !important;
-          margin: 0;
-          padding: 0;
-          font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-          color: #0f172a;
-        }
-        .exam-workspace-new {
-          min-height: 100vh;
-          display: flex;
-          flex-direction: column;
-          background: #f8fafc;
-        }
-        .exam-header-new {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          padding: 14px 36px;
-          background: rgba(255, 255, 255, 0.95);
-          backdrop-filter: blur(16px);
-          -webkit-backdrop-filter: blur(16px);
-          border-bottom: 1px solid #e2e8f0;
-          position: sticky;
-          top: 0;
-          z-index: 100;
-          box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
-        }
-        .header-brand {
-          display: flex;
-          align-items: center;
-          gap: 14px;
-        }
-        .brand-logo-badge {
-          width: 36px;
-          height: 36px;
-          border-radius: 10px;
-          background: linear-gradient(135deg, #4f46e5 0%, #06b6d4 100%);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          color: #ffffff;
-          box-shadow: 0 2px 6px rgba(79, 70, 229, 0.25);
-        }
-        .brand-info-stack {
-          display: flex;
-          flex-direction: column;
-          gap: 2px;
-        }
-        .brand-name-row {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-        }
-        .brand-name {
-          font-size: 19px;
-          font-weight: 800;
-          color: #0f172a;
-          letter-spacing: -0.4px;
-        }
-        .proctor-live-tag {
-          font-size: 10px;
-          font-weight: 700;
-          color: #059669;
-          background: #ecfdf5;
-          border: 1px solid #a7f3d0;
-          padding: 2px 7px;
-          border-radius: 100px;
-          letter-spacing: 0.5px;
-          text-transform: uppercase;
-        }
-        .brand-divider {
-          width: 1px;
-          height: 24px;
-          background: #e2e8f0;
-        }
-        .exam-meta-wrap {
-          display: flex;
-          align-items: center;
-          gap: 10px;
-        }
-        .exam-title-display {
-          font-size: 14px;
-          font-weight: 700;
-          color: #334155;
-          max-width: 380px;
-          white-space: nowrap;
-          overflow: hidden;
-          text-overflow: ellipsis;
-        }
-        .exam-subject-badge {
-          font-size: 11px;
-          font-weight: 600;
-          color: #4f46e5;
-          background: #eef2ff;
-          padding: 3px 8px;
-          border-radius: 6px;
-        }
-        .header-controls {
-          display: flex;
-          align-items: center;
-          gap: 16px;
-        }
-        .timer-pill {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          background: #ffffff;
-          color: #1e293b;
-          padding: 8px 18px;
-          border-radius: 10px;
-          font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-          font-size: 16px;
-          font-weight: 700;
-          border: 1.5px solid #e2e8f0;
-          box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
-          transition: all 0.25s ease;
-        }
-        .timer-warning {
-          background: #fffbeb;
-          color: #b45309;
-          border-color: #fde68a;
-        }
-        .timer-critical {
-          background: #fef2f2;
-          color: #dc2626;
-          border-color: #fecaca;
-          animation: timerPulse 1s infinite alternate;
-        }
-        @keyframes timerPulse {
-          0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.4); }
-          100% { transform: scale(1.02); box-shadow: 0 0 0 6px rgba(220, 38, 38, 0); }
-        }
-        .finish-exam-btn {
-          background: linear-gradient(135deg, #4f46e5 0%, #4338ca 100%);
-          color: #ffffff;
-          border: none;
-          border-radius: 10px;
-          padding: 10px 22px;
-          font-weight: 600;
-          font-size: 14px;
-          cursor: pointer;
-          transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-          box-shadow: 0 2px 6px rgba(79, 70, 229, 0.25);
-        }
-        .finish-exam-btn:hover {
-          background: linear-gradient(135deg, #4338ca 0%, #3730a3 100%);
-          box-shadow: 0 4px 12px rgba(79, 70, 229, 0.35);
-          transform: translateY(-1px);
-        }
-        .finish-exam-btn:active {
-          transform: translateY(0);
-        }
-        .finish-exam-btn:disabled {
-          background: #94a3b8;
-          cursor: not-allowed;
-          box-shadow: none;
-          transform: none;
-        }
-        .exam-grid-new {
-          display: grid;
-          grid-template-columns: 290px 1fr 290px;
-          gap: 24px;
-          padding: 24px 36px;
-          max-width: 1520px;
-          margin: 0 auto;
-          width: 100%;
-          box-sizing: border-box;
-        }
-        .sidebar-column {
-          display: flex;
-          flex-direction: column;
-          gap: 20px;
-        }
-        .sidebar-card {
-          background: #ffffff;
-          border-radius: 14px;
-          border: 1px solid #e2e8f0;
-          padding: 20px;
-          box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
-        }
-        .sidebar-card-title {
-          font-size: 12px;
-          font-weight: 700;
-          color: #64748b;
-          letter-spacing: 0.8px;
-          text-transform: uppercase;
-          margin-bottom: 16px;
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-        }
-        .palette-stats-badge {
-          font-size: 11px;
-          color: #4f46e5;
-          background: #eef2ff;
-          padding: 2px 8px;
-          border-radius: 6px;
-          font-weight: 700;
-        }
-        .webcam-card-new {
-          position: relative;
-          border-radius: 14px;
-          overflow: hidden;
-          background: #0f172a;
-          aspect-ratio: 4/3;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          border: 1px solid #e2e8f0;
-          box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-        }
-        .webcam-video {
-          width: 100%;
-          height: 100%;
-          object-fit: cover;
-          transform: scaleX(-1);
-        }
-        .webcam-canvas {
-          position: absolute;
-          top: 0;
-          left: 0;
-          width: 100%;
-          height: 100%;
-          pointer-events: none;
-          z-index: 5;
-          transform: scaleX(-1);
-        }
-        .webcam-live-badge {
-          position: absolute;
-          top: 10px;
-          left: 10px;
-          display: flex;
-          align-items: center;
-          gap: 6px;
-          background: rgba(15, 23, 42, 0.75);
-          color: #ffffff;
-          font-size: 10px;
-          font-weight: 700;
-          padding: 4px 9px;
-          border-radius: 100px;
-          backdrop-filter: blur(6px);
-          letter-spacing: 0.4px;
-          z-index: 10;
-        }
-        .pulse-dot {
-          width: 7px;
-          height: 7px;
-          border-radius: 50%;
-          background: #10b981;
-          box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.35);
-          animation: pulseGreen 1.6s infinite;
-        }
-        @keyframes pulseGreen {
-          0% { transform: scale(1); opacity: 1; }
-          50% { transform: scale(1.3); opacity: 0.7; }
-          100% { transform: scale(1); opacity: 1; }
-        }
-        .webcam-timestamp {
-          position: absolute;
-          bottom: 10px;
-          left: 10px;
-          background: rgba(15, 23, 42, 0.75);
-          color: #ffffff;
-          font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-          font-size: 11px;
-          padding: 3px 8px;
-          border-radius: 6px;
-          backdrop-filter: blur(6px);
-          pointer-events: none;
-          z-index: 10;
-        }
-        .question-grid-new {
-          display: grid;
-          grid-template-columns: repeat(5, 1fr);
-          gap: 8px;
-          margin-bottom: 20px;
-        }
-        .q-num-btn {
-          width: 100%;
-          aspect-ratio: 1;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          background: #ffffff;
-          border: 1.5px solid #e2e8f0;
-          border-radius: 10px;
-          font-size: 14px;
-          font-weight: 600;
-          color: #334155;
-          cursor: pointer;
-          transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-        .q-num-btn:hover {
-          border-color: #cbd5e1;
-          background: #f8fafc;
-          transform: translateY(-1px);
-        }
-        .q-num-btn.active {
-          border-color: #4f46e5;
-          background: #eef2ff;
-          color: #4f46e5;
-          border-width: 2px;
-          font-weight: 700;
-          box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
-        }
-        .q-num-btn.answered {
-          background: #4f46e5;
-          border-color: #4f46e5;
-          color: #ffffff;
-        }
-        .q-num-btn.flagged {
-          background: #fdf4ff;
-          border-color: #d8b4fe;
-          color: #9333ea;
-        }
-        .q-num-btn.answered.flagged {
-          background: linear-gradient(135deg, #4f46e5 0%, #9333ea 100%);
-          border-color: #9333ea;
-          color: #ffffff;
-        }
-        .completion-container {
-          border-top: 1px solid #f1f5f9;
-          padding-top: 16px;
-        }
-        .completion-label-row {
-          display: flex;
-          justify-content: space-between;
-          font-size: 12px;
-          font-weight: 700;
-          color: #475569;
-          margin-bottom: 8px;
-        }
-        .completion-bar-bg {
-          width: 100%;
-          height: 7px;
-          background: #f1f5f9;
-          border-radius: 10px;
-          overflow: hidden;
-        }
-        .completion-bar-fill {
-          height: 100%;
-          background: linear-gradient(90deg, #4f46e5 0%, #06b6d4 100%);
-          border-radius: 10px;
-          transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-        .integrity-card-new {
-          background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
-          border: 1px solid #bbf7d0;
-          border-radius: 14px;
-          padding: 16px;
-          display: flex;
-          flex-direction: column;
-          gap: 6px;
-        }
-        .integrity-header {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          font-weight: 700;
-          font-size: 13px;
-          color: #166534;
-        }
-        .integrity-subtext {
-          font-size: 11px;
-          line-height: 1.45;
-          color: #15803d;
-        }
-        .question-workspace-card {
-          background: #ffffff;
-          border-radius: 16px;
-          border: 1px solid #e2e8f0;
-          padding: 32px 36px;
-          box-shadow: 0 2px 10px rgba(0, 0, 0, 0.03);
-          display: flex;
-          flex-direction: column;
-          min-height: 520px;
-        }
-        .workspace-header {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          margin-bottom: 22px;
-        }
-        .question-index-pill {
-          background: #eef2ff;
-          color: #4338ca;
-          font-size: 12px;
-          font-weight: 700;
-          padding: 6px 14px;
-          border-radius: 100px;
-          border: 1px solid #e0e7ff;
-          letter-spacing: 0.3px;
-        }
-        .flag-review-toggle {
-          display: flex;
-          align-items: center;
-          gap: 7px;
-          font-size: 13px;
-          font-weight: 600;
-          color: #64748b;
-          background: #f8fafc;
-          border: 1px solid #e2e8f0;
-          border-radius: 8px;
-          padding: 6px 12px;
-          cursor: pointer;
-          transition: all 0.2s ease;
-        }
-        .flag-review-toggle:hover {
-          color: #334155;
-          background: #f1f5f9;
-        }
-        .flag-review-toggle.flagged {
-          background: #fdf4ff;
-          border-color: #d8b4fe;
-          color: #9333ea;
-        }
-        .question-body-text {
-          font-size: 18px;
-          font-weight: 650;
-          line-height: 1.55;
-          color: #0f172a;
-          margin-bottom: 26px;
-        }
-        .options-stack {
-          display: flex;
-          flex-direction: column;
-          gap: 13px;
-          margin-bottom: 32px;
-          flex: 1;
-        }
-        .custom-option-card {
-          display: flex;
-          align-items: center;
-          gap: 16px;
-          background: #ffffff;
-          border: 1.5px solid #e2e8f0;
-          border-radius: 12px;
-          padding: 16px 20px;
-          cursor: pointer;
-          transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-        .custom-option-card:hover {
-          border-color: #a5b4fc;
-          background: #faf5ff;
-          transform: translateY(-1px);
-        }
-        .custom-option-card.selected {
-          background: linear-gradient(135deg, #eef2ff 0%, #f5f3ff 100%);
-          border-color: #6366f1;
-          box-shadow: 0 2px 8px rgba(99, 102, 241, 0.12);
-        }
-        .option-letter-badge {
-          width: 32px;
-          height: 32px;
-          border-radius: 8px;
-          background: #f1f5f9;
-          border: 1px solid #e2e8f0;
-          color: #475569;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          font-weight: 700;
-          font-size: 13px;
-          flex-shrink: 0;
-          transition: all 0.2s ease;
-        }
-        .custom-option-card.selected .option-letter-badge {
-          background: #4f46e5;
-          border-color: #4f46e5;
-          color: #ffffff;
-        }
-        .option-text-display {
-          font-size: 15px;
-          font-weight: 500;
-          color: #334155;
-          flex: 1;
-          line-height: 1.45;
-        }
-        .custom-option-card.selected .option-text-display {
-          color: #0f172a;
-          font-weight: 600;
-        }
-        .custom-radio-circle {
-          width: 20px;
-          height: 20px;
-          border-radius: 50%;
-          border: 2px solid #cbd5e1;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          flex-shrink: 0;
-          transition: all 0.2s ease;
-        }
-        .custom-option-card.selected .custom-radio-circle {
-          border-color: #4f46e5;
-        }
-        .custom-radio-inner {
-          width: 10px;
-          height: 10px;
-          border-radius: 50%;
-          background: #4f46e5;
-        }
-        .custom-textarea-answer {
-          width: 100%;
-          min-height: 160px;
-          border-radius: 12px;
-          border: 1.5px solid #e2e8f0;
-          background: #ffffff;
-          font-size: 15px;
-          padding: 16px;
-          box-sizing: border-box;
-          resize: vertical;
-          transition: all 0.2s ease;
-          margin-bottom: 30px;
-          flex: 1;
-          font-family: inherit;
-        }
-        .custom-textarea-answer:focus {
-          border-color: #6366f1;
-          outline: none;
-          box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
-        }
-        .navigation-bar-new {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          padding-top: 22px;
-          border-top: 1px solid #f1f5f9;
-        }
-        .nav-text-btn {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          background: #ffffff;
-          border: 1.5px solid #e2e8f0;
-          border-radius: 10px;
-          color: #475569;
-          font-size: 14px;
-          font-weight: 600;
-          padding: 9px 18px;
-          cursor: pointer;
-          transition: all 0.2s ease;
-        }
-        .nav-text-btn:hover:not(:disabled) {
-          border-color: #cbd5e1;
-          background: #f8fafc;
-          color: #0f172a;
-        }
-        .nav-text-btn:disabled {
-          color: #cbd5e1;
-          border-color: #f1f5f9;
-          cursor: not-allowed;
-          background: #f8fafc;
-        }
-        .next-question-btn {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          background: linear-gradient(135deg, #4f46e5 0%, #4338ca 100%);
-          color: #ffffff;
-          border: none;
-          border-radius: 10px;
-          padding: 10px 22px;
-          font-weight: 600;
-          font-size: 14px;
-          cursor: pointer;
-          transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
-          box-shadow: 0 2px 6px rgba(79, 70, 229, 0.25);
-        }
-        .next-question-btn:hover {
-          background: linear-gradient(135deg, #4338ca 0%, #3730a3 100%);
-          box-shadow: 0 4px 12px rgba(79, 70, 229, 0.35);
-          transform: translateY(-1px);
-        }
-        .tool-box-inner {
-          background: #f8fafc;
-          border: 1px solid #e2e8f0;
-          border-radius: 10px;
-          padding: 14px;
-          margin-bottom: 16px;
-        }
-        .tool-box-inner:last-child {
-          margin-bottom: 0;
-        }
-        .tool-box-title {
-          font-size: 12px;
-          font-weight: 700;
-          color: #475569;
-          margin-bottom: 8px;
-        }
-        .tool-formula {
-          font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-          font-size: 12px;
-          color: #2563eb;
-          background: #eff6ff;
-          padding: 10px 14px;
-          border-radius: 8px;
-          border: 1px solid #dbeafe;
-          overflow-x: auto;
-          white-space: nowrap;
-        }
-        .scratchpad-area {
-          width: 100%;
-          height: 100px;
-          border: 1px solid #e2e8f0;
-          border-radius: 8px;
-          background: #ffffff;
-          padding: 10px;
-          font-size: 12px;
-          box-sizing: border-box;
-          resize: vertical;
-          font-family: inherit;
-          color: #334155;
-        }
-        .scratchpad-area:focus {
-          border-color: #6366f1;
-          outline: none;
-        }
-        .stats-list-new {
-          display: flex;
-          flex-direction: column;
-          gap: 12px;
-        }
-        .stat-row-new {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          font-size: 13px;
-          font-weight: 600;
-          color: #475569;
-        }
-        .stat-label-with-dot {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-        }
-        .stat-dot {
-          width: 8px;
-          height: 8px;
-          border-radius: 50%;
-        }
-        .stat-dot.red { background: #ef4444; }
-        .stat-dot.purple { background: #9333ea; }
-        .stat-dot.blue { background: #4f46e5; }
-        .stat-count-value {
-          font-weight: 700;
-          color: #0f172a;
-          background: #f1f5f9;
-          padding: 2px 8px;
-          border-radius: 6px;
-          font-size: 12px;
-        }
-        .proctoring-alerts {
-          position: fixed;
-          top: 20px;
-          right: 20px;
-          z-index: 1000;
-          max-width: 320px;
-        }
-        .alert {
-          padding: 12px 16px;
-          margin-bottom: 10px;
-          border-radius: 10px;
-          display: flex;
-          align-items: center;
-          background: #fffbeb;
-          color: #92400e;
-          box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
-          border: 1px solid #fef3c7;
-          font-size: 13px;
-        }
-        .alert svg {
-          margin-right: 8px;
-          flex-shrink: 0;
-        }
-        .alert small {
-          opacity: 0.8;
-          margin-left: auto;
-          font-size: 11px;
-        }
-        @media (max-width: 1080px) {
-          .exam-grid-new {
-            grid-template-columns: 1fr;
-            padding: 16px;
-          }
-        }
-      `}</style>
-
-      {/* Floating status indicator for real-time proctor server connection */}
-      <StatusIndicator />
-
-      {/* Header bar with consistent Examlytic | SECURE PORTAL logo */}
-      <header className="exam-header-new">
-        <div className="header-brand">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 700, fontSize: '1.15rem' }}>
-            <span style={{ color: '#059669', letterSpacing: '0.03em', fontWeight: 800 }}>Examlytic</span>
-            <span style={{ color: '#D1D5DB', fontWeight: 300 }}>|</span>
-            <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#4B5563', letterSpacing: '0.1em', textTransform: 'uppercase' }}>
-              SECURE PORTAL
+    <div className="student st-x">
+      {/* ---------- top bar ---------- */}
+      <header className="st-x-bar" ref={barRef}>
+        <div className="st-x-bar__in">
+          <div className="st-x-brand">
+            {(() => {
+              const kind = brandMarkKind(branding, brandLogoFailed);
+              if (kind === 'logo') return <img className="st-x-logo" src={branding.logo_url} alt="" onError={() => setBrandLogoFailed(true)} />;
+              if (kind === 'initials') return <span className="st-x-logo st-x-logo--ini" aria-hidden="true">{collegeInitials(branding.institution)}</span>;
+              return <ExamlyticMark size={30} />;
+            })()}
+            <div className="st-x-ttl">
+              {branding.institution && <small className="st-x-college">{branding.institution}</small>}
+              <b>{exam?.title || 'Exam'}</b>
+              <span>{[exam?.subject, `${questions.length} questions`, totalMarks ? `${totalMarks} marks` : null].filter(Boolean).join(' · ')}</span>
+            </div>
+          </div>
+          {/* Narrow windows show the short label; the full text stays the title and for screen readers. */}
+          <span className={`st-x-chip${saveClass}`} role="status" aria-live="polite" title={save.text}>
+            <i aria-hidden="true" /><span className="st-x-long">{save.text}</span><span className="st-x-short" aria-hidden="true">{save.short}</span>
+          </span>
+          {isFullscreenLocked ? (
+            <span className="st-x-chip" title="Fullscreen on"><LuMaximize aria-hidden="true" /><span className="st-x-long">Fullscreen on</span><span className="st-x-short" aria-hidden="true">Fullscreen</span></span>
+          ) : (
+            <button type="button" className="st-x-chip is-bad" onClick={requestFullscreenLock} title="Fullscreen off: turn it back on"><LuMaximize aria-hidden="true" /><span className="st-x-long">Fullscreen off</span><span className="st-x-short" aria-hidden="true">Off</span></button>
+          )}
+          <div className={`st-x-timer${tone === 'normal' ? '' : ` is-${tone}`}`} role="timer" aria-label={`Time left ${clock(timeLeft)}`}>
+            <svg viewBox="0 0 34 34" aria-hidden="true">
+              <circle className="track" cx="17" cy="17" r="14" />
+              <circle className="left" cx="17" cy="17" r="14" style={{ strokeDashoffset: 88 * (1 - (examDurationSec ? Math.max(0, timeLeft) / examDurationSec : 1)) }} />
+            </svg>
+            <span className="val">
+              <b>{clock(timeLeft)}</b>
+              <small>{tone === 'critical' ? 'Submits at 00:00' : examDurationSec ? `left of ${Math.round(examDurationSec / 60)} min` : 'left'}</small>
             </span>
           </div>
-          <div className="brand-divider" />
-          <div className="exam-meta-wrap">
-            <span className="exam-title-display">
-              {exam?.title || 'Assessment Workspace'}
+          <Button onClick={() => openSubmitCheck('finish_button')} disabled={isSubmitting}>Submit exam</Button>
+        </div>
+        <div className="st-x-prog" aria-hidden="true"><i style={{ transform: `scaleX(${counts.share})` }} /></div>
+
+        {restoredCount > 0 && (
+          <div className="st-x-strip is-info">
+            <LuRotateCcw aria-hidden="true" />
+            <span><b>Welcome back.</b> {restoredCount} answer{restoredCount === 1 ? '' : 's'} from this computer {restoredCount === 1 ? 'was' : 'were'} restored. The timer kept running while you were away.</span>
+            <Button size="sm" variant="ghost" onClick={() => setRestoredCount(0)}>OK</Button>
+          </div>
+        )}
+        {tone !== 'normal' && timeLeft > 0 && !isSubmitting && (
+          <div className="st-x-strip is-warn">
+            <LuClock aria-hidden="true" />
+            <span>
+              <b>{timeWords(timeLeft)} left.</b>{' '}
+              {counts.left ? `${counts.left} question${counts.left === 1 ? ' is' : 's are'} still not answered. ` : ''}
+              Your exam submits by itself when the timer ends.
             </span>
-            {exam?.subject && <span className="exam-subject-badge">{exam.subject}</span>}
           </div>
-        </div>
-        <div className="header-controls">
-          <button
-            type="button"
-            onClick={requestFullscreenLock}
-            title={isFullscreenLocked ? 'Browser Lock Active (Fullscreen)' : 'Click to Activate Browser Lock (Fullscreen)'}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '7px 12px',
-              borderRadius: '8px',
-              fontSize: '12px',
-              fontWeight: 700,
-              cursor: isFullscreenLocked ? 'default' : 'pointer',
-              border: isFullscreenLocked ? '1px solid #a7f3d0' : '1px solid #fde68a',
-              backgroundColor: isFullscreenLocked ? '#ecfdf5' : '#fffbeb',
-              color: isFullscreenLocked ? '#047857' : '#b45309'
-            }}
-          >
-            <FaLock size={12} />
-            <span>{isFullscreenLocked ? 'Browser Locked' : 'Activate Lock'}</span>
-          </button>
-          <div className={`timer-pill ${timeLeft < 60 ? 'timer-critical' : timeLeft < 300 ? 'timer-warning' : ''}`}>
-            <span>⏱️</span>
-            <span>{hours !== '00' ? `${hours}:${minutes}:${seconds}` : `${minutes}:${seconds}`}</span>
+        )}
+        {!isOnline && (
+          <div className="st-x-strip is-warn">
+            <LuWifiOff aria-hidden="true" />
+            <span><b>You&rsquo;re offline.</b> Keep going, and don&rsquo;t close or refresh this page: your answers save as soon as you&rsquo;re back.</span>
           </div>
-          <button 
-            onClick={() => handleSubmit(null, { reason: 'finish_button' })} 
-            disabled={isSubmitting} 
-            className="finish-exam-btn"
-            style={{ background: 'linear-gradient(135deg, #059669 0%, #047857 100%)', boxShadow: '0 2px 6px rgba(5, 150, 105, 0.25)' }}
-          >
-            Finish Exam
-          </button>
-        </div>
+        )}
+        {!isFullscreenLocked && !isSubmitting && (
+          <div className="st-x-strip is-warn">
+            <LuMaximize aria-hidden="true" />
+            <span><b>Fullscreen is off.</b> This exam must stay in fullscreen. Pressing the browser&rsquo;s Back button submits your exam.</span>
+            <Button size="sm" onClick={requestFullscreenLock}>Back to fullscreen</Button>
+          </div>
+        )}
+        {submitError && !isSubmitting && (
+          <div className="st-x-strip is-bad" role="alert">
+            <LuCircleAlert aria-hidden="true" />
+            <span><b>Your exam didn&rsquo;t submit.</b> {submitError}</span>
+            <Button size="sm" onClick={() => handleSubmit(null, { reason: 'submit_retry', confirmed: true })}>Submit again</Button>
+          </div>
+        )}
       </header>
 
-      {!isFullscreenLocked && (
-        <div style={{
-          backgroundColor: '#FFFBEB',
-          borderBottom: '1px solid #FDE68A',
-          padding: '10px 36px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '12px',
-          fontSize: '13px',
-          color: '#92400E'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontWeight: 600 }}>
-            <FaExclamationTriangle style={{ color: '#D97706' }} />
-            <span>Browser Lock (Fullscreen) is required. Note: Pressing the browser Back button will automatically submit your exam.</span>
-          </div>
-          <button
-            type="button"
-            onClick={requestFullscreenLock}
-            style={{
-              backgroundColor: '#D97706',
-              color: '#FFFFFF',
-              border: 'none',
-              borderRadius: '8px',
-              padding: '6px 14px',
-              fontSize: '12px',
-              fontWeight: 700,
-              cursor: 'pointer',
-              flexShrink: 0
-            }}
-          >
-            Enter Fullscreen Lock
-          </button>
-        </div>
-      )}
-
-      {/* Phase 4: hides the exam while something set to "Block" isn't fixed. */}
+      {/* Hides the exam while something set to "Block" isn't fixed: one reason at a time. */}
       <LockOverlay
         items={isExamLoaded && !isSubmitting ? [
-          ...(strictTabsOn && !isFullscreenLocked ? [{
-            key: 'fullscreen',
-            label: 'Fullscreen is off',
-            fix: 'The exam must stay in fullscreen.',
-            action: { label: 'Return to fullscreen', onClick: requestFullscreenLock },
+          ...(otherTab ? [{
+            key: 'tab',
+            label: 'This exam is open in another tab',
+            fix: 'Answer in one tab only, or your answers could overwrite each other. Close the other tab, or carry on here.',
+            action: { label: 'Use this tab', onClick: () => window.location.reload() },
+          }] : []),
+          // Camera first (every exam: the live view uses it), then screen, then
+          // fullscreen: a screen picker always exits fullscreen.
+          ...(cameraOff ? [{
+            key: 'camera',
+            ...cameraPauseText(cameraOff),
+            action: { label: 'Turn on camera', onClick: () => { void setupWebcamStream(); } },
           }] : []),
           ...(devicePolicy.share_surface === 'block' && (shareState === 'partial' || shareState === 'none') ? [{
             key: 'share',
-            label: shareState === 'partial' ? 'Only part of your screen is shared' : 'Your screen is not shared',
+            label: shareState === 'partial' ? 'Share your entire screen to continue' : 'Share your screen to continue',
             fix: DEVICE_CHECKS.share_surface.fix,
             action: { label: 'Share entire screen', onClick: () => startScreenShare(roomRef.current) },
+          }] : []),
+          ...(strictTabsOn && !isFullscreenLocked ? [{
+            key: 'fullscreen',
+            label: 'Turn fullscreen back on',
+            fix: 'The exam must stay in fullscreen.',
+            action: { label: 'Back to fullscreen', onClick: requestFullscreenLock },
           }] : []),
           ...lockdown.blockers,
         ] : []}
         onRecheck={lockdown.recheck}
+        timeLeft={timeLeft}
       />
 
-      {/* Three Column Grid Workspace */}
-      <main className="exam-grid-new">
-        {/* Left Column */}
-        <section className="sidebar-column">
-          {/* Webcam Box */}
-          <div className="webcam-card-new">
-            <video ref={videoRef} autoPlay muted playsInline className="webcam-video" />
-            <canvas ref={canvasRef} className="webcam-canvas" />
-            <div className="webcam-live-badge">
-              <span className="pulse-dot" />
-              <span>LIVE PROCTOR FEED</span>
+      <main className="st-x-grid">
+        {/* ---------- left: camera + questions ----------
+            Under 1100px this column becomes a slim strip above the question
+            (ui-mockups/narrow-screens.html, option 1A): the camera shrinks
+            (it keeps playing: the webcam checks read it), the summary shows
+            the progress, and "Show questions" opens the palette. */}
+        <aside className={`st-x-col st-x-left${paletteOpen ? ' is-open' : ''}`}>
+          <div className="st-x-qsum">
+            <div className="st-x-qsum__txt">
+              <b>{counts.done} of {counts.total} answered</b>
+              <span> · on question {currentQuestionIndex + 1}</span>
+              <div className="st-x-qsum__track" aria-hidden="true"><i style={{ transform: `scaleX(${counts.share})` }} /></div>
             </div>
-            <div className="webcam-timestamp">
-              {formatDateTime(currentDateTime)}
-            </div>
-          </div>
-
-          {/* Exam Progress Card */}
-          <div className="sidebar-card">
-            <div className="sidebar-card-title">
-              <span>Question Palette</span>
-              <span className="palette-stats-badge">
-                {questions.filter(q => answers[q.id]).length}/{questions.length} Answered
-              </span>
-            </div>
-            <div className="question-grid-new">
-              {questions.map((q, idx) => {
-                const isCurrent = idx === currentQuestionIndex;
-                const isAnswered = !!answers[q.id];
-                const isFlagged = !!flaggedQuestions[q.id];
-                
-                let btnClass = "q-num-btn";
-                if (isCurrent) btnClass += " active";
-                if (isAnswered) btnClass += " answered";
-                if (isFlagged) btnClass += " flagged";
-                
-                return (
-                  <button
-                    key={q.id}
-                    className={btnClass}
-                    onClick={() => setCurrentQuestionIndex(idx)}
-                  >
-                    {idx + 1}
-                  </button>
-                );
-              })}
-            </div>
-            <div className="completion-container">
-              <div className="completion-label-row">
-                <span>Overall Completion</span>
-                <span>
-                  {questions.length > 0 
-                    ? Math.round((questions.filter(q => answers[q.id]).length / questions.length) * 100) 
-                    : 0}%
-                </span>
-              </div>
-              <div className="completion-bar-bg">
-                <div 
-                  className="completion-bar-fill" 
-                  style={{ 
-                    width: `${questions.length > 0 
-                      ? Math.round((questions.filter(q => answers[q.id]).length / questions.length) * 100) 
-                      : 0}%` 
-                  }} 
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Integrity Shield Card */}
-          <div className="integrity-card-new">
-            <div className="integrity-header">
-              <FaShieldAlt />
-              <span>Integrity Shield &amp; Lock Active</span>
-            </div>
-            <div className="integrity-subtext">
-              Real-time video, screen, and browser session monitoring are enabled. <strong>Do not press the browser Back button or navigate away</strong> — doing so will automatically submit your exam.
-            </div>
-          </div>
-        </section>
-
-        {/* Center Main Workspace */}
-        <section className="question-workspace-card" style={{ position: 'relative' }}>
-          <QuestionWatermark text={[watermarkWho, examAttemptId ? `#${String(examAttemptId).slice(0, 8)}` : ''].filter(Boolean).join(' · ')} />
-          <div className="workspace-header">
-            <div className="question-index-pill">
-              QUESTION {currentQuestionIndex + 1} OF {questions.length}
-            </div>
-            <button 
-              className={`flag-review-toggle ${flaggedQuestions[currentQuestion.id] ? 'flagged' : ''}`}
-              onClick={() => setFlaggedQuestions(prev => ({ 
-                ...prev, 
-                [currentQuestion.id]: !prev[currentQuestion.id] 
-              }))}
-            >
-              {flaggedQuestions[currentQuestion.id] ? <FaFlag /> : <FaRegFlag />}
-              <span>{flaggedQuestions[currentQuestion.id] ? 'Flagged for Review' : 'Flag for Review'}</span>
+            <button type="button" className="st-x-qsum__btn" aria-expanded={paletteOpen} onClick={() => setPaletteOpen((v) => !v)}>
+              {paletteOpen ? 'Hide questions' : 'Show questions'}
             </button>
           </div>
+          <section className="st-x-panel st-x-monpanel" aria-label="Monitoring">
+            <div className="st-x-phead">
+              <h2>You&rsquo;re being recorded</h2>
+              <StatusPill tone={isRecording ? 'success' : 'neutral'} dot>{isRecording ? 'Live' : 'Starting'}</StatusPill>
+            </div>
+            <div className="st-x-cam">
+              <video ref={videoRef} autoPlay muted playsInline />
+              <canvas ref={canvasRef} />
+              <span className="corner c1" /><span className="corner c2" /><span className="corner c3" /><span className="corner c4" />
+              {isRecording && <span className="cchip tl"><span className="rec" />Recording</span>}
+              <span className="cchip br">{currentDateTime.toLocaleTimeString('en-GB')}</span>
+            </div>
+            <div className="st-x-mons">
+              <div className={`st-x-mon${webcamReady ? '' : ' is-bad'}`}>{webcamReady ? ok : bad}<span>{webcamReady ? 'Camera' : 'No camera'}</span></div>
+              <div className={`st-x-mon${screenOk ? '' : ' is-bad'}`} title={connectionStatus}>
+                {screenOk ? ok : bad}<span>{screenOk ? 'Screen' : shareState === 'partial' ? 'Part only' : 'Not shared'}</span>
+              </div>
+              <div className={`st-x-mon${isFullscreenLocked ? '' : ' is-bad'}`}>{isFullscreenLocked ? ok : bad}<span>{isFullscreenLocked ? 'Fullscreen' : 'Off'}</span></div>
+            </div>
+            {nudgeMsg && (
+              <div className="st-x-nudge" role="status"><LuCircleAlert aria-hidden="true" /><span>{nudgeMsg}</span></div>
+            )}
+          </section>
 
-          {/* Question Text */}
-          <div className="question-body-text">
-            {currentQuestion.question_text}
-          </div>
-
-          {/* Question Input Selection */}
-          {currentQuestion.type === 'mcq' ? (
-            <div className="options-stack">
-              {currentQuestion.options?.map((opt, oidx) => {
-                // Shown label = position; saved value = the option's own letter.
-                const label = String.fromCharCode(65 + oidx);
-                const selected = answers[currentQuestion.id] === opt.key;
-                return (
-                  <div 
-                    key={opt.key} 
-                    className={`custom-option-card ${selected ? 'selected' : ''}`}
-                    onClick={() => {
-                      if (!selected) answerTimelineRef.current.choose(currentQuestion.id, opt.key, Date.now());
-                      handleOptionChange(currentQuestion.id, opt.key);
-                    }}
-                  >
-                    <div className="option-letter-badge">{label}</div>
-                    <span className="option-text-display">{opt.text}</span>
-                    <div className="custom-radio-circle">
-                      {selected && <div className="custom-radio-inner" />}
-                    </div>
+          <section className="st-x-panel st-x-qpanel d2" aria-label="Questions">
+            {/* Question palette (option C, ui-mockups/question-palette.html):
+                the question you're on, tabs with counts, tiles with a status line. */}
+            {questions.length > 0 && (() => {
+              const nowQ = questions[currentQuestionIndex];
+              const nowFlag = nowQ && !!flaggedQuestions[nowQ.id];
+              const nowDone = nowQ && isAnswered(answers[nowQ.id]);
+              return (
+                <div className="st-x-pnow" aria-live="polite">
+                  <span className="st-x-pnow__num">{currentQuestionIndex + 1}</span>
+                  <div>
+                    <b>You&rsquo;re on question {currentQuestionIndex + 1}</b>
+                    <span>{nowFlag ? 'Marked for review' : nowDone ? 'Answered' : 'Not answered yet'}</span>
                   </div>
-                );
-              })}
+                  <em aria-label={`${counts.done} of ${counts.total} answered`}>{counts.done}/{counts.total}</em>
+                </div>
+              );
+            })()}
+            <div className="st-x-ptabs" role="tablist" aria-label="Show questions">
+              {[['all', 'All', counts.total], ['left', 'Left', counts.left], ['flag', 'Review', counts.flag]].map(([key, label, n]) => (
+                <button key={key} type="button" role="tab" aria-selected={navFilter === key} onClick={() => setNavFilter(key)}>
+                  {label}<em>{n}</em>
+                </button>
+              ))}
             </div>
-          ) : (
-            <textarea
-              className="custom-textarea-answer"
-              data-answer-box="true"
-              placeholder="Type your notes or response details here..."
-              value={answers[currentQuestion.id] || ''}
-              onKeyDown={e => {
-                keyRepeatRef.current = e.repeat === true;
-              }}
-              onChange={e => {
-                const before = (answers[currentQuestion.id] || '').length;
-                const after = e.target.value.length;
-                const inputType = e.nativeEvent?.inputType || (after < before ? 'deleteContentBackward' : 'insertText');
-                typingRef.current.input({
-                  questionId: currentQuestion.id,
-                  inputType,
-                  length: Math.abs(after - before),
-                  at: Date.now(),
-                  repeat: keyRepeatRef.current,
-                });
-                keyRepeatRef.current = false;
-                answerTimelineRef.current.write(currentQuestion.id, after, Date.now());
-                handleOptionChange(currentQuestion.id, e.target.value);
-              }}
-            />
-          )}
-
-          {/* Navigation Action Bar */}
-          <div className="navigation-bar-new">
-            <button 
-              className="nav-text-btn"
-              onClick={handlePreviousQuestion}
-              disabled={currentQuestionIndex === 0}
-            >
-              <FaChevronLeft />
-              <span>Previous</span>
-            </button>
-
-            <button 
-              className="nav-text-btn"
-              onClick={() => setFlaggedQuestions(prev => ({ 
-                ...prev, 
-                [currentQuestion.id]: !prev[currentQuestion.id] 
-              }))}
-            >
-              <FaRegFlag />
-              <span>{flaggedQuestions[currentQuestion.id] ? 'Unflag Question' : 'Review Later'}</span>
-            </button>
-
-            <button 
-              className="next-question-btn"
-              onClick={handleNextQuestion}
-            >
-              <span>{currentQuestionIndex === questions.length - 1 ? 'Submit Exam' : 'Next Question'}</span>
-              <FaChevronRight />
-            </button>
-          </div>
-        </section>
-
-        {/* Right Column */}
-        <section className="sidebar-column">
-          {/* Reference Tools Card (Scratchpad & Diagram Sketchpad) */}
-          <div className="sidebar-card">
-            <div className="sidebar-card-title">
-              <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <FaCalculator />
-                <span>Reference Tools</span>
-              </span>
-            </div>
-
-            {/* Switcher between Text Scratchpad and Diagram Sketchpad */}
-            <div style={{ display: 'flex', gap: '6px', marginBottom: '12px' }}>
-              <button
-                type="button"
-                onClick={() => setReferenceTab('notes')}
-                style={{
-                  flex: 1,
-                  padding: '6px 10px',
-                  borderRadius: '8px',
-                  fontSize: '12px',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  border: referenceTab === 'notes' ? '1.5px solid #059669' : '1px solid #E2E8F0',
-                  backgroundColor: referenceTab === 'notes' ? '#ECFDF5' : '#F8FAFC',
-                  color: referenceTab === 'notes' ? '#047857' : '#475569'
-                }}
-              >
-                Scratchpad
-              </button>
-              <button
-                type="button"
-                onClick={() => setReferenceTab('diagram')}
-                style={{
-                  flex: 1,
-                  padding: '6px 10px',
-                  borderRadius: '8px',
-                  fontSize: '12px',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '5px',
-                  border: referenceTab === 'diagram' ? '1.5px solid #059669' : '1px solid #E2E8F0',
-                  backgroundColor: referenceTab === 'diagram' ? '#ECFDF5' : '#F8FAFC',
-                  color: referenceTab === 'diagram' ? '#047857' : '#475569'
-                }}
-              >
-                <FaPencilAlt size={10} />
-                <span>Diagram Pad</span>
-              </button>
-            </div>
-
-            {referenceTab === 'notes' ? (
-              <div className="tool-box-inner">
-                <div className="tool-box-title">Quick Notes</div>
-                <textarea 
-                  className="scratchpad-area"
-                  style={{ height: '140px' }}
-                  placeholder="Type your scratch work, formulas, or notes here..."
-                  value={notes}
-                  onChange={e => setNotes(e.target.value)}
-                />
-              </div>
-            ) : (
-              <div className="tool-box-inner">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    {['#059669', '#1D4ED8', '#DC2626', '#111827'].map((col) => (
+            <div className={`st-x-pfade${paletteMore ? ' is-more' : ''}`}>
+              <div className="st-x-qgrid" ref={paletteRef} onScroll={updatePaletteMore}>
+                {(() => {
+                  const shownTiles = questions.map((q, idx) => {
+                    const answered = isAnswered(answers[q.id]);
+                    const flagged = !!flaggedQuestions[q.id];
+                    if (!shownByFilter(navFilter, { answered, flagged })) return null;
+                    const now = idx === currentQuestionIndex;
+                    return (
                       <button
+                        key={q.id}
                         type="button"
-                        key={col}
-                        onClick={() => { setDiagramColor(col); setIsEraser(false); }}
-                        style={{
-                          width: '16px',
-                          height: '16px',
-                          borderRadius: '50%',
-                          backgroundColor: col,
-                          border: !isEraser && diagramColor === col ? '2px solid #0f172a' : '1px solid #cbd5e1',
-                          cursor: 'pointer',
-                          padding: 0
-                        }}
-                        title="Pen color"
-                      />
-                    ))}
+                        className={`st-x-qb${answered ? ' is-done' : ''}${flagged ? ' is-flag' : ''}${now ? ' is-now' : ''}`}
+                        aria-label={`Question ${idx + 1}, ${answered ? 'answered' : 'not answered'}${flagged ? ', for review' : ''}`}
+                        aria-current={now ? 'step' : undefined}
+                        onClick={() => goToQuestion(idx)}
+                      >
+                        {idx + 1}
+                        <i aria-hidden="true" />
+                      </button>
+                    );
+                  }).filter(Boolean);
+                  if (shownTiles.length) return shownTiles;
+                  return (
+                    <p className="st-x-pempty">
+                      {navFilter === 'flag' ? 'Nothing marked for review' : navFilter === 'left' ? 'All questions answered' : 'No questions'}
+                    </p>
+                  );
+                })()}
+              </div>
+            </div>
+          </section>
+        </aside>
+
+        {/* ---------- centre: the question ---------- */}
+        <section aria-label="Question">
+          <article className="st-x-qcard">
+            <QuestionWatermark text={watermark} />
+            <div className="st-x-qhead">
+              <StatusPill>Question {currentQuestionIndex + 1} of {questions.length}</StatusPill>
+              <StatusPill tone="primary">{isMcq ? 'Multiple choice' : 'Written answer'}</StatusPill>
+              <StatusPill>{currentQuestion.marks || 1} mark{Number(currentQuestion.marks || 1) === 1 ? '' : 's'}</StatusPill>
+              <span className="grow" />
+              <Button variant="ghost" size="sm" className="st-x-flag" aria-pressed={isFlagged} onClick={toggleFlag}>
+                <LuFlag aria-hidden="true" />{isFlagged ? 'Marked for review' : 'Mark for review'}
+              </Button>
+            </div>
+
+            <div key={currentQuestionIndex} className={`st-x-qbody${swapDir > 0 ? ' swap-next' : swapDir < 0 ? ' swap-prev' : ''}`}>
+              <p className="st-x-qtext">{currentQuestion.question_text}</p>
+              {isMcq ? (
+                <div className="st-x-opts" role="radiogroup" aria-label="Answer">
+                  {currentQuestion.options?.map((opt, oidx) => {
+                    // Shown label = position; saved value = the option's own letter.
+                    const label = String.fromCharCode(65 + oidx);
+                    const selected = answers[currentQuestion.id] === opt.key;
+                    return (
+                      <button
+                        key={opt.key}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        className={`st-x-opt${selected ? ' is-on' : ''}`}
+                        onClick={() => chooseOption(opt.key)}
+                      >
+                        <span className="key">{label}</span>
+                        <span className="txt">{opt.text}</span>
+                        <span className="radio" aria-hidden="true" />
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="st-x-write">
+                  <textarea
+                    className="st-x-answer"
+                    data-answer-box="true"
+                    aria-label="Your answer"
+                    placeholder="Type your answer here. It saves as you type."
+                    value={answers[currentQuestion.id] || ''}
+                    onKeyDown={e => {
+                      keyRepeatRef.current = e.repeat === true;
+                    }}
+                    onChange={e => {
+                      const before = (answers[currentQuestion.id] || '').length;
+                      const after = e.target.value.length;
+                      const inputType = e.nativeEvent?.inputType || (after < before ? 'deleteContentBackward' : 'insertText');
+                      typingRef.current.input({
+                        questionId: currentQuestion.id,
+                        inputType,
+                        length: Math.abs(after - before),
+                        at: Date.now(),
+                        repeat: keyRepeatRef.current,
+                      });
+                      keyRepeatRef.current = false;
+                      answerTimelineRef.current.write(currentQuestion.id, after, Date.now());
+                      handleOptionChange(currentQuestion.id, e.target.value, { typing: true });
+                    }}
+                  />
+                  <div className="st-x-write-meta">
+                    <span>{wordCount(answers[currentQuestion.id])} word{wordCount(answers[currentQuestion.id]) === 1 ? '' : 's'}</span>
+                    <span>{save.text}</span>
                   </div>
-                  <div style={{ display: 'flex', gap: '6px' }}>
+                </div>
+              )}
+            </div>
+
+            <div className="st-x-qfoot">
+              <Button variant="outline" onClick={handlePreviousQuestion} disabled={currentQuestionIndex === 0}>
+                <LuArrowLeft aria-hidden="true" />Previous
+              </Button>
+              <span className="st-x-keys">
+                {isMcq
+                  ? <><kbd>A</kbd>–<kbd>{String.fromCharCode(64 + Math.max(1, currentQuestion.options?.length || 4))}</kbd> choose · <kbd>←</kbd> <kbd>→</kbd> move · <kbd>F</kbd> mark</>
+                  : <>Your answer saves as you type</>}
+              </span>
+              <Button onClick={handleNextQuestion}>
+                {isLast ? 'Review & submit' : <>Next<LuArrowRight aria-hidden="true" /></>}
+              </Button>
+            </div>
+          </article>
+        </section>
+
+        {/* ---------- right: tools ---------- */}
+        <aside className="st-x-col">
+          <section className="st-x-panel" aria-label="Rough work">
+            <div className="st-x-phead"><h2>Rough work</h2><span className="st-x-small">Not marked</span></div>
+            <div className="st-x-seg" role="tablist" aria-label="Rough work">
+              <button type="button" role="tab" aria-selected={referenceTab === 'notes'} onClick={() => setReferenceTab('notes')}>Notes</button>
+              <button type="button" role="tab" aria-selected={referenceTab === 'diagram'} onClick={() => setReferenceTab('diagram')}>Drawing</button>
+            </div>
+            {referenceTab === 'notes' ? (
+              <textarea
+                className="st-x-notes"
+                aria-label="Notes"
+                placeholder="Formulas, working, anything. Only you see this."
+                value={notes}
+                onChange={e => setNotes(e.target.value)}
+              />
+            ) : (
+              <div>
+                <div className="st-x-pens">
+                  {[['#000000', 'black', 'Black pen'], ['#174E4F', 'teal', 'Teal pen'], ['#E7000B', 'red', 'Red pen']].map(([col, cls, label]) => (
                     <button
+                      key={col}
                       type="button"
-                      onClick={() => setIsEraser(!isEraser)}
-                      title="Toggle Eraser"
-                      style={{
-                        border: isEraser ? '1px solid #059669' : '1px solid #CBD5E1',
-                        backgroundColor: isEraser ? '#ECFDF5' : '#FFFFFF',
-                        color: isEraser ? '#059669' : '#475569',
-                        borderRadius: '6px',
-                        padding: '3px 7px',
-                        fontSize: '11px',
-                        cursor: 'pointer'
-                      }}
-                    >
-                      <FaEraser size={10} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={clearDiagramCanvas}
-                      title="Clear Diagram"
-                      style={{
-                        border: '1px solid #FECACA',
-                        backgroundColor: '#FEF2F2',
-                        color: '#DC2626',
-                        borderRadius: '6px',
-                        padding: '3px 7px',
-                        fontSize: '11px',
-                        cursor: 'pointer'
-                      }}
-                    >
-                      <FaTrash size={10} />
-                    </button>
-                  </div>
+                      className={`st-x-pen ${cls}`}
+                      aria-label={label}
+                      aria-pressed={!isEraser && diagramColor === col}
+                      onClick={() => { setDiagramColor(col); setIsEraser(false); }}
+                    />
+                  ))}
+                  <Button variant="ghost" size="sm" className="push" aria-pressed={isEraser} onClick={() => setIsEraser(!isEraser)}>Eraser</Button>
+                  <Button variant="ghost" size="sm" onClick={clearDiagramCanvas}>Clear</Button>
                 </div>
                 <canvas
                   ref={diagramCanvasRef}
-                  width={240}
-                  height={160}
-                  onMouseDown={startDiagramDraw}
-                  onMouseMove={drawDiagramMove}
-                  onMouseUp={stopDiagramDraw}
-                  onMouseLeave={stopDiagramDraw}
-                  style={{
-                    width: '100%',
-                    height: '150px',
-                    backgroundColor: '#FFFFFF',
-                    border: '1px solid #CBD5E1',
-                    borderRadius: '8px',
-                    cursor: isEraser ? 'cell' : 'crosshair',
-                    display: 'block'
-                  }}
+                  className={`st-x-pad${isEraser ? ' is-erase' : ''}`}
+                  aria-label="Drawing pad"
+                  width={528}
+                  height={420}
+                  onPointerDown={startDiagramDraw}
+                  onPointerMove={drawDiagramMove}
+                  onPointerUp={stopDiagramDraw}
+                  onPointerLeave={stopDiagramDraw}
                 />
               </div>
             )}
-          </div>
+          </section>
 
-          {/* Quick Navigation Card */}
-          <div className="sidebar-card">
-            <div className="sidebar-card-title">
-              <span>Exam Summary</span>
+          <section className="st-x-panel d2" aria-label="Overview">
+            <div className="st-x-phead"><h2>Overview</h2></div>
+            <div className="st-x-over">
+              {[['Answered', counts.done, 'done'], ['For review', counts.flag, 'flag'], ['Not answered', counts.left, 'left']].map(([label, n, cls]) => (
+                <div className="st-x-orow" key={cls}>
+                  <span>{label}</span>
+                  <div className="st-x-obar"><i className={cls} style={{ transform: `scaleX(${counts.total ? n / counts.total : 0})` }} /></div>
+                  <b>{n}</b>
+                </div>
+              ))}
             </div>
-            <div className="stats-list-new">
-              <div className="stat-row-new">
-                <div className="stat-label-with-dot">
-                  <div className="stat-dot blue" />
-                  <span>Attempted</span>
-                </div>
-                <span className="stat-count-value">
-                  {questions.filter(q => answers[q.id]).length}
-                </span>
-              </div>
-              <div className="stat-row-new">
-                <div className="stat-label-with-dot">
-                  <div className="stat-dot purple" />
-                  <span>Flagged</span>
-                </div>
-                <span className="stat-count-value">
-                  {Object.values(flaggedQuestions).filter(Boolean).length}
-                </span>
-              </div>
-              <div className="stat-row-new">
-                <div className="stat-label-with-dot">
-                  <div className="stat-dot red" />
-                  <span>Unanswered</span>
-                </div>
-                <span className="stat-count-value">
-                  {questions.filter(q => !answers[q.id]).length}
-                </span>
-              </div>
+            <div className="st-x-pace">
+              {pace === null
+                ? <><b>All answered.</b> Check your marked questions, then submit.</>
+                : <>About <b>{pace} min</b> for each question left.</>}
             </div>
-          </div>
-        </section>
+          </section>
+
+          <section className="st-x-panel d3" aria-label="Good to know">
+            <div className="st-x-phead"><h2>Good to know</h2></div>
+            <ul className="st-x-rules">
+              <li><LuCheck aria-hidden="true" />Answers save by themselves as you go.</li>
+              <li><LuCornerUpLeft aria-hidden="true" />The browser&rsquo;s Back button submits your exam.</li>
+              <li><LuMaximize aria-hidden="true" />Stay in fullscreen with your face in view.</li>
+            </ul>
+          </section>
+        </aside>
       </main>
 
-      {/* Message / warning from the proctor */}
+      {/* ---------- message / warning from the proctor ---------- */}
       {proctorNotice && (
-        <div
-          role="alert"
-          style={{
-            position: 'fixed', top: 16, left: '50%', transform: 'translateX(-50%)', zIndex: 10000,
-            maxWidth: 560, width: 'calc(100% - 32px)', padding: '14px 18px', borderRadius: 12,
-            background: proctorNotice.kind === 'warning' ? '#fffbeb' : '#eff6ff',
-            border: `1px solid ${proctorNotice.kind === 'warning' ? '#f59e0b' : '#93c5fd'}`,
-            color: '#0f172a', boxShadow: '0 10px 30px rgba(0,0,0,0.15)', display: 'flex', gap: 12, alignItems: 'flex-start',
-          }}
-        >
-          <FaExclamationTriangle style={{ color: proctorNotice.kind === 'warning' ? '#d97706' : '#2563eb', marginTop: 3, flex: 'none' }} />
-          <div style={{ flex: 1 }}>
-            <strong style={{ display: 'block', marginBottom: 2 }}>
-              {proctorNotice.kind === 'warning' ? 'Warning from your proctor' : 'Message from your proctor'}
-            </strong>
-            <span style={{ fontSize: 14 }}>{proctorNotice.body}</span>
+        <div className={`st-x-pmsg${proctorNotice.kind === 'warning' ? ' is-warn' : ''}`} role="alert">
+          <span className="pico" aria-hidden="true">{proctorNotice.kind === 'warning' ? <LuTriangleAlert /> : <LuMessageSquare />}</span>
+          <div className="grow">
+            <b>{proctorNotice.kind === 'warning' ? 'Warning from your proctor' : 'Message from your proctor'}</b>
+            <p>{proctorNotice.body}</p>
           </div>
-          <button
-            type="button"
-            onClick={() => setProctorNotice(null)}
-            style={{ border: 0, background: 'transparent', cursor: 'pointer', fontSize: 14, fontWeight: 600, color: '#334155' }}
-          >
-            OK
-          </button>
+          <Button variant="outline" size="sm" onClick={() => setProctorNotice(null)} style={{ alignSelf: 'center' }}>OK</Button>
         </div>
       )}
 
-      {/* Proctoring Alerts Overlay */}
-      <div className="proctoring-alerts">
-        {flags.slice(0, 3).map((flag, index) => {
-          // Saved flags use `flag_type` (exam_flags column); never crash if it's missing.
-          const label = String(flag.flag_type || flag.type || 'unusual activity').replace(/_/g, ' ').toLowerCase();
-          const at = flag.timestamp ? new Date(flag.timestamp) : null;
-          return (
-            <div key={flag.id || index} className="alert alert-warning">
-              <FaExclamationTriangle /> Suspicious activity detected: {label}
-              {at && !Number.isNaN(at.getTime()) && <small> at {at.toLocaleTimeString()}</small>}
+      {/* ---------- submit: check first ---------- */}
+      <Modal
+        open={confirmOpen && !isSubmitting}
+        onClose={() => setConfirmOpen(false)}
+        title="Submit your exam?"
+        description="You can’t change your answers after this."
+        width={500}
+        footer={(
+          <>
+            <Button variant="outline" onClick={() => setConfirmOpen(false)}>Keep working</Button>
+            <Button data-autofocus onClick={() => handleSubmit(null, { reason: confirmReasonRef.current, confirmed: true })}>Submit exam</Button>
+          </>
+        )}
+      >
+        <div className="st-x-sum">
+          <div><b>{counts.done}</b><span>Answered</span></div>
+          <div className={counts.left ? 'is-warn' : undefined}><b>{counts.left}</b><span>Not answered</span></div>
+          <div><b>{counts.flag}</b><span>For review</span></div>
+        </div>
+        <p className="st-x-small" style={{ margin: 0 }}>
+          You still have <b>{timeWords(timeLeft)}</b>.{counts.left ? ' Jump to a question you haven’t answered:' : ''}
+        </p>
+        {counts.left > 0 && (
+          <div className="st-x-jump">
+            {counts.leftIndexes.map((i) => (
+              <button key={i} type="button" aria-label={`Go to question ${i + 1}`} onClick={() => { setConfirmOpen(false); goToQuestion(i); }}>{i + 1}</button>
+            ))}
+          </div>
+        )}
+      </Modal>
+
+      {/* ---------- submitting / time's up ---------- */}
+      <Modal open={isSubmitting} dismissible={false} role="alertdialog" title={submittingTitle} description={submittingLead} width={460}>
+        <ul className="st-x-steps">
+          <li className={isUploading ? 'is-done' : undefined}>
+            <span className="dot">{isUploading ? <LuCheck aria-hidden="true" /> : <span className="st-spinner" aria-hidden="true" />}</span>
+            <div className="grow">
+              <b>{isUploading ? 'Answers submitted' : 'Submitting your answers'}</b>
+              <div className="st-x-small">{counts.done} answered</div>
             </div>
-          );
-        })}
-      </div>
+          </li>
+          {isUploading && (
+            <li>
+              <span className="dot"><span className="st-spinner" aria-hidden="true" /></span>
+              <div className="grow">
+                <b>Uploading the recording</b> · {uploadProgress}%
+                <div className="st-x-up"><i style={{ transform: `scaleX(${Math.min(100, uploadProgress) / 100})` }} /></div>
+              </div>
+            </li>
+          )}
+        </ul>
+        <p className="st-x-small" style={{ margin: '16px 0 0' }}>
+          {isUploading ? 'Your answers are already in. If the upload fails, you won’t lose any marks.' : 'This takes a few seconds.'}
+        </p>
+      </Modal>
     </div>
   );
 }

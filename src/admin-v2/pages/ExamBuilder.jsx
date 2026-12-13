@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { LuCheck, LuCopy, LuTv } from 'react-icons/lu';
+import { LuCheck, LuCircleAlert, LuCopy, LuInfo, LuTv } from 'react-icons/lu';
 import './exam-builder/ExamBuilder.css';
 import { Button, Card, Skeleton } from '../components/ui';
 import Modal from '../components/Modal';
 import { useNow } from '../components/useNow';
 import { useData } from '../data/useData';
 import { getExamForEdit, newExam, newQuestion, saveExam } from '../data/examBuilder';
-import { newId, questionIssues } from '../utils/questionFormat';
+import { applyDefaultMarks, cleanMarks, guessMarkDefaults, newId, questionIssues, setMarksForType } from '../utils/questionFormat';
 import { ADMIN_V2_BASE } from '../layout/navItems';
 import BuilderTopBar from './exam-builder/BuilderTopBar';
 import QuestionList from './exam-builder/QuestionList';
@@ -27,9 +27,13 @@ function Builder({ initial }) {
   // Questions sent from the Question Bank ("Add to exam") arrive in router state.
   const incoming = location.state?.addQuestions;
 
-  const { questions: initialQuestions, ...initialExam } = initial;
+  const { questions: initialQuestions, submitted_count: submittedCount = 0, ...initialExam } = initial;
   const [exam, setExam] = useState(initialExam);
   const [questions, setQuestions] = useState(() => [...initialQuestions, ...(incoming || [])]);
+  // Marks new questions start with: the paper's most used marks per type, or 1 / 5.
+  const [markDefaults, setMarkDefaults] = useState(() => guessMarkDefaults(initialQuestions));
+  // Marks as loaded, to warn when they change on an exam students already took.
+  const [loadedMarks] = useState(() => new Map(initialQuestions.map((q) => [q.id, cleanMarks(q.marks)])));
   const [selectedId, setSelectedId] = useState(() => incoming?.[0]?.id ?? initialQuestions[0]?.id ?? null);
   const [dirty, setDirty] = useState(Boolean(incoming?.length));
   const [bankOpen, setBankOpen] = useState(false);
@@ -67,18 +71,25 @@ function Builder({ initial }) {
   };
 
   const updateQuestion = useCallback((id, patch) => {
-    setQuestions((qs) => qs.map((q) => (q.id === id ? { ...q, ...patch } : q)));
+    setQuestions((qs) => qs.map((q) => {
+      if (q.id !== id) return q;
+      const next = { ...q, ...patch };
+      if ('marks' in patch) delete next.marksUnset; // set by hand now
+      return next;
+    }));
     setDirty(true);
   }, []);
 
   const addQuestion = (type) => {
-    const q = newQuestion(type);
+    const q = newQuestion(type, markDefaults);
     setQuestions((qs) => [...qs, q]);
     setSelectedId(q.id);
     touch();
   };
 
-  const addMany = (list, mode) => {
+  const addMany = (raw, mode) => {
+    // AI and JSON questions without marks start with this exam's defaults.
+    const list = applyDefaultMarks(raw, markDefaults);
     setQuestions((qs) => (mode === 'replace' ? list : [...qs, ...list]));
     setSelectedId(list[0]?.id ?? null);
     touch();
@@ -177,6 +188,14 @@ function Builder({ initial }) {
   };
 
   const onSaveDraft = async () => {
+    // Marks are never saved empty or out of range (grading would count 1).
+    const badMarks = questions.find((q) => questionIssues(q).some((m) => m.startsWith('Marks')));
+    if (badMarks) {
+      setShowIssues(true);
+      setSelectedId(badMarks.id);
+      toast({ message: 'Every question needs marks: a whole number from 1 to 100.', tone: 'danger' });
+      return;
+    }
     const result = await persist(exam.status === 'published' ? 'published' : 'draft');
     // First save of a new exam: move to its edit address so a refresh reloads it.
     if (result?.isNew) navigate(`${ADMIN_V2_BASE}/exams/${result.saved.id}/edit`, { replace: true });
@@ -204,6 +223,19 @@ function Builder({ initial }) {
 
   const selectedIndex = questions.findIndex((q) => q.id === selectedId);
 
+  // "Set marks": every question of each type, and the defaults for new ones.
+  const setAllMarks = (d) => {
+    setMarkDefaults(d);
+    setQuestions((qs) => setMarksForType(setMarksForType(qs, 'mcq', d.mcq), 'written', d.written));
+    touch();
+    toast({ message: `Marks set: ${d.mcq} per multiple choice, ${d.written} per written question` });
+  };
+
+  const unsetCount = questions.filter((q) => q.marksUnset).length;
+  const marksChanged = submittedCount > 0 && (
+    questions.length !== loadedMarks.size || questions.some((q) => loadedMarks.get(q.id) !== cleanMarks(q.marks))
+  );
+
   const copyCode = async () => {
     try {
       await navigator.clipboard.writeText(exam.code);
@@ -228,6 +260,28 @@ function Builder({ initial }) {
         onBack={onBack}
       />
 
+      {(unsetCount > 0 || marksChanged) && (
+        <div className="v2-builder__notices">
+          {unsetCount > 0 && (
+            <div className="v2-builder__notice is-warn" role="status">
+              <LuCircleAlert aria-hidden="true" />
+              <p>
+                <b>{unsetCount === questions.length ? 'This exam had no marks saved' : `${unsetCount} ${unsetCount === 1 ? 'question had' : 'questions had'} no marks saved`}</b>
+                , so each counted as 1 mark when students were graded. Check the marks (or use Set marks) and save.
+              </p>
+            </div>
+          )}
+          {marksChanged && (
+            <div className="v2-builder__notice" role="status">
+              <LuInfo aria-hidden="true" />
+              <p>
+                <b>{submittedCount} {submittedCount === 1 ? 'student has' : 'students have'} already submitted this exam.</b> Their scores keep the old marks; only new attempts use the new marks.
+              </p>
+            </div>
+          )}
+        </div>
+      )}
+
       <div className="v2-builder__panes">
         <Card className="v2-builder__pane v2-builder__pane--list">
           <QuestionList
@@ -240,6 +294,8 @@ function Builder({ initial }) {
             onOpenJson={() => setJsonOpen(true)}
             onOpenBank={() => setBankOpen(true)}
             showIssues={showIssues}
+            markDefaults={markDefaults}
+            onSetMarks={setAllMarks}
           />
         </Card>
 

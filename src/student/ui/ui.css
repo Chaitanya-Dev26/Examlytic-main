@@ -265,22 +265,30 @@
 .student .st-brand__name { font-size: var(--fs-body-1); font-weight: var(--fw-semibold); color: var(--text-heading); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .student .st-brand__by { font-size: var(--fs-body-3); font-weight: var(--fw-medium); color: var(--text-secondary); }
 
-.student .st-account { position: relative; }
+.student .st-account { position: relative; width: 248px; max-width: 52vw; }
+/* Option A (ui-mockups/account-menu.html): button and menu are one block of
+   one fixed width; the menu continues straight down from the button. */
 .student .st-account__btn {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: var(--space-2);
-  min-height: var(--tap);
-  padding: 0 var(--space-3) 0 4px;
+  gap: 10px;
+  width: 100%;
+  height: 44px;
+  padding: 0 12px 0 6px;
   border: 1px solid var(--border);
-  border-radius: var(--radius-full);
+  border-radius: 22px;
   background: var(--bg-surface);
   color: var(--text);
   font-size: var(--fs-body-2);
   font-weight: var(--fw-medium);
   cursor: pointer;
+  transition: border-radius 0.25s var(--ease), border-color 0.2s;
 }
 .student .st-account__btn:hover { border-color: var(--border-strong); }
+.student .st-account__btn > svg { width: 16px; height: 16px; flex: none; color: var(--text-secondary); transition: transform 0.3s var(--ease); }
+.student .st-account.is-open .st-account__btn { border-radius: 16px 16px 0 0; border-color: var(--border-strong); border-bottom-color: var(--border); }
+.student .st-account.is-open .st-account__btn > svg { transform: rotate(180deg); }
+.student .st-account__btn .st-avatar { width: 32px; height: 32px; font-size: 12px; }
 .student .st-avatar {
   display: inline-flex;
   align-items: center;
@@ -296,22 +304,24 @@
   overflow: hidden;
 }
 .student .st-avatar img { width: 100%; height: 100%; object-fit: cover; }
-.student .st-account__name { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.student .st-account__name { flex: 1; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .student .st-account__menu {
   position: absolute;
+  left: 0;
   right: 0;
-  top: calc(100% + 6px);
+  top: 43px;
   z-index: 50;
-  min-width: 220px;
-  padding: var(--space-2);
+  padding: 10px 6px 6px;
   background: var(--bg-surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-md);
-  animation: st-rise var(--dur-fast) var(--ease);
+  border: 1px solid var(--border-strong);
+  border-top: 0;
+  border-radius: 0 0 16px 16px;
+  box-shadow: var(--shadow-lg);
+  transform-origin: top;
+  animation: st-account-drop 0.25s var(--ease);
 }
-.student .st-account__who { padding: var(--space-2) var(--space-3) var(--space-3); border-bottom: 1px solid var(--border); margin-bottom: var(--space-1); }
-.student .st-account__email { display: block; font-size: var(--fs-body-3); color: var(--text-secondary); overflow-wrap: anywhere; }
+@keyframes st-account-drop { from { opacity: 0; transform: scaleY(0.6); } }
+.student .st-account__email { display: block; padding: 0 8px 10px; margin-bottom: 6px; border-bottom: 1px solid var(--border); font-size: var(--fs-body-3); color: var(--text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .student .st-menu-item {
   display: flex;
   align-items: center;
@@ -330,12 +340,15 @@
 .student .st-menu-item:hover,
 .student .st-menu-item:focus-visible { background: var(--bg-muted); }
 .student .st-menu-item svg { width: 16px; height: 16px; color: var(--text-secondary); }
+.student .st-menu-item--danger,
+.student .st-menu-item--danger svg { color: var(--color-danger); }
+.student .st-menu-item--danger:hover,
+.student .st-menu-item--danger:focus-visible { background: var(--color-danger-10); }
 
 @media (max-width: 640px) {
   .student .st-header__inner,
   .student .st-footer__inner,
   .student .st-page { padding-left: var(--space-4); padding-right: var(--space-4); }
   .student .st-page { padding-top: var(--space-6); }
-  .student .st-account__name { display: none; }
   .student .st-card { padding: var(--space-5); }
 }

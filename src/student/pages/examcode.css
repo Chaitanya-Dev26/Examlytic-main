@@ -4,43 +4,37 @@
 /* ---- Journey panel ---- */
 .student .st-code__art { flex: 0 1 460px; padding: 40px 44px; gap: 40px; }
 .student .st-code__art > .st-panel__rings { right: -220px; bottom: -220px; }
-.st-code__label { margin-bottom: var(--space-4); font-size: var(--fs-body-3); font-weight: var(--fw-semibold); letter-spacing: 0.06em; text-transform: uppercase; color: rgb(255 255 255 / 0.6); }
+.st-code__label { margin-bottom: var(--space-4); font-size: var(--fs-body-3); font-weight: var(--fw-semibold); letter-spacing: 0.06em; text-transform: uppercase; color: var(--color-white-60); }
 
 .st-code__journey { list-style: none; margin: 0; padding: 0; }
 .st-code__journey li { position: relative; display: flex; gap: 14px; padding-bottom: 22px; }
 .st-code__journey li:last-child { padding-bottom: 0; }
-.st-code__journey li::before { content: ''; position: absolute; left: 15px; top: 34px; bottom: 2px; width: 2px; background: rgb(255 255 255 / 0.18); }
+.st-code__journey li::before { content: ''; position: absolute; left: 15px; top: 34px; bottom: 2px; width: 2px; background: var(--color-white-16); }
 .st-code__journey li:last-child::before { display: none; }
 .st-code__dot {
   position: relative; z-index: 1; width: 32px; height: 32px; flex: none;
   display: inline-flex; align-items: center; justify-content: center;
-  border-radius: 50%; border: 1px solid rgb(255 255 255 / 0.35);
+  border-radius: 50%; border: 1px solid var(--color-white-35);
   background: var(--color-primary); font-size: 13px; font-weight: var(--fw-semibold);
 }
 .st-code__journey li[aria-current] .st-code__dot { background: var(--color-white); color: var(--color-primary); border-color: var(--color-white); }
 .st-code__journey li[aria-current] .st-code__dot::after {
   content: ''; position: absolute; inset: -2px; border-radius: 50%;
-  border: 2px solid rgb(255 255 255 / 0.7);
+  border: 2px solid var(--color-white-75);
   animation: st-code-ring 2s var(--ease) infinite;
 }
-.st-code__journey b { display: block; font-size: 15px; font-weight: var(--fw-medium); color: rgb(255 255 255 / 0.85); }
+.st-code__journey b { display: block; font-size: 15px; font-weight: var(--fw-medium); color: var(--color-white-85); }
 .st-code__journey li[aria-current] b { font-weight: var(--fw-semibold); color: var(--color-white); }
-.st-code__journey small { font-size: 13px; color: rgb(255 255 255 / 0.7); }
+.st-code__journey small { font-size: 13px; color: var(--color-white-75); }
 
 .st-code__needs { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .st-code__needs span {
   display: inline-flex; align-items: center; gap: 7px; padding: 7px 12px;
-  border-radius: var(--radius-full); background: rgb(255 255 255 / 0.10); border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: var(--radius-full); background: var(--color-white-10); border: 1px solid var(--color-white-16);
   font-size: 13px; font-weight: var(--fw-medium);
 }
 .st-code__needs svg { width: 15px; height: 15px; opacity: 0.85; }
 
-.st-code__who { margin-top: auto; display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3); border-radius: 14px; background: rgb(255 255 255 / 0.08); min-width: 0; }
-.st-code__who .st-avatar { background: var(--color-white); color: var(--color-primary); }
-.st-code__who-text { min-width: 0; }
-.st-code__who-text b { display: block; font-size: var(--fs-body-2); }
-.st-code__who-text span { display: block; font-size: var(--fs-body-3); color: rgb(255 255 255 / 0.75); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.st-code__switch { margin-left: auto; flex: none; background: none; border: 0; color: var(--color-white); font: inherit; font-size: 13px; font-weight: var(--fw-medium); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; min-height: var(--tap); padding: 0 var(--space-2); }
 
 /* ---- Entry side ---- */
 .st-code__side { flex: 1 1 520px; display: flex; flex-direction: column; min-width: 0; }
@@ -110,9 +104,14 @@
 @keyframes st-code-rise { from { opacity: 0; transform: translateY(8px); } }
 @keyframes st-code-shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
 
-@media (max-width: 960px) {
-  .student .st-code__art { flex-basis: 100%; padding: 28px var(--space-6); gap: var(--space-6); }
-  .st-code__who { display: none; }
+/* Smaller laptops (narrow-screens.html, 3A): the panel becomes a short brand
+   strip with the account menu on it; the code boxes follow right away. */
+@media (max-width: 1060px) {
+  .student.st-code { position: relative; }
+  .student .st-code__art { flex-basis: 100%; padding: 14px var(--space-6); gap: 0; min-height: 68px; justify-content: center; }
+  .student .st-code__art > :not(.st-panel__brand) { display: none; }
+  .student .st-code__art .st-panel__brand-name { font-size: var(--fs-body-1); }
+  .st-code__top { position: absolute; top: 14px; right: var(--space-6); padding: 0; z-index: 5; }
   .st-code__head h1 { font-size: var(--fs-h1); }
 }
 @media (max-width: 520px) {

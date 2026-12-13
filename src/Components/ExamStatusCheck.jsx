@@ -6,6 +6,7 @@ import useAuth from '../hooks/useAuth';
 import { isMissingFunctionError } from '../services/grading';
 
 import Loader from './common/Loader';
+import { Button, ErrorState, StudentShell } from '../student/ui';
 
 // Helper function to validate UUID
 const isValidUUID = (uuid) => {
@@ -29,6 +30,9 @@ function ExamStatusCheck() {
   const [isLoading, setIsLoading] = useState(true);
   const [exam, setExam] = useState(null);
   const [error, setError] = useState(null);
+  // A network or server problem (not "no such exam"): offer to try again
+  // instead of sending the student back to step 1 as if the link were wrong.
+  const [trouble, setTrouble] = useState(null);
 
   useEffect(() => {
     const checkExamStatus = async () => {
@@ -70,7 +74,7 @@ function ExamStatusCheck() {
         });
       } catch (err) {
         console.error('Error checking exam status:', err);
-        setError(err.message || 'Error checking exam status');
+        setTrouble(err.message || 'Error checking exam status');
       } finally {
         setIsLoading(false);
       }
@@ -79,12 +83,30 @@ function ExamStatusCheck() {
     checkExamStatus();
   }, [id]);
 
+  // A wrong or unknown link: say so once (not on every render).
+  useEffect(() => {
+    if (error) toast.error('Invalid or expired exam link', { toastId: 'exam-link' });
+  }, [error]);
+
   if (isLoading) {
     return <Loader fullPage message="Opening the exam" />;
   }
 
+  if (trouble) {
+    return (
+      <StudentShell>
+        <ErrorState
+          title="We couldn’t open the exam"
+          onRetry={() => window.location.reload()}
+          actions={<Button variant="outline" onClick={() => window.location.assign('/examcode')}>Enter a different code</Button>}
+        >
+          Check your internet connection and try again. Nothing has started yet.
+        </ErrorState>
+      </StudentShell>
+    );
+  }
+
   if (error) {
-    toast.error('Invalid or expired exam link');
     return <Navigate to="/examcode" replace state={{ from: location, error }} />;
   }
 

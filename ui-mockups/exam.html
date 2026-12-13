@@ -3,240 +3,379 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Exam in progress · Examlytic (mockup)</title>
+<title>Exam in progress · Examlytic (mockup v2)</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/styles.css">
 <style>
   body { background: var(--color-gray-50); }
 
-  /* Top bar */
-  .xbar { position: sticky; top: 0; z-index: 20; background: var(--color-white); border-bottom: 1px solid var(--color-gray-100); }
-  .xbar-in { max-width: 1520px; margin: 0 auto; height: 64px; padding: 0 20px; display: flex; align-items: center; gap: 16px; }
-  .xbar .title { min-width: 0; flex: 1; display: flex; align-items: center; gap: 10px; }
-  .xbar .title b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .save { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--color-gray-500); white-space: nowrap; }
-  .save i { width: 8px; height: 8px; border-radius: 50%; background: var(--color-success); }
-  .save.is-saving i { background: var(--color-gray-200); animation: live 1s infinite; }
-  .save.is-off i { background: var(--color-warning); }
-  .timer { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border-radius: 12px; background: var(--color-gray-50); font-weight: 600; font-variant-numeric: tabular-nums; font-size: 17px; transition: background-color 0.3s, color 0.3s; }
-  .timer svg { width: 18px; height: 18px; }
-  .timer.low { background: var(--warning-25); }
-  .timer.critical { background: var(--danger-10); color: var(--color-danger); animation: tick 1s ease-in-out infinite; }
-  @keyframes tick { 50% { transform: scale(1.04); } }
+  /* ================= Top bar ================= */
+  .xbar { position: sticky; top: 0; z-index: 30; background: var(--color-white); border-bottom: 1px solid var(--color-gray-100); }
+  .xbar-in { max-width: 1560px; margin: 0 auto; height: 68px; padding: 0 24px; display: flex; align-items: center; gap: 14px; }
+  .xbar .brand { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1; }
+  .xbar .brand svg { flex: none; }
+  .xbar .ttl { min-width: 0; display: flex; flex-direction: column; }
+  .xbar .ttl b { font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .xbar .ttl span { font-size: 12px; color: var(--color-gray-500); }
+  .chip { display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 12px; border-radius: 999px; background: var(--color-gray-50); font-size: 13px; color: var(--color-gray-500); white-space: nowrap; transition: background-color 0.3s, color 0.3s; }
+  .chip i { width: 8px; height: 8px; border-radius: 50%; background: var(--color-success); }
+  .chip.is-saving i { background: var(--color-primary); animation: live 0.9s infinite; }
+  .chip.is-off { background: var(--warning-25); color: var(--color-black); }
+  .chip.is-off i { background: var(--color-warning); }
+  .chip.is-bad { background: var(--danger-10); color: var(--color-danger); }
+  .chip.is-bad i { background: var(--color-danger); animation: live 1s infinite; }
+  .chip svg { width: 15px; height: 15px; }
 
-  .strip { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 10px 20px; font-size: 14px; animation: rise 0.35s var(--ease) both; }
+  /* Timer: ring + digits */
+  .timer { display: inline-flex; align-items: center; gap: 10px; height: 44px; padding: 0 16px 0 6px; border-radius: 999px; background: var(--color-gray-50); transition: background-color 0.3s, color 0.3s; }
+  .timer svg { width: 34px; height: 34px; transform: rotate(-90deg); }
+  .timer .track { fill: none; stroke: var(--color-gray-100); stroke-width: 4; }
+  .timer .left { fill: none; stroke: var(--color-primary); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 88; transition: stroke-dashoffset 1s linear, stroke 0.3s; }
+  .timer .val { display: flex; flex-direction: column; line-height: 1.1; }
+  .timer .val b { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
+  .timer .val small { font-size: 11px; color: var(--color-gray-500); }
+  .timer.low { background: var(--warning-25); }
+  .timer.low .left { stroke: var(--color-black); }
+  .timer.critical { background: var(--danger-10); color: var(--color-danger); animation: tick 1s ease-in-out infinite; }
+  .timer.critical .left { stroke: var(--color-danger); }
+  .timer.critical .val small { color: var(--color-danger); }
+  @keyframes tick { 50% { transform: scale(1.035); } }
+
+  /* Answered progress under the bar */
+  .xprog { height: 3px; background: var(--color-gray-100); }
+  .xprog i { display: block; height: 100%; background: var(--color-primary); transform-origin: left; transition: transform 0.6s var(--ease); }
+
+  /* One-line notices under the bar */
+  .strip { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 10px 24px; font-size: 14px; animation: rise 0.35s var(--ease) both; }
+  .strip svg { width: 18px; height: 18px; flex: none; }
   .strip.warn { background: var(--warning-15); }
   .strip.info { background: var(--primary-10); }
+  .strip.bad { background: var(--danger-10); }
 
-  /* Grid */
-  .xgrid { max-width: 1520px; margin: 0 auto; padding: 20px; display: grid; grid-template-columns: 280px minmax(0, 1fr) 300px; gap: 20px; align-items: start; }
-  @media (max-width: 1080px) { .xgrid { grid-template-columns: 1fr; } }
-  .col { display: flex; flex-direction: column; gap: 16px; position: sticky; top: 84px; }
-  .panel { background: var(--color-white); border: 1px solid var(--color-gray-100); border-radius: 18px; padding: 18px; }
-  .panel h2 { margin: 0 0 12px; font-size: 14px; font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
+  /* ================= Grid ================= */
+  .xgrid { max-width: 1560px; margin: 0 auto; padding: 22px 24px 40px; display: grid; grid-template-columns: 288px minmax(0, 1fr) 300px; gap: 22px; align-items: start; }
+  @media (max-width: 1100px) { .xgrid { grid-template-columns: 1fr; } .col { position: static !important; } }
+  .col { display: flex; flex-direction: column; gap: 16px; position: sticky; top: 94px; }
+  .panel { background: var(--color-white); border: 1px solid var(--color-gray-100); border-radius: 20px; padding: 18px; animation: rise 0.5s var(--ease) both; }
+  .panel.d1 { animation-delay: 0.05s; } .panel.d2 { animation-delay: 0.12s; } .panel.d3 { animation-delay: 0.19s; }
+  .phead { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; }
+  .phead h2 { margin: 0; font-size: 14px; font-weight: 600; }
 
-  /* Camera */
-  .cam { position: relative; aspect-ratio: 4 / 3; border-radius: 14px; overflow: hidden; background: linear-gradient(160deg, #2b3a3b, #0f1a1a); }
-  .cam .face { position: absolute; left: 50%; top: 52%; width: 34%; aspect-ratio: 3 / 4; transform: translate(-50%, -50%); border-radius: 50% 50% 44% 44%; background: rgb(255 255 255 / 0.12); }
-  .cam .rec { position: absolute; left: 10px; top: 10px; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: rgb(0 0 0 / 0.5); color: var(--color-white); font-size: 12px; }
-  .cam .rec i { width: 7px; height: 7px; border-radius: 50%; background: var(--color-danger); animation: live 1.4s infinite; }
-  .cam.off { background: var(--color-gray-100); display: flex; align-items: center; justify-content: center; color: var(--color-gray-500); font-size: 13px; text-align: center; padding: 16px; }
-  .watch { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
-  .watch li { display: flex; align-items: center; gap: 8px; }
-  .watch .ok { color: var(--color-success); } .watch .bad { color: var(--color-warning); }
-  .watch svg { width: 16px; height: 16px; flex: none; }
-  .nudge { margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: var(--warning-15); font-size: 13px; animation: rise 0.35s var(--ease) both; }
+  /* Camera (same look as the device check) */
+  .cam { position: relative; aspect-ratio: 4 / 3; border-radius: 14px; overflow: hidden; background: radial-gradient(120% 90% at 50% 20%, #2c3c3d, #0d1717); }
+  .cam .person { position: absolute; left: 50%; bottom: -6%; width: 46%; aspect-ratio: 1; transform: translateX(-50%); border-radius: 50% 50% 0 0; background: rgb(255 255 255 / 0.10); }
+  .cam .head { position: absolute; left: 50%; top: 22%; width: 26%; aspect-ratio: 3 / 3.6; transform: translateX(-50%); border-radius: 50%; background: rgb(255 255 255 / 0.14); }
+  .cam .corner { position: absolute; width: 16px; height: 16px; border: 2px solid rgb(255 255 255 / 0.6); }
+  .cam .c1 { top: 10px; left: 10px; border-right: 0; border-bottom: 0; border-radius: 5px 0 0 0; }
+  .cam .c2 { top: 10px; right: 10px; border-left: 0; border-bottom: 0; border-radius: 0 5px 0 0; }
+  .cam .c3 { bottom: 10px; left: 10px; border-right: 0; border-top: 0; border-radius: 0 0 0 5px; }
+  .cam .c4 { bottom: 10px; right: 10px; border-left: 0; border-top: 0; border-radius: 0 0 5px 0; }
+  .cam .scan { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+  .cam .scan::after { content: ''; position: absolute; left: 0; right: 0; height: 35%; background: linear-gradient(to bottom, transparent, rgb(255 255 255 / 0.06), transparent); animation: scan 3.6s ease-in-out infinite; }
+  .cam .cchip { position: absolute; display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 999px; background: rgb(0 0 0 / 0.5); color: var(--color-white); font-size: 11px; font-weight: 500; backdrop-filter: blur(6px); }
+  .cam .tl { top: 12px; left: 12px; } .cam .br { bottom: 12px; right: 12px; font-variant-numeric: tabular-nums; }
+  .cam .rec { width: 7px; height: 7px; border-radius: 50%; background: var(--color-danger); animation: live 1.4s ease-in-out infinite; }
+  .mons { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+  .mon { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 6px; border-radius: 12px; background: var(--color-gray-50); font-size: 12px; color: var(--color-gray-500); text-align: center; transition: background-color 0.3s, color 0.3s; }
+  .mon svg { width: 18px; height: 18px; color: var(--color-success); transition: color 0.3s; }
+  .mon.bad { background: var(--warning-25); color: var(--color-black); }
+  .mon.bad svg { color: var(--color-black); }
+  .nudge { display: flex; gap: 10px; margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: var(--warning-15); font-size: 13px; animation: rise 0.35s var(--ease) both; }
+  .nudge svg { width: 16px; height: 16px; flex: none; margin-top: 2px; }
 
-  /* Navigator */
+  /* Question navigator */
+  .ring { position: relative; width: 44px; height: 44px; flex: none; }
+  .ring svg { width: 44px; height: 44px; transform: rotate(-90deg); }
+  .ring .track { fill: none; stroke: var(--color-gray-100); stroke-width: 5; }
+  .ring .fill { fill: none; stroke: var(--color-primary); stroke-width: 5; stroke-linecap: round; stroke-dasharray: 113; transition: stroke-dashoffset 0.6s var(--ease); }
+  .ring b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; }
+  .filters { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--color-gray-50); margin-bottom: 12px; }
+  .filters button { flex: 1; height: 30px; border: 0; border-radius: 9px; background: transparent; font-size: 12px; cursor: pointer; color: var(--color-gray-500); transition: background-color 0.2s, color 0.2s; }
+  .filters button[aria-pressed="true"] { background: var(--color-white); color: var(--color-black); box-shadow: var(--shadow-sm); font-weight: 600; }
   .qgrid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
-  .qb { position: relative; aspect-ratio: 1; border-radius: 10px; border: 1px solid var(--color-gray-200); background: var(--color-white); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; transition: transform 0.15s var(--ease), background-color 0.15s, border-color 0.15s; }
-  .qb:hover { transform: translateY(-1px); border-color: var(--color-primary); }
+  .qb { position: relative; aspect-ratio: 1; border-radius: 11px; border: 1px solid var(--color-gray-200); background: var(--color-white); font-size: 13px; font-weight: 500; cursor: pointer; transition: transform 0.18s var(--ease), background-color 0.2s, border-color 0.2s, color 0.2s, opacity 0.2s; }
+  .qb:hover { transform: translateY(-2px); border-color: var(--color-primary); }
   .qb.done { background: var(--color-primary); border-color: var(--color-primary); color: var(--color-white); }
-  .qb.flag::after { content: ''; position: absolute; top: -3px; right: -3px; width: 10px; height: 10px; border-radius: 50%; background: var(--color-warning); border: 2px solid var(--color-white); }
+  .qb.flag::after { content: ''; position: absolute; top: -4px; right: -4px; width: 11px; height: 11px; border-radius: 50%; background: var(--color-warning); border: 2px solid var(--color-white); animation: pop 0.3s var(--ease) both; }
   .qb.now { box-shadow: 0 0 0 2px var(--color-white), 0 0 0 4px var(--color-black); }
+  .qb.dim { opacity: 0.25; }
   .legend { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 14px; font-size: 12px; color: var(--color-gray-500); }
   .legend span { display: inline-flex; align-items: center; gap: 6px; }
   .legend i { width: 10px; height: 10px; border-radius: 3px; border: 1px solid var(--color-gray-200); }
-  .progress { margin-top: 14px; height: 6px; border-radius: 999px; background: var(--color-gray-100); overflow: hidden; }
-  .progress i { display: block; height: 100%; background: var(--color-primary); transform-origin: left; animation: fill-x 0.8s var(--ease) both; }
 
-  /* Question */
-  .qcard { position: relative; background: var(--color-white); border: 1px solid var(--color-gray-100); border-radius: 20px; padding: 28px 32px; min-height: 480px; display: flex; flex-direction: column; gap: 22px; animation: rise 0.4s var(--ease) both; }
-  .qhead { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-  .qtext { font-size: 20px; line-height: 1.5; margin: 0; }
+  /* ================= Question ================= */
+  .qwrap { position: relative; }
+  .qcard { position: relative; overflow: hidden; background: var(--color-white); border: 1px solid var(--color-gray-100); border-radius: 22px; padding: 30px 34px 24px; min-height: 560px; display: flex; flex-direction: column; gap: 24px; animation: rise 0.5s var(--ease) both; }
+  .wm { position: absolute; inset: -40%; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 70px 90px; transform: rotate(-24deg); pointer-events: none; user-select: none; }
+  .wm span { font-size: 13px; font-weight: 500; color: var(--color-black); opacity: 0.035; white-space: nowrap; }
+  .qhead { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .qhead .grow { flex: 1; }
+  .qbody { position: relative; display: flex; flex-direction: column; gap: 22px; }
+  .qbody.swap-next { animation: in-next 0.38s var(--ease) both; }
+  .qbody.swap-prev { animation: in-prev 0.38s var(--ease) both; }
+  @keyframes in-next { from { opacity: 0; transform: translateX(28px); } }
+  @keyframes in-prev { from { opacity: 0; transform: translateX(-28px); } }
+  .qtext { font-size: 21px; line-height: 1.5; margin: 0; letter-spacing: -0.01em; }
   .opts { display: flex; flex-direction: column; gap: 10px; }
-  .opt { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 14px; border: 1.5px solid var(--color-gray-100); background: var(--color-white); cursor: pointer; font-size: 15px; transition: border-color 0.15s, background-color 0.15s, transform 0.15s var(--ease); }
-  .opt:hover { border-color: var(--color-gray-200); transform: translateX(2px); }
-  .opt .key { width: 32px; height: 32px; flex: none; border-radius: 9px; display: inline-flex; align-items: center; justify-content: center; background: var(--color-gray-50); font-weight: 600; font-size: 13px; transition: background-color 0.15s, color 0.15s; }
-  .opt.on { border-color: var(--color-primary); background: var(--primary-10); }
+  .opt { display: flex; align-items: center; gap: 14px; padding: 15px 16px; border-radius: 15px; border: 1.5px solid var(--color-gray-100); background: var(--color-white); cursor: pointer; font-size: 15px; text-align: left; width: 100%; transition: border-color 0.18s, background-color 0.18s, transform 0.18s var(--ease); }
+  .opt:hover { border-color: var(--color-gray-200); transform: translateX(3px); }
+  .opt .key { width: 34px; height: 34px; flex: none; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center; background: var(--color-gray-50); font-weight: 600; font-size: 13px; transition: background-color 0.18s, color 0.18s; }
+  .opt .txt { flex: 1; }
+  .opt .radio { width: 20px; height: 20px; flex: none; border-radius: 50%; border: 2px solid var(--color-gray-200); display: inline-flex; align-items: center; justify-content: center; transition: border-color 0.18s; }
+  .opt .radio::after { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--color-primary); transform: scale(0); transition: transform 0.25s var(--ease); }
+  .opt.on { border-color: var(--color-primary); background: var(--primary-06); }
   .opt.on .key { background: var(--color-primary); color: var(--color-white); }
-  textarea.answer { width: 100%; min-height: 220px; padding: 14px 16px; border-radius: 14px; border: 1.5px solid var(--color-gray-200); font: inherit; font-size: 15px; resize: vertical; }
+  .opt.on .radio { border-color: var(--color-primary); }
+  .opt.on .radio::after { transform: scale(1); }
+  .opt.on.pick { animation: pick 0.32s var(--ease); }
+  @keyframes pick { 40% { transform: scale(0.985); } }
+  .write { display: flex; flex-direction: column; gap: 8px; }
+  textarea.answer { width: 100%; min-height: 240px; padding: 16px 18px; border-radius: 15px; border: 1.5px solid var(--color-gray-200); font-size: 15px; line-height: 1.6; resize: vertical; transition: border-color 0.18s, box-shadow 0.18s; }
   textarea.answer:focus { outline: none; border-color: var(--color-primary); box-shadow: 0 0 0 4px var(--primary-10); }
-  .qfoot { margin-top: auto; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding-top: 18px; border-top: 1px solid var(--color-gray-100); }
-  .hide-q .qbody { filter: blur(10px); opacity: 0.4; pointer-events: none; user-select: none; }
+  .write-meta { display: flex; justify-content: space-between; font-size: 12px; color: var(--color-gray-500); }
+  .qfoot { position: relative; margin-top: auto; display: flex; align-items: center; gap: 10px; padding-top: 18px; border-top: 1px solid var(--color-gray-100); }
+  .qfoot .keys { flex: 1; text-align: center; font-size: 12px; color: var(--color-gray-400); }
+  .qfoot .keys kbd { display: inline-block; min-width: 20px; padding: 1px 5px; border-radius: 5px; border: 1px solid var(--color-gray-200); font: inherit; font-size: 11px; color: var(--color-gray-500); background: var(--color-white); }
+  .flag-on { background: var(--warning-25) !important; color: var(--color-black) !important; }
+  .hide-q .qbody, .hide-q .qfoot { filter: blur(12px); opacity: 0.35; pointer-events: none; user-select: none; transition: filter 0.3s, opacity 0.3s; }
 
-  /* Tools */
-  .tabs { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--color-gray-50); margin-bottom: 12px; }
-  .tabs button { flex: 1; height: 32px; border: 0; border-radius: 9px; background: transparent; font: inherit; font-size: 13px; cursor: pointer; }
-  .tabs button[aria-selected="true"] { background: var(--color-white); box-shadow: var(--shadow-sm); font-weight: 600; }
-  .notes { width: 100%; min-height: 200px; padding: 12px; border: 1px solid var(--color-gray-100); border-radius: 12px; font: inherit; font-size: 14px; resize: vertical; }
-  .pad { height: 200px; border-radius: 12px; border: 1px dashed var(--color-gray-200); background-image: radial-gradient(var(--color-gray-100) 1px, transparent 1px); background-size: 16px 16px; }
-  .pens { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
-  .pens i { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--color-white); box-shadow: 0 0 0 1px var(--color-gray-200); cursor: pointer; }
-  .counts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-  .counts div { padding: 10px; border-radius: 12px; background: var(--color-gray-50); text-align: center; }
-  .counts b { display: block; font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
-  .counts span { font-size: 12px; color: var(--color-gray-500); }
-
-  /* Pause (one clear reason) */
+  /* Paused: one clear reason */
   .pause { position: absolute; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; padding: 24px; }
-  .pause-card { width: min(440px, 100%); padding: 28px; text-align: center; background: var(--color-white); border-radius: 20px; box-shadow: var(--shadow-lg); display: flex; flex-direction: column; align-items: center; gap: 12px; animation: rise 0.4s var(--ease) both; }
-  .pause-card .em { width: 64px; height: 64px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--warning-25); }
-  .pause-card .em svg { width: 28px; height: 28px; }
+  .pause-card { width: min(460px, 100%); padding: 30px 28px; text-align: center; background: var(--color-white); border-radius: 22px; box-shadow: var(--shadow-lg); display: flex; flex-direction: column; align-items: center; gap: 12px; animation: rise 0.45s var(--ease) both; }
+  .pause-card .em { position: relative; width: 68px; height: 68px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--warning-25); }
+  .pause-card .em::before { content: ''; position: absolute; inset: -8px; border-radius: 50%; border: 2px solid var(--warning-25); animation: pulse-ring 1.8s ease-out infinite; }
+  .pause-card .em svg { width: 30px; height: 30px; }
   .pause-card p { margin: 0; color: var(--color-gray-500); }
+  .pause-card .steps { display: flex; gap: 6px; margin-top: 4px; }
+  .pause-card .steps i { width: 26px; height: 4px; border-radius: 999px; background: var(--color-gray-100); }
+  .pause-card .steps i.on { background: var(--color-black); }
   .pause-card .more { font-size: 13px; color: var(--color-gray-500); }
 
-  /* Proctor message */
-  .pmsg { position: fixed; left: 50%; top: 80px; z-index: 30; transform: translateX(-50%); width: min(520px, calc(100% - 32px)); display: flex; gap: 14px; padding: 16px 18px; border-radius: 16px; background: var(--color-white); box-shadow: var(--shadow-lg); border-left: 4px solid var(--color-warning); animation: drop 0.45s var(--ease) both; }
+  /* ================= Tools ================= */
+  .tabs { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--color-gray-50); margin-bottom: 12px; }
+  .tabs button { flex: 1; height: 32px; border: 0; border-radius: 9px; background: transparent; font-size: 13px; cursor: pointer; color: var(--color-gray-500); transition: background-color 0.2s, color 0.2s; }
+  .tabs button[aria-selected="true"] { background: var(--color-white); color: var(--color-black); box-shadow: var(--shadow-sm); font-weight: 600; }
+  .notes { width: 100%; min-height: 210px; padding: 12px 14px; border: 1px solid var(--color-gray-100); border-radius: 12px; font-size: 14px; line-height: 1.6; resize: vertical; background: var(--color-gray-50); transition: background-color 0.2s, border-color 0.2s; }
+  .notes:focus { outline: none; background: var(--color-white); border-color: var(--color-primary); }
+  .pad { display: block; width: 100%; height: 210px; border-radius: 12px; border: 1px solid var(--color-gray-100); background-color: var(--color-white); background-image: radial-gradient(var(--color-gray-100) 1px, transparent 1px); background-size: 16px 16px; cursor: crosshair; touch-action: none; }
+  .pens { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .pen { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--color-white); box-shadow: 0 0 0 1px var(--color-gray-200); cursor: pointer; transition: transform 0.15s var(--ease), box-shadow 0.15s; }
+  .pen[aria-pressed="true"] { transform: scale(1.15); box-shadow: 0 0 0 2px var(--color-black); }
+  .over { display: flex; flex-direction: column; gap: 12px; }
+  .orow { display: grid; grid-template-columns: 92px 1fr 28px; align-items: center; gap: 10px; font-size: 13px; }
+  .orow span { color: var(--color-gray-500); }
+  .orow b { text-align: right; font-variant-numeric: tabular-nums; }
+  .obar { height: 6px; border-radius: 999px; background: var(--color-gray-50); overflow: hidden; }
+  .obar i { display: block; height: 100%; border-radius: 999px; transform-origin: left; transition: transform 0.6s var(--ease); }
+  .pace { margin-top: 14px; padding: 12px 14px; border-radius: 14px; background: var(--primary-06); font-size: 13px; }
+  .pace b { color: var(--color-primary); }
+  .rules { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; font-size: 13px; }
+  .rules li { display: flex; gap: 10px; }
+  .rules svg { width: 16px; height: 16px; flex: none; margin-top: 2px; color: var(--color-primary); }
+
+  /* ================= Proctor message ================= */
+  .pmsg { position: fixed; left: 50%; top: 86px; z-index: 40; transform: translateX(-50%); width: min(540px, calc(100% - 32px)); display: flex; gap: 14px; padding: 16px 18px; border-radius: 18px; background: var(--color-white); box-shadow: var(--shadow-lg); animation: drop 0.45s var(--ease) both; }
+  .pmsg .pico { width: 40px; height: 40px; flex: none; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; background: var(--primary-10); color: var(--color-primary); }
+  .pmsg.is-warn .pico { background: var(--warning-25); color: var(--color-black); }
+  .pmsg .pico svg { width: 20px; height: 20px; }
   @keyframes drop { from { opacity: 0; transform: translate(-50%, -14px); } }
   .pmsg p { margin: 4px 0 0; font-size: 14px; }
 
-  /* Submitting */
-  .steps-v { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; text-align: left; }
-  .steps-v li { display: flex; gap: 12px; align-items: center; font-size: 14px; }
-  .steps-v .dot { width: 26px; height: 26px; flex: none; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--color-gray-50); }
-  .steps-v .done .dot { background: var(--color-primary); color: var(--color-white); }
-  .bar { height: 6px; border-radius: 999px; background: var(--color-gray-100); overflow: hidden; margin-top: 6px; }
-  .bar i { display: block; height: 100%; width: 64%; background: var(--color-primary); transition: width 0.3s; }
-  .sumgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 4px 0 14px; }
-  .sumgrid div { padding: 14px; border-radius: 14px; background: var(--color-gray-50); text-align: center; }
-  .sumgrid b { display: block; font-size: 24px; font-weight: 600; }
+  /* ================= Submit ================= */
+  .sumgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px; }
+  .sumgrid div { padding: 14px; border-radius: 14px; background: var(--color-gray-50); text-align: center; animation: rise 0.4s var(--ease) both; }
+  .sumgrid div:nth-child(2) { animation-delay: 0.06s; } .sumgrid div:nth-child(3) { animation-delay: 0.12s; }
+  .sumgrid b { display: block; font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; }
   .sumgrid span { font-size: 12px; color: var(--color-gray-500); }
   .sumgrid .warn { background: var(--warning-15); }
+  .jump { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .jump button { min-width: 34px; height: 30px; padding: 0 8px; border-radius: 9px; border: 1px solid var(--color-gray-200); background: var(--color-white); font-size: 12px; cursor: pointer; transition: border-color 0.15s, transform 0.15s var(--ease); }
+  .jump button:hover { border-color: var(--color-primary); transform: translateY(-1px); }
+  .steps-v { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 16px; }
+  .steps-v li { display: flex; gap: 12px; align-items: flex-start; font-size: 14px; }
+  .steps-v .dot { width: 28px; height: 28px; flex: none; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--color-gray-50); }
+  .steps-v .dot svg { width: 15px; height: 15px; }
+  .steps-v .done .dot { background: var(--color-primary); color: var(--color-white); animation: pop 0.35s var(--ease) both; }
+  .bar { height: 6px; border-radius: 999px; background: var(--color-gray-100); overflow: hidden; margin-top: 8px; }
+  .bar i { display: block; height: 100%; background: var(--color-primary); transform-origin: left; transform: scaleX(0); transition: transform 0.3s linear; }
+  .seal { width: 64px; height: 64px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--danger-10); color: var(--color-danger); animation: pop 0.4s var(--ease) both; }
+  .seal svg { width: 28px; height: 28px; }
 
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 </style>
 </head>
 <body>
+<!-- ================= Top bar ================= -->
 <header class="xbar">
   <div class="xbar-in">
-    <svg width="28" height="28" viewBox="0 0 48 48" aria-hidden="true"><path fill="#174E4F" d="M30.11 0C36.37 0 39.51 0 41.9 1.22C44 2.29 45.72 4 46.79 6.11C47.66 7.81 47.91 9.89 47.98 13.2H20.5C18.84 13.2 17.5 14.54 17.5 16.2C17.5 17.86 18.84 19.2 20.5 19.2H48L48 28.8H20.5C18.84 28.8 17.5 30.14 17.5 31.8C17.5 33.46 18.84 34.8 20.5 34.8H47.97C47.9 38.12 47.65 40.2 46.78 41.9C45.71 44 44 45.72 41.89 46.79C39.5 48 36.37 48 30.1 48L17.89 48C11.63 48 8.49 48 6.1 46.78C4 45.71 2.28 44 1.21 41.89C0 39.5 0 36.37 0 30.1L0 17.89C0 11.63 0 8.49 1.22 6.1C2.29 4 4 2.28 6.11 1.21C8.5 0 11.63 0 17.9 0Z"/></svg>
-    <div class="title"><b>Physics – Motion &amp; Forces Quiz</b><span class="pill pill-primary">Physics</span></div>
-    <span class="save" data-when="normal low critical pause proctor confirm submitfail"><i></i>All answers saved</span>
-    <span class="save is-saving" data-when="saving"><i></i>Saving…</span>
-    <span class="save is-off" data-when="offline"><i></i>Offline · not saved yet</span>
-    <div class="timer" id="timer" role="timer" aria-label="Time left"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/></svg><span id="timer-val">24:18</span></div>
+    <div class="brand">
+      <svg width="30" height="30" viewBox="0 0 48 48" aria-hidden="true"><path fill="#174E4F" d="M30.11 0C36.37 0 39.51 0 41.9 1.22C44 2.29 45.72 4 46.79 6.11C47.66 7.81 47.91 9.89 47.98 13.2H20.5C18.84 13.2 17.5 14.54 17.5 16.2C17.5 17.86 18.84 19.2 20.5 19.2H48L48 28.8H20.5C18.84 28.8 17.5 30.14 17.5 31.8C17.5 33.46 18.84 34.8 20.5 34.8H47.97C47.9 38.12 47.65 40.2 46.78 41.9C45.71 44 44 45.72 41.89 46.79C39.5 48 36.37 48 30.1 48L17.89 48C11.63 48 8.49 48 6.1 46.78C4 45.71 2.28 44 1.21 41.89C0 39.5 0 36.37 0 30.1L0 17.89C0 11.63 0 8.49 1.22 6.1C2.29 4 4 2.28 6.11 1.21C8.5 0 11.63 0 17.9 0Z"/></svg>
+      <div class="ttl"><b>Physics – Motion &amp; Forces Quiz</b><span>Physics · 20 questions · 40 marks</span></div>
+    </div>
+    <span class="chip" id="save-chip" aria-live="polite"><i></i><span>All answers saved</span></span>
+    <span class="chip" id="fs-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg><span>Fullscreen on</span></span>
+    <div class="timer" id="timer" role="timer" aria-label="Time left">
+      <svg viewBox="0 0 34 34" aria-hidden="true"><circle class="track" cx="17" cy="17" r="14"/><circle class="left" id="timer-ring" cx="17" cy="17" r="14"/></svg>
+      <span class="val"><b id="timer-val">24:18</b><small id="timer-sub">left of 40 min</small></span>
+    </div>
     <button class="btn btn-primary" data-open="confirm-m">Submit exam</button>
   </div>
-  <div class="strip warn" data-when="offline">You&rsquo;re offline. Keep going, and don&rsquo;t close or refresh this page: your answers save as soon as you&rsquo;re back online.</div>
-  <div class="strip warn" data-when="low">5 minutes left. Your exam submits by itself when the timer ends.</div>
-  <div class="strip info" data-when="submitfail"><b>Your exam didn&rsquo;t submit</b> because the connection dropped. Your answers are safe. <button class="btn btn-sm btn-primary">Submit again</button></div>
+  <div class="xprog" aria-hidden="true"><i id="xprog"></i></div>
+  <div class="strip info" data-when="resume"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg><span><b>Welcome back.</b> Your 12 answers are restored. The timer kept running while you were away.</span><button class="btn btn-sm btn-ghost" data-dismiss>OK</button></div>
+  <div class="strip warn" data-when="low"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/></svg><span><b>5 minutes left.</b> 8 questions are still not answered. Your exam submits by itself when the timer ends.</span></div>
+  <div class="strip warn" data-when="offline"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8.8a15 15 0 0 1 4.2-2.6M22 8.8A15 15 0 0 0 10.7 5M5 12.5a10 10 0 0 1 3.5-2M19 12.5a10 10 0 0 0-2-1.4M8.5 16a5 5 0 0 1 7 0M12 20h.01M2 2l20 20"/></svg><span><b>You&rsquo;re offline.</b> Keep going, and don&rsquo;t close or refresh this page: your answers save as soon as you&rsquo;re back.</span></div>
+  <div class="strip warn" data-when="fullscreen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg><span><b>Fullscreen is off.</b> This exam must stay in fullscreen. Pressing the browser&rsquo;s Back button submits your exam.</span><button class="btn btn-sm btn-primary">Back to fullscreen</button></div>
+  <div class="strip bad" data-when="submitfail"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg><span><b>Your exam didn&rsquo;t submit</b> because the connection dropped. Your answers are safe on this page.</span><button class="btn btn-sm btn-primary">Submit again</button></div>
 </header>
 
 <main class="xgrid">
-  <!-- LEFT: camera + questions -->
+  <!-- ================= LEFT: camera + questions ================= -->
   <aside class="col">
-    <section class="panel">
-      <h2>You&rsquo;re being recorded</h2>
-      <div class="cam" data-when="normal low critical pause proctor offline saving confirm submitfail"><div class="face"></div><span class="rec"><i></i>Recording</span></div>
-      <ul class="watch">
-        <li class="ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>Camera and microphone</li>
-        <li class="ok" data-when="normal low critical proctor offline saving confirm submitfail"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>Entire screen shared</li>
-        <li class="bad" data-when="pause"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 8v5M12 16h.01"/><circle cx="12" cy="12" r="9"/></svg>Screen not shared</li>
-        <li class="ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>Fullscreen</li>
-      </ul>
-      <div class="nudge" data-when="normal">We can&rsquo;t see your face clearly. Sit facing the camera, in good light.</div>
+    <section class="panel d1" aria-label="Monitoring">
+      <div class="phead"><h2>You&rsquo;re being recorded</h2><span class="pill pill-success"><span class="dot live"></span>Live</span></div>
+      <div class="cam">
+        <div class="head"></div><div class="person"></div>
+        <span class="corner c1"></span><span class="corner c2"></span><span class="corner c3"></span><span class="corner c4"></span>
+        <div class="scan"></div>
+        <span class="cchip tl"><span class="rec"></span>Recording</span>
+        <span class="cchip br" id="cam-clock">10:42:07</span>
+      </div>
+      <div class="mons">
+        <div class="mon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>Camera</div>
+        <div class="mon" id="mon-screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg><span>Screen</span></div>
+        <div class="mon" id="mon-fs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg><span>Fullscreen</span></div>
+      </div>
+      <div class="nudge" data-when="nudge"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg><span>We can&rsquo;t see your face clearly. Sit facing the camera, in good light.</span></div>
     </section>
 
-    <section class="panel">
-      <h2>Questions <span class="small muted" style="font-weight: 400">12 of 20 answered</span></h2>
+    <section class="panel d2" aria-label="Questions">
+      <div class="phead">
+        <div><h2>Questions</h2><span class="tiny muted" id="nav-count">12 of 20 answered</span></div>
+        <div class="ring" aria-hidden="true"><svg viewBox="0 0 44 44"><circle class="track" cx="22" cy="22" r="18"/><circle class="fill" id="nav-ring" cx="22" cy="22" r="18"/></svg><b id="nav-pct">60%</b></div>
+      </div>
+      <div class="filters" role="group" aria-label="Show">
+        <button aria-pressed="true" data-filter="all">All</button>
+        <button aria-pressed="false" data-filter="left">Not answered</button>
+        <button aria-pressed="false" data-filter="flag">For review</button>
+      </div>
       <div class="qgrid" id="qgrid"></div>
       <div class="legend"><span><i style="background: var(--color-primary); border-color: var(--color-primary)"></i>Answered</span><span><i></i>Not answered</span><span><i style="background: var(--color-warning); border-radius: 50%; border: 0"></i>For review</span></div>
-      <div class="progress"><i style="width: 60%"></i></div>
     </section>
   </aside>
 
-  <!-- CENTRE: question -->
-  <section style="position: relative">
-    <article class="qcard" id="qcard">
+  <!-- ================= CENTRE: question ================= -->
+  <section class="qwrap">
+    <article class="qcard" id="qcard" aria-live="polite">
+      <div class="wm" id="wm" aria-hidden="true"></div>
       <div class="qhead">
-        <span class="pill pill-neutral">Question 7 of 20</span>
+        <span class="pill pill-neutral" id="q-pos">Question 7 of 20</span>
+        <span class="pill pill-primary" id="q-type">Multiple choice</span>
+        <span class="pill pill-neutral" id="q-marks">2 marks</span>
+        <span class="grow"></span>
         <button class="btn btn-ghost btn-sm" id="flag-btn" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 22V4M4 4h13l-2 4 2 4H4"/></svg><span>Mark for review</span></button>
       </div>
-      <div class="qbody" style="display: flex; flex-direction: column; gap: 22px">
-        <p class="qtext">A 2 kg ball is pushed with a force of 10 N on a smooth floor. What is its acceleration?</p>
-        <div class="opts" role="radiogroup" aria-label="Answer">
-          <label class="opt"><span class="key">A</span>2 m/s²</label>
-          <label class="opt on"><span class="key">B</span>5 m/s²</label>
-          <label class="opt"><span class="key">C</span>12 m/s²</label>
-          <label class="opt"><span class="key">D</span>20 m/s²</label>
-        </div>
-      </div>
+      <div class="qbody" id="qbody"></div>
       <div class="qfoot">
-        <button class="btn btn-outline">← Previous</button>
-        <span class="small muted">Press A–D to choose · ← → to move</span>
-        <button class="btn btn-primary">Next →</button>
+        <button class="btn btn-outline" id="prev">← Previous</button>
+        <span class="keys" id="keys"><kbd>A</kbd>–<kbd>D</kbd> choose · <kbd>←</kbd> <kbd>→</kbd> move · <kbd>F</kbd> mark</span>
+        <button class="btn btn-primary" id="next">Next →</button>
       </div>
     </article>
 
     <!-- Paused: one clear reason at a time -->
     <div class="pause" data-when="pause">
-      <div class="pause-card" role="alertdialog" aria-labelledby="pause-h">
+      <div class="pause-card" role="alertdialog" aria-labelledby="pause-h" aria-describedby="pause-p">
         <span class="em" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span>
         <h2 id="pause-h" class="h3">Share your entire screen to continue</h2>
-        <p>Your screen stopped sharing. The questions are hidden until it&rsquo;s back. Your timer keeps running.</p>
+        <p id="pause-p">Your screen stopped sharing, so the questions are hidden until it&rsquo;s back. Your timer keeps running.</p>
         <button class="btn btn-primary btn-lg">Share entire screen</button>
+        <div class="steps" aria-hidden="true"><i class="on"></i><i></i></div>
         <span class="more">1 more thing after this: turn fullscreen back on</span>
       </div>
     </div>
   </section>
 
-  <!-- RIGHT: tools -->
+  <!-- ================= RIGHT: tools ================= -->
   <aside class="col">
-    <section class="panel">
+    <section class="panel d1" aria-label="Rough work">
+      <div class="phead"><h2>Rough work</h2><span class="tiny muted">Not marked</span></div>
       <div class="tabs" role="tablist"><button role="tab" aria-selected="true" id="t-notes">Notes</button><button role="tab" aria-selected="false" id="t-draw">Drawing</button></div>
-      <div id="p-notes"><textarea class="notes" placeholder="Rough work. Not marked, and only kept on this computer.">F = m × a
-10 = 2 × a → a = 5</textarea></div>
-      <div id="p-draw" hidden><div class="pens"><i style="background: var(--color-black)"></i><i style="background: var(--color-primary)"></i><i style="background: var(--color-danger)"></i><button class="btn btn-ghost btn-sm" style="margin-left: auto">Clear</button></div><div class="pad"></div></div>
-      <p class="tiny muted" style="margin: 8px 0 0">Your notes and drawing stay on this computer and aren&rsquo;t marked.</p>
+      <div id="p-notes"><textarea class="notes" aria-label="Notes" placeholder="Formulas, working, anything. Only you see this.">F = m × a
+10 = 2 × a  →  a = 5 m/s²</textarea></div>
+      <div id="p-draw" hidden>
+        <div class="pens">
+          <button class="pen" aria-label="Black pen" aria-pressed="true" data-c="#000000" style="background: var(--color-black)"></button>
+          <button class="pen" aria-label="Teal pen" aria-pressed="false" data-c="#174E4F" style="background: var(--color-primary)"></button>
+          <button class="pen" aria-label="Red pen" aria-pressed="false" data-c="#E7000B" style="background: var(--color-danger)"></button>
+          <button class="btn btn-ghost btn-sm" id="eraser" aria-pressed="false" style="margin-left: auto">Eraser</button>
+          <button class="btn btn-ghost btn-sm" id="clear">Clear</button>
+        </div>
+        <canvas class="pad" id="pad" aria-label="Drawing pad"></canvas>
+      </div>
     </section>
-    <section class="panel">
-      <h2>Progress</h2>
-      <div class="counts"><div><b>12</b><span>Answered</span></div><div><b>2</b><span>For review</span></div><div><b>8</b><span>Left</span></div></div>
+
+    <section class="panel d2" aria-label="Overview">
+      <div class="phead"><h2>Overview</h2></div>
+      <div class="over">
+        <div class="orow"><span>Answered</span><div class="obar"><i id="b-done" style="background: var(--color-primary)"></i></div><b id="n-done">12</b></div>
+        <div class="orow"><span>For review</span><div class="obar"><i id="b-flag" style="background: var(--color-warning)"></i></div><b id="n-flag">2</b></div>
+        <div class="orow"><span>Not answered</span><div class="obar"><i id="b-left" style="background: var(--color-gray-200)"></i></div><b id="n-left">8</b></div>
+      </div>
+      <div class="pace" id="pace">About <b>3 min</b> for each question left.</div>
+    </section>
+
+    <section class="panel d3" aria-label="Good to know">
+      <div class="phead"><h2>Good to know</h2></div>
+      <ul class="rules">
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>Answers save by themselves as you go.</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>The browser&rsquo;s Back button submits your exam.</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg>Stay in fullscreen with your face in view.</li>
+      </ul>
     </section>
   </aside>
 </main>
 
-<!-- Proctor message -->
+<!-- ================= Proctor message ================= -->
 <div class="pmsg" role="alert" data-when="proctor">
-  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex: none; margin-top: 2px"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-  <div style="flex: 1"><b>Message from your proctor</b><p>Please keep your face in view of the camera.</p></div>
-  <button class="btn btn-sm btn-outline" style="align-self: center">OK</button>
+  <span class="pico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
+  <div style="flex: 1"><b>Message from your proctor</b><p>Question 12 has a typo: read &ldquo;4 kg&rdquo; as &ldquo;4 g&rdquo;.</p></div>
+  <button class="btn btn-sm btn-outline" style="align-self: center" data-dismiss>OK</button>
+</div>
+<div class="pmsg is-warn" role="alert" data-when="warning">
+  <span class="pico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01"/></svg></span>
+  <div style="flex: 1"><b>Warning from your proctor</b><p>Please keep your face in view of the camera.</p></div>
+  <button class="btn btn-sm btn-outline" style="align-self: center" data-dismiss>OK</button>
 </div>
 
-<!-- Submit confirm -->
+<!-- ================= Submit: check first ================= -->
 <div class="modal" id="confirm-m" hidden role="dialog" aria-modal="true" aria-labelledby="confirm-h">
   <div class="modal-scrim" data-close></div>
-  <div class="modal-panel" style="--w: 480px">
+  <div class="modal-panel" style="--w: 500px">
     <div class="modal-head"><div><h2 id="confirm-h" class="h3">Submit your exam?</h2><p class="small muted" style="margin: 6px 0 0">You can&rsquo;t change your answers after this.</p></div></div>
     <div class="modal-body">
-      <div class="sumgrid"><div><b>12</b><span>Answered</span></div><div class="warn"><b>8</b><span>Not answered</span></div><div><b>2</b><span>For review</span></div></div>
-      <p class="small muted" style="margin: 0">You still have <b>24 min</b>. Not answered: 4, 9, 13, 15, 16, 18, 19, 20.</p>
+      <div class="sumgrid"><div><b id="s-done">12</b><span>Answered</span></div><div class="warn"><b id="s-left">8</b><span>Not answered</span></div><div><b id="s-flag">2</b><span>For review</span></div></div>
+      <p class="small muted" style="margin: 0">You still have <b id="s-time">24 min</b>. Jump to a question you haven&rsquo;t answered:</p>
+      <div class="jump" id="jump"></div>
     </div>
-    <div class="modal-foot"><button class="btn btn-outline" data-close>Keep working</button><button class="btn btn-primary">Submit exam</button></div>
+    <div class="modal-foot"><button class="btn btn-outline" data-close>Keep working</button><button class="btn btn-primary" id="do-submit">Submit exam</button></div>
   </div>
 </div>
 
-<!-- Submitting (and time up) -->
+<!-- ================= Submitting / time up ================= -->
 <div class="modal" data-when="submitting timeup" role="dialog" aria-modal="true" aria-labelledby="sub-h">
   <div class="modal-scrim"></div>
-  <div class="modal-panel" style="--w: 440px">
-    <div class="modal-body" style="padding: 28px; display: flex; flex-direction: column; gap: 18px">
-      <div><h2 id="sub-h" class="h3" data-when="submitting">Submitting your exam</h2><h2 class="h3" data-when="timeup">Time&rsquo;s up</h2><p class="small muted" style="margin: 6px 0 0" data-when="timeup">Your answers are being submitted for you.</p><p class="small muted" style="margin: 6px 0 0" data-when="submitting">Please keep this page open.</p></div>
+  <div class="modal-panel" style="--w: 460px">
+    <div class="modal-body" style="padding: 30px; display: flex; flex-direction: column; gap: 20px">
+      <div>
+        <h2 id="sub-h" class="h3" data-when="submitting">Submitting your exam</h2>
+        <h2 class="h3" data-when="timeup">Time&rsquo;s up</h2>
+        <p class="small muted" style="margin: 6px 0 0" data-when="timeup">We&rsquo;re submitting your answers for you. Everything you answered counts.</p>
+        <p class="small muted" style="margin: 6px 0 0" data-when="submitting">Please keep this page open.</p>
+      </div>
       <ul class="steps-v">
-        <li class="done"><span class="dot">✓</span>Answers submitted</li>
-        <li><span class="dot"><span class="spinner" style="width: 14px; height: 14px"></span></span><div style="flex: 1">Uploading the recording · 64%<div class="bar"><i></i></div></div></li>
+        <li class="done"><span class="dot"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg></span><div><b>Answers submitted</b><div class="tiny muted">12 answered · saved at 10:42</div></div></li>
+        <li><span class="dot"><span class="spinner" style="width: 14px; height: 14px"></span></span><div style="flex: 1"><b>Uploading the recording</b> · <span id="up-pct">0%</span><div class="bar"><i id="up-bar"></i></div></div></li>
       </ul>
       <p class="tiny muted" style="margin: 0">Your answers are already in. If the upload fails, you won&rsquo;t lose any marks.</p>
     </div>
@@ -246,68 +385,217 @@
 <div class="mockbar">
   State
   <select data-mock-state aria-label="State">
-    <option value="normal">Answering (camera nudge)</option>
-    <option value="saving">Saving an answer</option>
+    <option value="normal">Answering</option>
+    <option value="resume">Back after a refresh</option>
+    <option value="nudge">Camera nudge</option>
     <option value="low">5 minutes left</option>
     <option value="critical">Under 1 minute</option>
     <option value="offline">Offline</option>
+    <option value="fullscreen">Fullscreen off</option>
     <option value="pause">Paused: one clear reason</option>
     <option value="proctor">Message from proctor</option>
+    <option value="warning">Warning from proctor</option>
     <option value="confirm">Submit: check first</option>
     <option value="submitting">Submitting + upload</option>
     <option value="timeup">Time’s up</option>
     <option value="submitfail">Submit failed</option>
   </select>
-  <button class="btn btn-sm btn-outline" id="written-toggle">Show a written question</button>
   <a href="index.html">All screens</a>
 </div>
 <script src="assets/app.js"></script>
 <script>
-  // Navigator (mockup data)
-  const answered = new Set([1, 2, 3, 5, 6, 7, 8, 10, 11, 12, 14, 17]);
-  const flagged = new Set([3, 11]);
-  const grid = document.getElementById('qgrid');
-  for (let i = 1; i <= 20; i++) {
-    const b = document.createElement('button');
-    b.className = 'qb' + (answered.has(i) ? ' done' : '') + (flagged.has(i) ? ' flag' : '') + (i === 7 ? ' now' : '');
-    b.textContent = i;
-    b.setAttribute('aria-label', `Question ${i}${answered.has(i) ? ', answered' : ''}${flagged.has(i) ? ', for review' : ''}`);
-    if (i === 7) b.setAttribute('aria-current', 'step');
-    grid.appendChild(b);
-  }
-  // Options
-  document.querySelectorAll('.opt').forEach((o) => o.addEventListener('click', () => {
-    document.querySelectorAll('.opt').forEach((x) => x.classList.remove('on')); o.classList.add('on');
-  }));
-  // Flag
-  const flag = document.getElementById('flag-btn');
-  flag.addEventListener('click', () => {
-    const on = flag.getAttribute('aria-pressed') !== 'true';
-    flag.setAttribute('aria-pressed', on); flag.querySelector('span').textContent = on ? 'Marked for review' : 'Mark for review';
-    flag.classList.toggle('btn-soft', on);
-  });
-  // Tabs
-  const tn = document.getElementById('t-notes'), td = document.getElementById('t-draw');
-  tn.onclick = () => { tn.setAttribute('aria-selected', 'true'); td.setAttribute('aria-selected', 'false'); document.getElementById('p-notes').hidden = false; document.getElementById('p-draw').hidden = true; };
-  td.onclick = () => { td.setAttribute('aria-selected', 'true'); tn.setAttribute('aria-selected', 'false'); document.getElementById('p-notes').hidden = true; document.getElementById('p-draw').hidden = false; };
-  // Written question toggle
-  const body = document.querySelector('.qbody');
-  const mcq = body.innerHTML;
-  const written = '<p class="qtext">Explain why a passenger lurches forward when a bus brakes suddenly.</p><textarea class="answer" placeholder="Type your answer here. It saves as you type."></textarea><span class="tiny muted">Saved · 0 words</span>';
-  document.getElementById('written-toggle').onclick = (e) => {
-    const w = body.innerHTML === mcq; body.innerHTML = w ? written : mcq;
-    e.target.textContent = w ? 'Show a multiple-choice question' : 'Show a written question';
+(function () {
+  const $ = (s) => document.querySelector(s);
+  const TOTAL = 20;
+  // ---------- mock data ----------
+  const Q = {
+    5: { t: 'A car moves at a constant 20 m/s for 6 s. How far does it travel?', o: ['3.3 m', '26 m', '120 m', '200 m'] },
+    6: { t: 'Which quantity is a vector?', o: ['Speed', 'Mass', 'Velocity', 'Time'] },
+    7: { t: 'A 2 kg ball is pushed with a force of 10 N on a smooth floor. What is its acceleration?', o: ['2 m/s²', '5 m/s²', '12 m/s²', '20 m/s²'] },
+    8: { w: true, t: 'Explain why a passenger lurches forward when a bus brakes suddenly. Use Newton’s first law in your answer.' },
+    9: { t: 'The unit of force is the…', o: ['Joule', 'Watt', 'Newton', 'Pascal'] },
   };
-  // Timer + states
-  function onState(s) {
-    document.getElementById('qcard').classList.toggle('hide-q', s === 'pause');
-    const t = document.getElementById('timer');
-    t.classList.toggle('low', s === 'low'); t.classList.toggle('critical', s === 'critical');
-    document.getElementById('timer-val').textContent = s === 'low' ? '04:58' : s === 'critical' ? '00:47' : s === 'timeup' ? '00:00' : '24:18';
-    if (s === 'confirm') document.querySelector('[data-open="confirm-m"]').click();
+  const question = (n) => Q[n] || (n % 6 === 2
+    ? { w: true, t: `Question ${n}: describe what happens to the motion of an object when the forces on it are balanced.` }
+    : { t: `Question ${n}: a trolley of mass ${n} kg speeds up at 2 m/s². What net force acts on it?`, o: [`${n} N`, `${2 * n} N`, `${n + 2} N`, `${n / 2} N`] });
+  const answers = { 1: 'A', 2: 'C', 3: 'B', 5: 'C', 6: 'C', 7: 'B', 8: 'The passenger keeps moving forward because of inertia…', 10: 'D', 11: 'A', 12: 'B', 14: 'x', 17: 'C' };
+  const flags = new Set([3, 11]);
+  let cur = 7, filter = 'all', secs = 24 * 60 + 18, state = 'normal';
+
+  // ---------- watermark ----------
+  $('#wm').innerHTML = Array.from({ length: 60 }, () => '<span>Aarav Mehta · 2024-PHY-031 · #8f3a2c91</span>').join('');
+
+  // ---------- navigator ----------
+  const grid = $('#qgrid');
+  function renderGrid() {
+    grid.innerHTML = '';
+    for (let i = 1; i <= TOTAL; i++) {
+      const b = document.createElement('button');
+      const done = !!answers[i], fl = flags.has(i);
+      const show = filter === 'all' || (filter === 'left' && !done) || (filter === 'flag' && fl);
+      b.className = 'qb' + (done ? ' done' : '') + (fl ? ' flag' : '') + (i === cur ? ' now' : '') + (show ? '' : ' dim');
+      b.textContent = i;
+      b.setAttribute('aria-label', `Question ${i}${done ? ', answered' : ', not answered'}${fl ? ', for review' : ''}`);
+      if (i === cur) b.setAttribute('aria-current', 'step');
+      b.onclick = () => go(i);
+      grid.appendChild(b);
+    }
+    const done = Object.keys(answers).length, left = TOTAL - done;
+    $('#nav-count').textContent = `${done} of ${TOTAL} answered`;
+    $('#nav-pct').textContent = `${Math.round((done / TOTAL) * 100)}%`;
+    $('#nav-ring').style.strokeDashoffset = 113 * (1 - done / TOTAL);
+    $('#xprog').style.transform = `scaleX(${done / TOTAL})`;
+    $('#n-done').textContent = done; $('#n-flag').textContent = flags.size; $('#n-left').textContent = left;
+    $('#b-done').style.transform = `scaleX(${done / TOTAL})`;
+    $('#b-flag').style.transform = `scaleX(${flags.size / TOTAL})`;
+    $('#b-left').style.transform = `scaleX(${left / TOTAL})`;
+    $('#s-done').textContent = done; $('#s-left').textContent = left; $('#s-flag').textContent = flags.size;
+    const jump = $('#jump'); jump.innerHTML = '';
+    for (let i = 1; i <= TOTAL; i++) if (!answers[i]) {
+      const j = document.createElement('button'); j.textContent = i; j.setAttribute('aria-label', `Go to question ${i}`);
+      j.onclick = () => { document.querySelector('[data-close]').click(); go(i); };
+      jump.appendChild(j);
+    }
+    pace();
   }
+  document.querySelectorAll('[data-filter]').forEach((b) => b.onclick = () => {
+    filter = b.dataset.filter;
+    document.querySelectorAll('[data-filter]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    renderGrid();
+  });
+
+  // ---------- question ----------
+  function renderQ(dir) {
+    const q = question(cur), body = $('#qbody');
+    $('#q-pos').textContent = `Question ${cur} of ${TOTAL}`;
+    $('#q-type').textContent = q.w ? 'Written answer' : 'Multiple choice';
+    $('#q-marks').textContent = q.w ? '4 marks' : '2 marks';
+    $('#keys').innerHTML = q.w ? 'Your answer saves as you type · <kbd>Alt</kbd>+<kbd>←</kbd> <kbd>→</kbd> move' : '<kbd>A</kbd>–<kbd>D</kbd> choose · <kbd>←</kbd> <kbd>→</kbd> move · <kbd>F</kbd> mark';
+    if (q.w) {
+      const v = answers[cur] && answers[cur] !== 'x' ? answers[cur] : '';
+      body.innerHTML = `<p class="qtext">${q.t}</p><div class="write"><textarea class="answer" id="ans" placeholder="Type your answer here. It saves as you type.">${v}</textarea><div class="write-meta"><span id="wc"></span><span>Saved</span></div></div>`;
+      const ta = $('#ans'), wc = () => { const n = ta.value.trim() ? ta.value.trim().split(/\s+/).length : 0; $('#wc').textContent = `${n} word${n === 1 ? '' : 's'}`; };
+      wc();
+      ta.oninput = () => { wc(); if (ta.value.trim()) answers[cur] = ta.value; else delete answers[cur]; saving(); renderGrid(); };
+    } else {
+      body.innerHTML = `<p class="qtext">${q.t}</p><div class="opts" role="radiogroup" aria-label="Answer">${q.o.map((o, i) => {
+        const k = 'ABCD'[i], on = answers[cur] === k;
+        return `<button class="opt${on ? ' on' : ''}" role="radio" aria-checked="${on}" data-k="${k}"><span class="key">${k}</span><span class="txt">${o}</span><span class="radio"></span></button>`;
+      }).join('')}</div>`;
+      body.querySelectorAll('.opt').forEach((o) => o.onclick = () => pick(o.dataset.k));
+    }
+    body.classList.remove('swap-next', 'swap-prev'); void body.offsetWidth;
+    if (dir) body.classList.add(dir > 0 ? 'swap-next' : 'swap-prev');
+    const fl = flags.has(cur), fb = $('#flag-btn');
+    fb.setAttribute('aria-pressed', String(fl)); fb.classList.toggle('flag-on', fl);
+    fb.querySelector('span').textContent = fl ? 'Marked for review' : 'Mark for review';
+    $('#prev').disabled = cur === 1;
+    $('#next').textContent = cur === TOTAL ? 'Review & submit' : 'Next →';
+  }
+  function pick(k) {
+    answers[cur] = k;
+    document.querySelectorAll('.opt').forEach((o) => {
+      const on = o.dataset.k === k; o.classList.toggle('on', on); o.classList.toggle('pick', on); o.setAttribute('aria-checked', String(on));
+    });
+    saving(); renderGrid();
+  }
+  function go(n) { if (n < 1 || n > TOTAL || n === cur) return; const d = n > cur ? 1 : -1; cur = n; renderQ(d); renderGrid(); }
+  $('#prev').onclick = () => go(cur - 1);
+  $('#next').onclick = () => cur === TOTAL ? $('[data-open="confirm-m"]').click() : go(cur + 1);
+  $('#flag-btn').onclick = () => { flags.has(cur) ? flags.delete(cur) : flags.add(cur); renderQ(0); renderGrid(); };
+  document.addEventListener('keydown', (e) => {
+    if (e.target.closest('textarea, input, select') && !e.altKey) return;
+    if (document.querySelector('.modal:not([hidden])')) return;
+    if (e.key === 'ArrowRight') go(cur + 1);
+    else if (e.key === 'ArrowLeft') go(cur - 1);
+    else if (/^[a-d]$/i.test(e.key) && !question(cur).w) pick(e.key.toUpperCase());
+    else if (/^f$/i.test(e.key)) $('#flag-btn').click();
+  });
+
+  // ---------- save chip ----------
+  let saveT;
+  function setChip(kind) {
+    const c = $('#save-chip'), t = c.querySelector('span');
+    c.className = 'chip' + (kind === 'saving' ? ' is-saving' : kind === 'off' ? ' is-off' : '');
+    t.textContent = kind === 'saving' ? 'Saving…' : kind === 'off' ? 'Offline · will save when back' : 'All answers saved';
+  }
+  function saving() {
+    if (state === 'offline') return;
+    setChip('saving'); clearTimeout(saveT); saveT = setTimeout(() => setChip('saved'), 900);
+  }
+
+  // ---------- timer ----------
+  const fmt = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  function drawTimer() {
+    $('#timer-val').textContent = fmt(Math.max(0, secs));
+    $('#timer-ring').style.strokeDashoffset = 88 * (1 - Math.max(0, secs) / 2400);
+    const t = $('#timer'); t.classList.toggle('low', secs <= 300 && secs > 60); t.classList.toggle('critical', secs <= 60);
+    $('#timer-sub').textContent = secs <= 60 ? 'Submits at 00:00' : 'left of 40 min';
+    $('#s-time').textContent = secs >= 60 ? `${Math.floor(secs / 60)} min` : `${secs} s`;
+    pace();
+  }
+  function pace() {
+    const left = TOTAL - Object.keys(answers).length;
+    $('#pace').innerHTML = left ? `About <b>${Math.max(1, Math.round(secs / 60 / left))} min</b> for each question left.` : '<b>All answered.</b> Check your marked questions, then submit.';
+  }
+  setInterval(() => {
+    if (!['submitting', 'timeup'].includes(state) && secs > 0) secs--;
+    drawTimer();
+    const d = new Date(); $('#cam-clock').textContent = d.toLocaleTimeString('en-GB');
+  }, 1000);
+
+  // ---------- rough work ----------
+  const tn = $('#t-notes'), td = $('#t-draw');
+  const tab = (draw) => { tn.setAttribute('aria-selected', String(!draw)); td.setAttribute('aria-selected', String(draw)); $('#p-notes').hidden = draw; $('#p-draw').hidden = !draw; if (draw) sizePad(); };
+  tn.onclick = () => tab(false); td.onclick = () => tab(true);
+  const pad = $('#pad'), ctx = pad.getContext('2d');
+  let color = '#000000', erase = false, drawing = false;
+  function sizePad() { const r = pad.getBoundingClientRect(); if (pad.width !== Math.round(r.width)) { pad.width = Math.round(r.width); pad.height = Math.round(r.height); } }
+  const at = (e) => { const r = pad.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  pad.onpointerdown = (e) => { drawing = true; pad.setPointerCapture(e.pointerId); ctx.beginPath(); ctx.moveTo(...at(e)); };
+  pad.onpointermove = (e) => { if (!drawing) return; ctx.lineWidth = erase ? 18 : 2.5; ctx.lineCap = 'round'; ctx.globalCompositeOperation = erase ? 'destination-out' : 'source-over'; ctx.strokeStyle = color; ctx.lineTo(...at(e)); ctx.stroke(); };
+  pad.onpointerup = () => { drawing = false; };
+  document.querySelectorAll('.pen').forEach((p) => p.onclick = () => {
+    color = p.dataset.c; erase = false; $('#eraser').setAttribute('aria-pressed', 'false'); $('#eraser').classList.remove('btn-soft');
+    document.querySelectorAll('.pen').forEach((x) => x.setAttribute('aria-pressed', String(x === p)));
+  });
+  $('#eraser').onclick = () => { erase = !erase; $('#eraser').setAttribute('aria-pressed', String(erase)); $('#eraser').classList.toggle('btn-soft', erase); };
+  $('#clear').onclick = () => ctx.clearRect(0, 0, pad.width, pad.height);
+
+  // ---------- dismiss buttons ----------
+  document.querySelectorAll('[data-dismiss]').forEach((b) => b.onclick = () => { b.closest('[data-when]').hidden = true; });
+
+  // ---------- upload ----------
+  let upT;
+  function upload() {
+    clearInterval(upT); let p = 0; const bar = $('#up-bar'), pct = $('#up-pct');
+    bar.style.transform = 'scaleX(0)'; pct.textContent = '0%';
+    upT = setInterval(() => { p = Math.min(100, p + 3 + Math.random() * 5); bar.style.transform = `scaleX(${p / 100})`; pct.textContent = `${Math.round(p)}%`; if (p >= 100) clearInterval(upT); }, 280);
+  }
+  $('#do-submit').onclick = () => { document.querySelector('[data-close]').click(); const s = document.querySelector('[data-mock-state]'); s.value = 'submitting'; s.dispatchEvent(new Event('change')); };
+
+  // ---------- states ----------
+  function onState(s) {
+    state = s;
+    $('#qcard').classList.toggle('hide-q', s === 'pause');
+    if (s === 'low') secs = 4 * 60 + 58;
+    else if (s === 'critical') secs = 47;
+    else if (s === 'timeup') secs = 0;
+    else if (secs <= 300) secs = 24 * 60 + 18;
+    drawTimer();
+    setChip(s === 'offline' ? 'off' : 'saved');
+    const fsOff = s === 'fullscreen' || s === 'pause';
+    const fs = $('#fs-chip'); fs.classList.toggle('is-bad', fsOff); fs.querySelector('span').textContent = fsOff ? 'Fullscreen off' : 'Fullscreen on';
+    $('#mon-fs').classList.toggle('bad', fsOff); $('#mon-screen').classList.toggle('bad', s === 'pause');
+    $('#mon-screen span').textContent = s === 'pause' ? 'Not shared' : 'Screen';
+    $('#mon-fs span').textContent = fsOff ? 'Off' : 'Fullscreen';
+    if (s === 'confirm') $('[data-open="confirm-m"]').click();
+    if (s === 'submitting' || s === 'timeup') upload();
+  }
+  renderQ(0); renderGrid();
   document.addEventListener('mockstate', (e) => onState(e.detail));
   onState(document.body.dataset.state || 'normal');
+})();
 </script>
 </body>
 </html>

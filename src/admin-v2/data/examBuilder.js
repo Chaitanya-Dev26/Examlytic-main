@@ -18,7 +18,7 @@ import { currentUserId, db, isUuid, rpc, run } from './db';
 import { invalidate } from './useData';
 import supabase from '../../SupabaseClient';
 import { getDisplayInstructions, parseExamConfig, serializeExamConfig } from '../../utils/examConfig';
-import { fromStored, newQuestion, toStored } from '../utils/questionFormat';
+import { UNSET_MARKS_GRADED_AS, fromStored, newQuestion, toStored } from '../utils/questionFormat';
 import { resolveDeviceChecks } from '../../services/proctoring/checks.js';
 import { currentExamDefaults, currentSupportEmail } from './settings';
 
@@ -90,15 +90,32 @@ function toBuilderExam(row) {
     pass_percentage: row.pass_percentage === null || row.pass_percentage === undefined ? '' : Number(row.pass_percentage),
     results_visibility: row.results_visibility || 'immediate',
     access_mode: row.access_mode === 'assigned' ? 'assigned' : 'open',
-    questions: (Array.isArray(row.questions) ? row.questions : []).map((q, i) => fromStored({ ...q, id: q.id || `q-${i}` })),
+    // No marks saved: show what grading counted (1), flagged so the builder says so.
+    questions: (Array.isArray(row.questions) ? row.questions : []).map((q, i) =>
+      fromStored({ ...q, id: q.id || `q-${i}` }, { mcq: UNSET_MARKS_GRADED_AS, written: UNSET_MARKS_GRADED_AS })),
   };
 }
 
-/** Load a real exam (with its questions) for editing. */
+/** How many students have submitted this exam (null when it can't be read). */
+async function submittedCount(examId) {
+  try {
+    const { count, error } = await db
+      .from('exam_attempts')
+      .select('id', { count: 'exact', head: true })
+      .eq('exam_id', examId)
+      .not('submitted_at', 'is', null);
+    return error ? null : count ?? 0;
+  } catch {
+    return null;
+  }
+}
+
+/** Load a real exam (with its questions) for editing. submitted_count: students who already submitted. */
 export async function getExamForEdit(id) {
   if (!isUuid(id)) return null;
   const row = await rpc('admin_get_exam_v1', { p_exam_id: id });
-  return row ? toBuilderExam(row) : null;
+  if (!row) return null;
+  return { ...toBuilderExam(row), submitted_count: await submittedCount(id) };
 }
 
 /** New exam using the workspace defaults from Settings → Exam defaults. */
@@ -181,7 +198,7 @@ export async function generateQuestions({ topic, count, mix }) {
     }
     throw new Error(message || 'Generation failed. Please try again.');
   }
-  return (data?.questions || []).map(fromStored);
+  return (data?.questions || []).map((q) => fromStored(q));
 }
 
 export { newQuestion };

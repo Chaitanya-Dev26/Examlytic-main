@@ -1,5 +1,6 @@
 import test, { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { remainingSeconds as remainingOf, shouldSendHeartbeat } from '../src/services/examRules.js';
 
 describe('Exam Session Lifecycle & Server-Authoritative Timer', () => {
   it('calculates remaining seconds strictly from started_at wall-clock difference', () => {
@@ -7,8 +8,7 @@ describe('Exam Session Lifecycle & Server-Authoritative Timer', () => {
     const durationSeconds = durationMinutes * 60; // 5400s
     const startTime = Date.now() - (30 * 60 * 1000); // 30 minutes elapsed
 
-    const elapsedSeconds = Math.max(0, Math.floor((Date.now() - startTime) / 1000));
-    const remainingSeconds = Math.max(0, durationSeconds - elapsedSeconds);
+    const remainingSeconds = remainingOf(startTime, durationSeconds, Date.now());
 
     // Remaining should be approximately 60 minutes = 3600s (+/- 2 seconds)
     assert.ok(remainingSeconds >= 3598 && remainingSeconds <= 3600);
@@ -20,10 +20,8 @@ describe('Exam Session Lifecycle & Server-Authoritative Timer', () => {
 
     // Simulate page refresh 15 minutes later
     const refreshTime = new Date('2026-11-23T10:15:00.000Z').getTime();
-    const elapsedOnRefresh = Math.floor((refreshTime - new Date(startedAt).getTime()) / 1000);
-    const remainingOnRefresh = Math.max(0, (examDurationMinutes * 60) - elapsedOnRefresh);
+    const remainingOnRefresh = remainingOf(new Date(startedAt).getTime(), examDurationMinutes * 60, refreshTime);
 
-    assert.strictEqual(elapsedOnRefresh, 900); // exactly 15 minutes
     assert.strictEqual(remainingOnRefresh, 2700); // exactly 45 minutes left
   });
 
@@ -33,12 +31,18 @@ describe('Exam Session Lifecycle & Server-Authoritative Timer', () => {
 
     const startTimeMs = new Date(startedAt).getTime();
     const durationSeconds = durationMinutes * 60;
-    const elapsedSeconds = Math.floor((Date.now() - startTimeMs) / 1000);
-    const remainingSeconds = Math.max(0, durationSeconds - elapsedSeconds);
+    const remainingSeconds = remainingOf(startTimeMs, durationSeconds, Date.now());
     const isExpired = remainingSeconds <= 0;
 
     assert.strictEqual(remainingSeconds, 0);
     assert.strictEqual(isExpired, true);
+  });
+
+  it('never sends a heartbeat in the last seconds or while submitting (it would close the attempt)', () => {
+    const expiresAt = Date.parse('2026-11-23T11:00:00.000Z');
+    assert.strictEqual(shouldSendHeartbeat({ expiresAt, now: expiresAt - 60_000 }), true);
+    assert.strictEqual(shouldSendHeartbeat({ expiresAt, now: expiresAt - 2000 }), false);
+    assert.strictEqual(shouldSendHeartbeat({ finishing: true, expiresAt, now: expiresAt - 60_000 }), false);
   });
 
   it('prevents reactivating an expired or completed attempt through heartbeat', () => {

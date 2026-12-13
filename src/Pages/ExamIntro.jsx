@@ -1,5 +1,5 @@
 import { useParams, useNavigate, useOutletContext } from "react-router-dom";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   LuArrowRight,
   LuCheck,
@@ -14,6 +14,8 @@ import {
   LuVideo,
 } from "react-icons/lu";
 import supabase from "../SupabaseClient";
+import { enterFullscreen, exitFullscreen } from "../utils/fullscreen.js";
+import { releaseScreenShare } from "../services/proctoring/screenShare.js";
 import Loader from "../Components/common/Loader";
 import { getDisplayInstructions, resolveExamConfigFlag } from "../utils/examConfig";
 import { consentFor } from "../services/proctoring/identity";
@@ -25,6 +27,7 @@ import CheckInSteps from "../student/pages/CheckInSteps";
 import IdentityCheck from "../student/pages/IdentityCheck";
 import { closingInfo, examFacts, formatCountdown } from "../student/pages/examDetails.js";
 import "../student/pages/examdetails.css";
+import { markStep, passKey } from "../student/pages/checkInPass.js";
 
 const RING = 302; // circumference of the closing ring (r = 48)
 const DONUT_R = 62;
@@ -102,12 +105,38 @@ function ClosingRing({ exam }) {
 export default function ExamIntro() {
   const { id } = useParams();
   const navigate = useNavigate();
+  // The device check's screen share is kept for the exam page. Leaving this
+  // page any other way stops it (deferred for React's dev double-mount).
+  const startingRef = useRef(false);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      setTimeout(() => {
+        if (!mountedRef.current && !startingRef.current) releaseScreenShare();
+      }, 0);
+    };
+  }, []);
   const { exam } = useOutletContext() || {};
   const { user, profile } = useAuth();
   const [passPercentage, setPassPercentage] = useState(null);
   const [showTechModal, setShowTechModal] = useState(false);
   // Consent (Phase 6): shown before entering; saved with its version and time.
   const [showConsent, setShowConsent] = useState(false);
+  const consentCancelledRef = useRef(false); // consent closed while it was saving
+  // Past the closing time: no Start (the server would refuse it anyway).
+  const [closed, setClosed] = useState(false);
+  useEffect(() => {
+    if (!exam?.end_at) return undefined;
+    const check = () => {
+      const info = closingInfo({ endAt: exam.end_at, startAt: exam.start_at, durationMinutes: exam.duration_minutes, now: Date.now() });
+      setClosed(Boolean(info?.closed));
+    };
+    check();
+    const t = setInterval(check, 1000);
+    return () => clearInterval(t);
+  }, [exam?.end_at, exam?.start_at, exam?.duration_minutes]);
   const [consentChecked, setConsentChecked] = useState(false);
   const [consentError, setConsentError] = useState('');
   const [savingConsent, setSavingConsent] = useState(false);
@@ -142,6 +171,9 @@ export default function ExamIntro() {
   useEffect(() => {
     if (countdown === null) return undefined;
     if (countdown <= 0) {
+      startingRef.current = true;
+      // Check-in pass, step 2: agreed and started (src/student/pages/checkInPass.js).
+      try { sessionStorage.setItem(passKey(id), markStep(sessionStorage.getItem(passKey(id)), 'agreed')); } catch { /* storage off */ }
       navigate(`/exam/${id}/attempt`);
       return undefined;
     }
@@ -166,16 +198,34 @@ export default function ExamIntro() {
     setShowConsent(true);
   };
 
+  // Called from a click (identity check's last button, or acceptAndStart):
+  // fullscreen must be asked inside the click, so the countdown and the exam open in it.
   const enterRoom = () => {
+    void enterFullscreen();
     setShowIdentity(false);
     setCountdown(3);
   };
 
+  // "Not yet" or Escape, also while the agreement is being saved: then the
+  // exam must not start when the save finishes.
+  const closeConsent = () => {
+    consentCancelledRef.current = true;
+    setShowConsent(false);
+    if (savingConsent) void exitFullscreen();
+  };
+
   const acceptAndStart = async () => {
+    // First thing in the click, before any await: browsers only allow fullscreen here.
+    void enterFullscreen();
+    consentCancelledRef.current = false;
     setConsentError('');
     setSavingConsent(true);
     const { error } = await supabase.rpc('record_exam_consent_v1', { p_exam_id: id, p_version: consent.version });
     setSavingConsent(false);
+    if (consentCancelledRef.current) {
+      void exitFullscreen();
+      return;
+    }
     // A database without migration 20261208000100 has no such function:
     // let the student in rather than blocking the exam.
     if (error && error.code !== 'PGRST202' && error.code !== '42883') {
@@ -191,10 +241,10 @@ export default function ExamIntro() {
     ? { tone: 'warning', title: 'Your time ran out', body: `You started this exam on ${new Date(taken.at).toLocaleString()}, and the time ran out before it was submitted. If something went wrong (a power cut, a crash), ask your teacher: they can allow a retake.` }
     : taken.status === 'terminated'
       ? { tone: 'warning', title: 'Your proctor ended this exam', body: `It was ended on ${new Date(taken.at).toLocaleString()}. Ask your teacher if you think this was a mistake.` }
-      : { tone: 'success', title: 'You already submitted this exam', body: `on ${new Date(taken.at).toLocaleString()}. Each student gets one attempt.` });
+      : { tone: 'success', title: 'You already submitted this exam', body: `on ${new Date(taken.at).toLocaleString()}.` });
 
   const statusPill = !taken
-    ? <StatusPill tone="success" dot>Open now</StatusPill>
+    ? (closed ? <StatusPill tone="neutral">Closed</StatusPill> : <StatusPill tone="success" dot>Open now</StatusPill>)
     : taken.status === 'completed'
       ? <StatusPill tone="neutral">Submitted</StatusPill>
       : <StatusPill tone="warning">{taken.status === 'expired' ? 'Time ran out' : 'Ended'}</StatusPill>;
@@ -223,10 +273,12 @@ export default function ExamIntro() {
               <LuClock aria-hidden="true" />
               <div><b>{exam.duration_minutes ? `${exam.duration_minutes} min` : 'No time limit set'}</b><span>Your time once you start</span></div>
             </div>
-            <div className="st-ed__meta-item">
-              <LuListChecks aria-hidden="true" />
-              <div><b>{facts.count} {facts.count === 1 ? 'question' : 'questions'}</b><span>Each counts the same</span></div>
-            </div>
+            {facts.count > 0 && (
+              <div className="st-ed__meta-item">
+                <LuListChecks aria-hidden="true" />
+                <div><b>{facts.count} {facts.count === 1 ? 'question' : 'questions'}</b><span>Marks shown on each</span></div>
+              </div>
+            )}
             <div className="st-ed__meta-item">
               <LuRotateCw aria-hidden="true" />
               <div><b>One attempt</b><span>Can&rsquo;t be restarted</span></div>
@@ -242,7 +294,6 @@ export default function ExamIntro() {
             <section className="st-ed__card st-ed__in d1" aria-labelledby="ed-q">
               <div className="st-ed__card-head">
                 <h2 id="ed-q">What&rsquo;s in the exam</h2>
-                <span>Answers save as you go</span>
               </div>
               <div className="st-ed__chart">
                 <QuestionDonut count={facts.count} pass={facts.passCount} />
@@ -326,10 +377,10 @@ export default function ExamIntro() {
             ) : (
               <>
                 <div>
-                  <h2>Ready when you are</h2>
-                  <p>The timer starts when the first question appears.</p>
+                  <h2>{closed ? 'This exam has closed' : 'Ready when you are'}</h2>
+                  <p>{closed ? 'It can no longer be started. Ask your teacher if you think this is a mistake.' : 'You agree to the rules, then a 3-2-1 countdown starts the exam.'}</p>
                 </div>
-                <Button size="lg" block onClick={handleStart} loading={countdown !== null} disabled={countdown !== null}>
+                <Button size="lg" block onClick={handleStart} loading={countdown !== null} disabled={closed || countdown !== null}>
                   Start exam <LuArrowRight aria-hidden="true" />
                 </Button>
               </>
@@ -340,13 +391,13 @@ export default function ExamIntro() {
 
       <Modal
         open={showConsent}
-        onClose={() => setShowConsent(false)}
+        onClose={closeConsent}
         title="Before you begin"
         description="Please read what happens during this exam."
         width={560}
         footer={(
           <>
-            <Button variant="outline" onClick={() => setShowConsent(false)}>Not yet</Button>
+            <Button variant="outline" onClick={closeConsent}>Not yet</Button>
             <Button onClick={acceptAndStart} disabled={!consentChecked} loading={savingConsent}>
               I agree, continue
             </Button>
@@ -366,7 +417,7 @@ export default function ExamIntro() {
       </Modal>
 
       {showIdentity && (
-        <IdentityCheck examId={id} name={firstName} onFinish={enterRoom} onCancel={() => setShowIdentity(false)} />
+        <IdentityCheck examId={id} name={firstName} onFinish={enterRoom} onCancel={() => { setShowIdentity(false); void exitFullscreen(); }} />
       )}
 
       <Modal open={countdown !== null} onClose={() => {}} dismissible={false} title="Starting your exam" description="The timer starts when the first question appears." width={420}>

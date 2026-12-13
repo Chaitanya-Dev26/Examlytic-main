@@ -8,6 +8,7 @@ import { Banner, Spinner } from "../student/ui";
 import "../student/theme/index.css";
 import { PanelBrand, PanelRings } from "../student/pages/BrandPanel";
 import { DENIED_KEY, readDenied } from "../student/pages/signInAccess.js";
+import { RETURN_KEY, packReturn, pathOf, safeReturnPath, unpackReturn } from "../student/pages/returnPath.js";
 import "../student/pages/login.css";
 
 const STEPS = [
@@ -29,8 +30,11 @@ function Login() {
 
     useEffect(() => {
         if (!authLoading && user && role) {
-            const redirectPath = location.state?.from?.pathname || (role === "admin" ? "/admin" : "/examcode");
+            let saved = null;
+            try { saved = unpackReturn(sessionStorage.getItem(RETURN_KEY)); } catch { /* storage off */ }
+            const redirectPath = safeReturnPath(pathOf(location.state?.from)) || saved || (role === "admin" ? "/admin" : "/examcode");
             navigate(redirectPath, { replace: true });
+            if (saved) setTimeout(() => { try { sessionStorage.removeItem(RETURN_KEY); } catch { /* storage off */ } }, 0);
         }
     }, [user, role, authLoading, location.state, navigate]);
 
@@ -39,6 +43,13 @@ function Login() {
         setDenied(null);
         try { sessionStorage.removeItem(DENIED_KEY); } catch { /* storage off */ }
         setBusy(true);
+        // Google always returns to the home page: remember the exam link they
+        // were opening, so they land back on it after signing in.
+        try {
+            const packed = packReturn(pathOf(location.state?.from));
+            if (packed) sessionStorage.setItem(RETURN_KEY, packed);
+            else sessionStorage.removeItem(RETURN_KEY);
+        } catch { /* storage off: they land on the exam code page */ }
         try {
             const { error: authError } = await supabase.auth.signInWithOAuth({
                 provider: "google",

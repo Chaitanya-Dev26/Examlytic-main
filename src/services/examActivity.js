@@ -207,11 +207,21 @@ export async function logExamEvent(eventType, details = {}, ctx = {}) {
   return result;
 }
 
-/** Try to replay locally-queued events and flags. Safe to call often. */
-export async function flushQueuedExamEvents() {
-  const logs = await flushQueue(QUEUE_STORAGE_KEY, EXAM_LOGS_TABLE);
-  const flags = await flushQueue(FLAG_QUEUE_STORAGE_KEY, EXAM_FLAGS_TABLE);
-  return logs + flags;
+/**
+ * Try to replay locally-queued events and flags. Safe to call often: one
+ * replay at a time (a laptop waking up fires "online" and "visible" together,
+ * and two replays would insert every queued event twice).
+ */
+let flushing = null;
+export function flushQueuedExamEvents() {
+  if (!flushing) {
+    flushing = (async () => {
+      const logs = await flushQueue(QUEUE_STORAGE_KEY, EXAM_LOGS_TABLE);
+      const flags = await flushQueue(FLAG_QUEUE_STORAGE_KEY, EXAM_FLAGS_TABLE);
+      return logs + flags;
+    })().finally(() => { flushing = null; });
+  }
+  return flushing;
 }
 
 async function flushQueue(key, table) {
@@ -226,7 +236,9 @@ async function flushQueue(key, table) {
     if (result.ok) flushed += 1;
     else remaining.push(row);
   }
-  writeQueue(remaining, key);
+  // Keep rows queued while this replay ran (they're after the ones it read).
+  const added = readQueue(key).slice(queue.length);
+  writeQueue([...remaining, ...added], key);
   if (flushed) console.log(`[examActivity] Flushed ${flushed} queued ${table} row(s) from localStorage`);
   return flushed;
 }

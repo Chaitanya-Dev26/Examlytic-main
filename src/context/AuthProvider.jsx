@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useMemo } from 'react';
+import { useEffect, useState, useCallback, useMemo, useRef } from 'react';
 import supabase from '../SupabaseClient';
 import { AuthContext } from './AuthContext';
 import { isMissingFunctionError } from '../services/grading';
@@ -40,6 +40,9 @@ export const AuthProvider = ({ children }) => {
   const [role, setRole] = useState(null);
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
+  // The last profile we know, per user: a network failure while looking it up
+  // again (e.g. on a token refresh) must never turn an admin into a student.
+  const knownRef = useRef(null);
 
   // Helper to fetch or create user profile in public.users
   const fetchUserProfile = useCallback(async (authUser) => {
@@ -49,19 +52,43 @@ export const AuthProvider = ({ children }) => {
       return null;
     }
 
+    const known = knownRef.current?.id === authUser.id ? knownRef.current : null;
+    const keepKnown = () => {
+      if (!known) return null;
+      setRole(known.role || 'student');
+      setProfile(known);
+      return known;
+    };
+    const lookUp = () => supabase
+      .from('users')
+      .select('id, email, role, user_name, user_avatar')
+      .eq('id', authUser.id)
+      .maybeSingle();
+
     try {
-      // 1. Try finding by auth user ID
-      const { data: userById, error: idError } = await supabase
-        .from('users')
-        .select('id, email, role, user_name, user_avatar')
-        .eq('id', authUser.id)
-        .maybeSingle();
+      // 1. Try finding by auth user ID (once more after a moment if the
+      //    lookup itself failed, e.g. a network blip)
+      let { data: userById, error: idError } = await lookUp();
+      if (idError) {
+        await new Promise((r) => setTimeout(r, 1500));
+        ({ data: userById, error: idError } = await lookUp());
+      }
 
       if (!idError && userById) {
         const resolvedRole = userById.role || 'student';
+        knownRef.current = userById;
         setRole(resolvedRole);
         setProfile(userById);
         return userById;
+      }
+      // The lookup failed (not "no such user"): keep what we knew. Never
+      // create a student record because of a network error.
+      if (idError) {
+        console.warn('[AuthContext] Profile lookup failed; keeping the known role:', idError.message);
+        const kept = keepKnown();
+        if (kept) return kept;
+        setRole('student');
+        return null;
       }
 
       // 2. Fallback: try finding by email
@@ -74,6 +101,7 @@ export const AuthProvider = ({ children }) => {
 
         if (userByEmail) {
           const resolvedRole = userByEmail.role || 'student';
+          knownRef.current = { ...userByEmail, id: authUser.id };
           setRole(resolvedRole);
           setProfile(userByEmail);
           return userByEmail;
@@ -110,7 +138,9 @@ export const AuthProvider = ({ children }) => {
       return finalProfile;
     } catch (err) {
       console.error('[AuthContext] Error in fetchUserProfile:', err);
-      // Graceful fallback: treat as student on transient DB error
+      // Transient error: keep the role we knew; first time only, a student.
+      const kept = keepKnown();
+      if (kept) return kept;
       setRole('student');
       return null;
     }

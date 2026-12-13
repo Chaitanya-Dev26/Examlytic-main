@@ -65,6 +65,26 @@ describe('Recording Pipeline & Event Log Association', () => {
     assert.ok(!tags.includes('[object'), 'Tags must not serialize as [object Array]');
   });
 
+  // handleSubmit in ExamAttempt.jsx: the answers are submitted FIRST; only a
+  // taken submit stops the recording, uploads it (up to 45 s) and moves on.
+  // A failed submit keeps the student on the page, still recording.
+  it('submits the answers before stopping the recording; a failed submit keeps recording', async () => {
+    const run = async (submitOk) => {
+      const steps = [];
+      const submit = async () => { steps.push('submit'); if (!submitOk) throw new Error('offline'); return { success: true }; };
+      try {
+        await submit();
+      } catch {
+        steps.push('stay_on_page_recording');
+        return steps;
+      }
+      steps.push('stop_recording', 'upload', 'navigate');
+      return steps;
+    };
+    assert.deepStrictEqual(await run(true), ['submit', 'stop_recording', 'upload', 'navigate']);
+    assert.deepStrictEqual(await run(false), ['submit', 'stay_on_page_recording']);
+  });
+
   it('awaits Cloudinary upload before navigating to completion screen', async () => {
     const uploadEvents = [];
     let navigated = false;
