@@ -1,0 +1,16 @@
+# Copy to .github/workflows/qa.yml to enable. Not active by default.
+name: QA
+on: [pull_request]
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm test
+      - run: npm ci --prefix qa
+      - run: npm --prefix qa run test:unit
+      - run: npm --prefix qa run test:e2e
+      - run: QA_BROWSERS=chrome npm --prefix qa run test:selenium
