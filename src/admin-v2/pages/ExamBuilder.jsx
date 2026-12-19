@@ -390,7 +390,7 @@ export default function ExamBuilder() {
   if (editing.loading) {
     return (
       <div className="v2-builder">
-        <Skeleton height={88} style={{ borderRadius: 16 }} />
+        <Skeleton height={111} style={{ borderRadius: 16 }} />
         <div className="v2-builder__panes">
           <Skeleton height={480} style={{ borderRadius: 16 }} />
           <Skeleton height={480} style={{ borderRadius: 16 }} />

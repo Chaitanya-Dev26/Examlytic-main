@@ -61,7 +61,9 @@ export default function SubjectHeatmap({ search = '' }) {
             <tbody>
               {rows.map((row) => (
                 <tr key={row.subject}>
-                  <th scope="row">{row.subject}</th>
+                  <th scope="row" title={row.subject}>
+                    {row.subject}
+                  </th>
                   {row.scores.map((score, i) => {
                     const label = score === null ? 'No exams' : `${score}%`;
                     return (

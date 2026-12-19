@@ -13,7 +13,6 @@ import ConversionCard from './results/ConversionCard';
 import RecommendationsCard from './results/RecommendationsCard';
 import AttemptGrowth from './results/AttemptGrowth';
 import ExamResultsDrawer from './results/ExamResultsDrawer';
-import NotificationBell from '../components/notifications/NotificationBell';
 import { getExamsWithResults, listResultRows } from '../data/results';
 import { RESULT_CSV_COLUMNS, resultCsvRows } from '../data/mappers/results';
 import { fetchCached } from '../data/useData';
@@ -68,7 +67,6 @@ export default function Results() {
   return (
     <div className="v2-results-page">
       <PageHeader title="Results & Analytics" search={search} onSearch={setSearch} searchPlaceholder="Search subjects…">
-        <NotificationBell />
         <Button variant="outline" onClick={openDrawer}>
           <LuClipboardCheck aria-hidden="true" /> Exam results
         </Button>

@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { LuChevronRight } from 'react-icons/lu';
+import { LuArrowRight } from 'react-icons/lu';
 import { ADMIN_V2_BASE } from '../../layout/navItems';
 
 /** Four-point sparkle star, as in the reference banner. */
@@ -35,9 +35,11 @@ export default function HeroBanner() {
           results—handle it all here.
         </h2>
         <button type="button" className="v2-hero__cta" onClick={() => navigate(`${ADMIN_V2_BASE}/exams/new`)}>
-          <span>Schedule an Exam</span>
+          <span className="v2-hero__cta-label">Schedule an Exam</span>
+          {/* Two arrows: on hover one leaves to the right as the other comes in */}
           <span className="v2-hero__cta-icon" aria-hidden="true">
-            <LuChevronRight />
+            <LuArrowRight />
+            <LuArrowRight />
           </span>
         </button>
       </div>

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { LuFileJson, LuGripVertical, LuLibrary, LuListChecks, LuPenLine, LuPlus, LuSlidersHorizontal, LuSparkles } from 'react-icons/lu';
 import { MARKS_MAX, MARKS_MIN, cleanMarks, questionIssues, totalMarks } from '../../utils/questionFormat';
 
@@ -33,6 +33,18 @@ export default function QuestionList({ questions, selectedId, onSelect, onAdd, o
   const [overId, setOverId] = useState(null);
   const [setMarksOpen, setSetMarksOpen] = useState(false);
   const total = totalMarks(questions);
+
+  // On phones the questions are a sideways row: keep the chosen one in view.
+  const listRef = useRef(null);
+  useEffect(() => {
+    const list = listRef.current;
+    const item = list?.querySelector('[aria-current="true"]');
+    if (!item || list.scrollWidth <= list.clientWidth) return;
+    const a = item.getBoundingClientRect();
+    const b = list.getBoundingClientRect();
+    list.scrollLeft += a.left + a.width / 2 - (b.left + b.width / 2);
+  }, [selectedId, questions.length]);
+
   const counts = { mcq: questions.filter((q) => q.type === 'mcq').length, written: questions.filter((q) => q.type !== 'mcq').length };
 
   return (
@@ -57,7 +69,7 @@ export default function QuestionList({ questions, selectedId, onSelect, onAdd, o
         />
       )}
 
-      <ol className="v2-qlist__items">
+      <ol ref={listRef} className="v2-qlist__items">
         {questions.map((q, i) => {
           const incomplete = questionIssues(q).length > 0;
           const Icon = q.type === 'mcq' ? LuListChecks : LuPenLine;

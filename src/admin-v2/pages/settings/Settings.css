@@ -166,3 +166,28 @@
   .admin-v2 .v2-savebar,
   .admin-v2 .v2-settings-nav__item { transition: none; }
 }
+
+/* ================= Phone layout ================= */
+@media (max-width: 760px) {
+  .admin-v2 .v2-settings-page__grid { gap: var(--space-3); }
+  .admin-v2 .v2-settings-page .v2-page-header__actions { display: none; } /* only the bell, which is in the top bar */
+
+  .admin-v2 .v2-settings-page .v2-settings-nav { padding: var(--space-2); }
+  .admin-v2 .v2-settings-nav nav { scrollbar-width: none; }
+  .admin-v2 .v2-settings-nav nav::-webkit-scrollbar { display: none; }
+
+  .admin-v2 .v2-settings-body__head { padding-bottom: var(--space-4); }
+  .admin-v2 .v2-setting-row,
+  .admin-v2 .v2-setting-toggles { padding: var(--space-4) 0; }
+
+  /* Team: long emails wrap, with the badge beside or below */
+  .admin-v2 .v2-team__row { padding: var(--space-3); }
+  .admin-v2 .v2-team__row .v2-person__text { min-width: 0; }
+  .admin-v2 .v2-team__row .v2-person__name { flex-wrap: wrap; gap: 2px var(--space-2); }
+  .admin-v2 .v2-team__row .v2-person__name,
+  .admin-v2 .v2-team__row .v2-person__email { white-space: normal; overflow-wrap: anywhere; }
+  .admin-v2 .v2-team__owner { margin-right: 0; }
+
+  .admin-v2 .v2-savebar { bottom: var(--space-3); padding-left: var(--space-4); gap: var(--space-2); }
+  .admin-v2 .v2-savebar span { flex: 1; margin-right: 0; }
+}

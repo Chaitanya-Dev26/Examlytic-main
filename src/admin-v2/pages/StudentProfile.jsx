@@ -79,7 +79,7 @@ export default function StudentProfile() {
   if (profile.loading || attemptsQ.loading) {
     return (
       <div className="v2-profile">
-        <Skeleton height={150} style={{ borderRadius: 16 }} />
+        <Skeleton height={111} style={{ borderRadius: 16 }} />
         <div className="v2-stats v2-stats--4">
           {[0, 1, 2, 3].map((i) => (
             <Skeleton key={i} height={112} style={{ borderRadius: 16 }} />

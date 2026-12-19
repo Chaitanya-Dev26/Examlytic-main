@@ -26,36 +26,44 @@
 .admin-v2 .v2-profile-missing p { margin: var(--space-2) 0 var(--space-4); }
 
 /* ---- Header ---- */
-.admin-v2 .v2-profile .v2-profile-head { padding: var(--space-5) var(--space-6) var(--space-6); }
-
-.admin-v2 .v2-profile-head__row {
+.admin-v2 .v2-profile .v2-profile-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-6);
+  gap: var(--space-4) var(--space-6);
   flex-wrap: wrap;
-  margin-top: var(--space-4);
+  min-height: var(--header-h);
+  padding: var(--space-5) var(--space-6);
 }
 
 .admin-v2 .v2-profile-head__id {
+  flex: 1 1 420px;
   display: flex;
   align-items: center;
   gap: var(--space-4);
   min-width: 0;
 }
 .admin-v2 .v2-profile-head__id .h2 { color: var(--color-black); }
+.admin-v2 .v2-profile-head__text { flex: 1; min-width: 0; }
+.admin-v2 .v2-profile-head__name { display: flex; align-items: center; flex-wrap: wrap; gap: 0 var(--space-3); }
 
 .admin-v2 .v2-profile-head__meta {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: var(--space-2);
-  margin: var(--space-2) 0;
+  margin: var(--space-2) 0 0;
   font-size: var(--fs-body-3);
   font-weight: var(--fw-regular);
   color: var(--text-secondary);
 }
 .admin-v2 .v2-profile-head__meta .v2-badge { height: 24px; }
+/* One line, so the header keeps its height: a long email ends in "…" */
+@media (min-width: 761px) {
+  .admin-v2 .v2-profile-head__meta { flex-wrap: nowrap; white-space: nowrap; }
+  .admin-v2 .v2-profile-head__meta > * { flex: none; }
+  .admin-v2 .v2-profile-head__meta > .v2-profile-head__email { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+}
 
 .admin-v2 .v2-profile-head .v2-status { font-size: var(--fs-body-3); }
 
@@ -793,4 +801,47 @@
 
 @media (prefers-reduced-motion: reduce) {
   .admin-v2 .v2-reports__jump { transition: none; }
+}
+
+/* ================= Phone layout ================= */
+@media (max-width: 760px) {
+  .admin-v2 .v2-profile__grid { gap: var(--space-3); }
+
+  /* Header: back, photo and name; details below; then both buttons */
+  .admin-v2 .v2-profile-head__id {
+    flex: 1 1 100%;
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+  .admin-v2 .v2-profile-head__id .v2-avatar { width: 48px !important; height: 48px !important; }
+  .admin-v2 .v2-profile-head__text { display: contents; }
+  .admin-v2 .v2-profile .v2-profile-head h1.h2 { font-size: var(--fs-h3); overflow-wrap: anywhere; }
+  .admin-v2 .v2-profile-head__meta { grid-column: 1 / -1; margin: 0; overflow-wrap: anywhere; }
+  .admin-v2 .v2-profile-head__actions { flex: 1 1 100%; gap: var(--space-2); }
+  .admin-v2 .v2-profile-head__actions .v2-btn { flex: 1 1 auto; gap: 6px; padding: 0 var(--space-2); font-size: var(--fs-body-2); }
+  .admin-v2 .v2-profile-head__actions .v2-btn svg { width: 16px; height: 16px; }
+
+  .admin-v2 .v2-integrity-summary__top { margin-top: var(--space-4); }
+  .admin-v2 .v2-score-chart .v2-card-head { flex-wrap: wrap; gap: var(--space-2) var(--space-4); }
+  .admin-v2 .v2-score-chart__tip strong { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+
+  /* Exam history: swiped sideways up to the card's edge */
+  .admin-v2 .v2-history__wrap { margin: var(--space-2) calc(-1 * var(--space-4)) 0; padding: 0 var(--space-4); }
+  .admin-v2 .v2-history__wrap :is(th, td):first-child { padding-left: 0; }
+
+  /* Attempt review */
+  .admin-v2 .v2-review__head { padding: var(--space-4); }
+  .admin-v2 .v2-review__title { font-size: var(--fs-h3); font-weight: var(--fw-semibold); }
+  .admin-v2 .v2-review__main,
+  .admin-v2 .v2-review__events { padding: var(--space-4); }
+  .admin-v2 .v2-review__answers .v2-btn { flex: 1 1 100%; height: 36px; }
+  .admin-v2 .v2-answer { padding: var(--space-3); }
+  .admin-v2 .v2-answer__rows > div { grid-template-columns: 84px minmax(0, 1fr); gap: var(--space-2); }
+  .admin-v2 .v2-answers__save { flex-wrap: wrap; }
+
+  /* Player: Download keeps only its icon, so the controls stay on one line */
+  .admin-v2 .v2-player__controls { flex-wrap: wrap; gap: var(--space-1); padding: var(--space-2) var(--space-2) var(--space-3); }
+  .admin-v2 a.v2-player__speed { gap: 0; font-size: 0; }
+  .admin-v2 a.v2-player__speed + .v2-player__speed { margin-left: 0; }
 }

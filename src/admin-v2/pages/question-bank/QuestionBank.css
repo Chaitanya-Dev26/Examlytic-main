@@ -215,3 +215,52 @@
 .admin-v2 .v2-bank__empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); margin-top: var(--space-3); }
 .admin-v2 .v2-bank__empty-actions svg { width: 14px; height: 14px; }
 .admin-v2 .v2-bank-editor__dup { margin-top: var(--space-3); }
+
+/* ================= Phone layout ================= */
+@media (max-width: 760px) {
+  .admin-v2 .v2-bank-page__grid { gap: var(--space-3); }
+
+  /* Header: both imports share a row, New question gets its own */
+  .admin-v2 .v2-panel .v2-bank-page .v2-page-header .v2-page-header__actions .v2-btn { flex: 1 1 40%; gap: 6px; padding: 0 var(--space-1); }
+  .admin-v2 .v2-panel .v2-bank-page .v2-page-header .v2-page-header__actions .v2-btn--primary { flex-basis: 100%; }
+  .admin-v2 .v2-panel .v2-bank-page .v2-page-header .v2-page-header__actions .v2-btn svg { width: 16px; height: 16px; }
+
+  /* Filters: one row of pills each, scrolling sideways */
+  .admin-v2 .v2-bank-page .v2-bank-filters { flex-direction: column; flex-wrap: nowrap; gap: var(--space-2); padding: var(--space-4) 0; }
+  .admin-v2 .v2-bank-filter { flex-direction: row; gap: 6px; min-width: 0; padding: 0 var(--space-4); overflow-x: auto; scrollbar-width: none; }
+  .admin-v2 .v2-bank-filter::-webkit-scrollbar { display: none; }
+  .admin-v2 .v2-bank-filter__title { display: none; }
+  .admin-v2 .v2-bank-filter__opt { flex: none; border: 1px solid var(--border); border-radius: var(--radius-full); white-space: nowrap; }
+  .admin-v2 .v2-bank-filter__opt.is-active { border-color: var(--color-primary); }
+
+  /* Selecting questions swaps the count and sort for the bulk actions */
+  .admin-v2 .v2-bank__toolbar { flex-wrap: nowrap; gap: var(--space-2); min-height: 48px; padding-bottom: var(--space-3); }
+  .admin-v2 .v2-bank__toolbar-left { flex: 1; flex-wrap: nowrap; gap: var(--space-2); min-width: 0; }
+  .admin-v2 .v2-bank__count { white-space: nowrap; }
+  .admin-v2 .v2-bank__toolbar .v2-checkbox { flex: none; }
+  .admin-v2 .v2-bank__toolbar .v2-bulkbar { display: none; }
+  .admin-v2 .v2-bank__toolbar .v2-bulkbar.is-visible { display: flex; flex: 1; flex-wrap: wrap; gap: 6px; }
+  .admin-v2 .v2-bank__toolbar .v2-bulkbar .v2-btn { flex: 1 1 auto; padding: 0 var(--space-2); }
+  .admin-v2 .v2-bank__toolbar .v2-bulkbar svg { display: none; }
+  .admin-v2 .v2-bank__toolbar:has(.v2-bulkbar.is-visible) :is(.v2-bank__count, .v2-select) { display: none; }
+
+  .admin-v2 .v2-bank__list { margin: 0 calc(-1 * var(--space-2)); }
+  .admin-v2 .v2-bank__row { gap: var(--space-2); padding: var(--space-3) var(--space-2); }
+  .admin-v2 .v2-bank__type { width: 24px; height: 24px; }
+  .admin-v2 .v2-bank__text { -webkit-line-clamp: 3; line-clamp: 3; }
+
+  /* Bank picker: the question over two lines, its labels below */
+  .admin-v2 .v2-picker__filters { flex-wrap: wrap; }
+  .admin-v2 .v2-picker__subject { width: 100%; }
+  .admin-v2 .v2-picker__list { max-height: none; }
+  .admin-v2 .v2-picker__item { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: var(--space-2) var(--space-3); }
+  .admin-v2 .v2-picker__text {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    white-space: normal;
+    line-height: 1.45;
+  }
+  .admin-v2 .v2-picker__meta { grid-column: 2; flex-wrap: wrap; }
+  .admin-v2 .v2-picker__count { flex: 1 1 100%; }
+}

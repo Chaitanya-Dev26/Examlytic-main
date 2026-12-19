@@ -33,6 +33,7 @@
 
 /* ================= Header ================= */
 .admin-v2 .v2-dash-header {
+  min-height: var(--header-h);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -106,9 +107,19 @@
 .admin-v2 .v2-legend__swatch--ring { border: 4px solid var(--color-primary); }
 
 .admin-v2 .v2-chart {
-  position: relative;
+  display: flex;
   margin-top: auto;
 }
+.admin-v2 .v2-chart__y { flex: none; }
+.admin-v2 .v2-chart__scroll {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+.admin-v2 .v2-chart__scroll::-webkit-scrollbar { display: none; }
 
 .admin-v2 .v2-chart svg { display: block; overflow: visible; }
 
@@ -125,23 +136,61 @@
 }
 .admin-v2 .v2-chart__month.is-active { fill: var(--color-primary); }
 
+/* One tooltip that glides to the selected period */
 .admin-v2 .v2-chart__tooltip {
   position: absolute;
+  top: 0;
+  left: 0;
   pointer-events: none;
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-lg);
   background: var(--color-primary);
   color: var(--color-white);
   font-size: var(--fs-body-3);
-  line-height: 1.6;
-  transition: left 0.15s ease, top 0.15s ease;
+  line-height: 20px;
+  animation: v2-chart-fade 0.3s 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
-.admin-v2 .v2-chart__tooltip span { opacity: 0.85; }
+.admin-v2 .v2-chart__tooltip p {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0;
+}
+.admin-v2 .v2-chart__tooltip span { opacity: 0.8; }
 .admin-v2 .v2-chart__tooltip strong {
-  margin-left: var(--space-2);
-  font-size: var(--fs-h3);
-  font-weight: var(--fw-regular);
+  font-size: var(--fs-body-2);
+  font-weight: var(--fw-semibold);
+  font-variant-numeric: tabular-nums;
 }
+.admin-v2 .v2-chart__tooltip .v2-chart__tip-title { margin-bottom: var(--space-1); font-weight: var(--fw-semibold); }
+
+.admin-v2 .v2-chart__glide,
+.admin-v2 .v2-chart__tooltip { transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1); }
+.admin-v2 .v2-chart__month { transition: fill 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
+
+/* Bars: the selected one fades to solid teal; while hovering, the rest fade back */
+.admin-v2 .v2-chart__bar,
+.admin-v2 .v2-chart__solid { transition: opacity 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
+.admin-v2 .v2-chart__solid { opacity: 0; }
+.admin-v2 .v2-chart__bar.is-active .v2-chart__solid { opacity: 1; }
+@media (hover: hover) {
+  .admin-v2 .v2-chart__scroll:hover .v2-chart__bar:not(.is-active) { opacity: 0.5; }
+}
+
+/* Opening: the bars grow up one after another, then the line is uncovered */
+.admin-v2 .v2-chart__grow {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: v2-chart-grow 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.admin-v2 .v2-chart__reveal {
+  transform-origin: 0 0;
+  animation: v2-chart-reveal 0.9s 0.25s cubic-bezier(0.45, 0, 0.15, 1) both;
+}
+.admin-v2 .v2-chart__marker { animation: v2-chart-fade 0.3s 0.7s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes v2-chart-grow { from { transform: scaleY(0); } }
+@keyframes v2-chart-reveal { from { transform: scaleX(0); } }
+@keyframes v2-chart-fade { from { opacity: 0; } }
 
 /* ================= Live exams ================= */
 .admin-v2 .v2-live {
@@ -152,39 +201,56 @@
 
 .admin-v2 .v2-live__nav { display: flex; gap: var(--space-2); }
 
+/* Runs to the card's right edge, where the next exam is cut off. The fixed
+   height keeps everything below still while the cards move. */
 .admin-v2 .v2-live__viewport {
+  min-height: 272px;
   margin-top: var(--space-4);
-  margin-right: var(--space-6);
-  overflow: hidden;
+  overflow: clip;
 }
 
 .admin-v2 .v2-live__track {
   display: flex;
   align-items: center;
-  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  /* One timing for the slide, the scale and every colour, so they move as one.
+     It starts and ends gently: the admin's usual curve covers most of the
+     distance at once, which looks like a jump over a whole card's width. */
+  --live-slide: 0.7s cubic-bezier(0.45, 0, 0.15, 1);
+  transition: transform var(--live-slide);
 }
 
+/* Every card is the same size; the ones behind are only scaled down, so
+   nothing changes height when another card comes to the front. */
 .admin-v2 .v2-live-card {
   flex: none;
   display: flex;
   flex-direction: column;
-  height: 250px;
+  height: 272px;
   padding: var(--space-5);
   border-radius: 20px;
   background: var(--color-white);
   border: 1px solid var(--border);
   color: var(--color-black);
   cursor: pointer;
-  transition: height 0.2s ease, background-color 0.2s ease;
+  transform: scale(0.94);
+  transition:
+    transform var(--live-slide),
+    background-color var(--live-slide),
+    border-color var(--live-slide),
+    color var(--live-slide);
 }
 
 .admin-v2 .v2-live-card.is-active {
-  height: 272px;
-  padding: var(--space-6);
   background: var(--color-primary);
   border-color: var(--color-primary);
   color: var(--color-white);
+  transform: scale(1);
 }
+.admin-v2 .v2-live-card__icon,
+.admin-v2 .v2-live-card .v2-icon-btn {
+  transition: background-color var(--live-slide), color var(--live-slide);
+}
+.admin-v2 .v2-live-card circle { transition: stroke var(--live-slide); }
 
 .admin-v2 .v2-live-card__top {
   display: flex;
@@ -228,7 +294,8 @@
   font-size: var(--fs-body-2);
   font-weight: var(--fw-regular);
 }
-.admin-v2 .v2-live-card.is-active .v2-live-card__status { font-size: var(--fs-body-1); }
+.admin-v2 .v2-live-card__dot--next { background: var(--color-warning); }
+.admin-v2 .v2-live-card__dot--off { background: var(--color-gray-400); }
 
 .admin-v2 .v2-live-card__bottom {
   display: flex;
@@ -245,10 +312,10 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  font-size: var(--fs-body-3);
-  font-weight: var(--fw-medium);
+  min-width: 0;
+  font-size: var(--fs-body-2);
+  font-weight: var(--fw-regular);
 }
-.admin-v2 .v2-live-card.is-active .v2-live-card__meta { font-size: var(--fs-body-2); font-weight: var(--fw-regular); }
 
 .admin-v2 .v2-live-card__meta li {
   display: flex;
@@ -257,6 +324,7 @@
   white-space: nowrap;
 }
 .admin-v2 .v2-live-card__meta svg { width: 16px; height: 16px; flex: none; }
+.admin-v2 .v2-live-card__meta span { overflow: hidden; text-overflow: ellipsis; }
 
 .admin-v2 .v2-live-card__ring-num {
   font-size: var(--fs-h3);
@@ -338,10 +406,6 @@
 
 /* ================= Upcoming exams ================= */
 .admin-v2 .v2-upcoming { display: flex; flex-direction: column; container-type: inline-size; }
-/* Next up and the list side by side when the card has room, stacked when not. */
-@container (max-width: 700px) {
-  .admin-v2 .v2-upcoming__body { grid-template-columns: minmax(0, 1fr); }
-}
 
 .admin-v2 .v2-upcoming__head { display: flex; align-items: center; gap: var(--space-3); }
 .admin-v2 .v2-upcoming__count {
@@ -352,7 +416,7 @@
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
 }
-.admin-v2 .v2-upcoming__add { margin-left: auto; }
+.admin-v2 .v2-upcoming__actions { display: flex; align-items: center; gap: var(--space-2); margin-left: auto; }
 
 .admin-v2 .v2-upcoming__filters {
   display: flex;
@@ -401,11 +465,15 @@
   margin-top: var(--space-5);
 }
 
-/* Next up (teal spotlight) + the other exams beside it */
+/* Next up (teal spotlight) + the other exams beside it. The same height for
+   any number of exams (three rows, the rest behind "View all"), sized so the
+   card is as tall as Result Overview needs: neither one stretches. */
 .admin-v2 .v2-upcoming__body {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  grid-template-columns: minmax(264px, 1fr) minmax(0, 1.25fr);
   gap: var(--space-4);
+  flex: 1;
+  min-height: 216px;
   margin-top: var(--space-5);
   align-items: stretch;
 }
@@ -415,9 +483,9 @@
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-1);
   min-width: 0;
-  padding: var(--space-6);
+  padding: var(--space-5);
   border-radius: 20px;
   background: var(--color-primary);
   color: var(--color-white);
@@ -434,6 +502,7 @@
   pointer-events: none;
 }
 .admin-v2 .v2-nextup > * { position: relative; }
+.admin-v2 .v2-nextup__top { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .admin-v2 .v2-nextup__label {
   font-size: var(--fs-body-3);
   letter-spacing: 0.06em;
@@ -479,7 +548,7 @@
   margin: 0;
   padding: 0;
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-1);
   font-size: var(--fs-body-3);
   min-width: 0;
 }
@@ -487,34 +556,34 @@
 .admin-v2 .v2-nextup__meta svg { width: 16px; height: 16px; flex: none; }
 .admin-v2 .v2-nextup__ring-num { font-size: var(--fs-h3); font-weight: var(--fw-semibold); line-height: 1.1; }
 .admin-v2 .v2-nextup__ring-label { font-size: 11px; opacity: 0.85; }
-.admin-v2 .v2-nextup__cta {
-  align-self: flex-start;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  height: 36px;
-  padding: 0 var(--space-4);
-  border: 0;
-  border-radius: var(--radius-full);
-  background: var(--color-white);
-  color: var(--color-black);
-  font-size: var(--fs-body-3);
-  font-weight: var(--fw-medium);
-  cursor: pointer;
-}
-.admin-v2 .v2-nextup__cta svg { width: 16px; height: 16px; transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1); }
-.admin-v2 .v2-nextup__cta:hover svg { transform: translateX(3px); }
-.admin-v2 .v2-nextup__cta:focus-visible { outline: 2px solid var(--color-white); outline-offset: 3px; }
+.admin-v2 .v2-upcoming .v2-dash-empty { min-height: 216px; margin-top: var(--space-5); }
 
 .admin-v2 .v2-later {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-3);
   align-content: start;
   min-width: 0;
 }
+.admin-v2 .v2-upcoming__all {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: 30px;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-primary);
+  font-size: var(--fs-body-3);
+  font-weight: var(--fw-semibold);
+  cursor: pointer;
+}
+.admin-v2 .v2-upcoming__all:hover { background: var(--color-primary-10); }
+.admin-v2 .v2-upcoming__all:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.admin-v2 .v2-upcoming__all svg { width: 14px; height: 14px; }
 .admin-v2 .v2-later__row {
   display: grid;
   grid-template-columns: 48px minmax(0, 1fr) auto auto;
@@ -637,13 +706,16 @@
   gap: var(--space-4);
   margin-top: auto;
   padding-top: var(--space-6);
-  flex-wrap: wrap;
 }
 
+/* The ring gets smaller in a narrow card, so the legend stays beside it. */
 .admin-v2 .v2-gauge {
   position: relative;
-  flex: none;
+  flex: 0 1 196px;
+  min-width: 120px;
+  aspect-ratio: 1;
 }
+.admin-v2 .v2-gauge svg { display: block; width: 100%; height: 100%; }
 
 .admin-v2 .v2-gauge__center {
   position: absolute;
@@ -662,6 +734,7 @@
 }
 
 .admin-v2 .v2-result-legend {
+  flex: none;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -703,38 +776,33 @@
 
 /* Default card padding on the dashboard is a little roomier */
 .admin-v2 .v2-dashboard .v2-card { padding: var(--space-6); }
-/* Dashboard stat cards (narrow: they share the left column three across):
-   a bit more room, and the value on two tidy lines in every card: the big
-   number, then its label (+ change) under it. The look is unchanged. */
+/* Stat cards: the same size and one-line value as the Exams page's cards.
+   Three share the left column, so a narrow card uses a smaller label to keep
+   "127 Candidates +7.2%" on one line. */
 .admin-v2 .v2-dashboard .v2-stat {
-  min-height: 140px;
-  gap: var(--space-4);
-  padding: var(--space-5);
+  container-type: inline-size;
+  padding: var(--space-4) var(--space-4) var(--space-5) var(--space-5);
 }
-.admin-v2 .v2-dashboard .v2-stat__value {
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: var(--space-2);
-  row-gap: var(--space-2);
+@container (max-width: 200px) {
+  .admin-v2 .v2-dashboard .v2-stat__value { gap: var(--space-1); }
+  .admin-v2 .v2-dashboard .v2-stat__unit,
+  .admin-v2 .v2-dashboard .v2-stat__live { margin-left: 0; font-size: var(--fs-body-3); }
 }
-.admin-v2 .v2-dashboard .v2-stat__num {
-  flex-basis: 100%;
-  font-size: var(--fs-h1);
-}
-.admin-v2 .v2-dashboard .v2-stat__unit,
-.admin-v2 .v2-dashboard .v2-stat__live {
-  margin-left: 0;
-  font-size: var(--fs-body-2);
-  color: var(--text-secondary);
-}
-.admin-v2 .v2-dashboard .v2-stat__live { color: var(--color-success); font-weight: var(--fw-medium); }
-.admin-v2 .v2-dashboard .v2-stat__value .v2-change { margin-left: auto; }
 .admin-v2 .v2-dashboard .v2-live { padding: var(--space-6) 0 var(--space-6) var(--space-6); }
 .admin-v2 .v2-dashboard .v2-live .v2-card-head { padding-right: var(--space-6); }
 .admin-v2 .v2-dashboard .v2-insight { padding: var(--space-5); }
 .admin-v2 .v2-dashboard .v2-dash-header { padding: var(--space-5) var(--space-6); }
 
 /* ================= Responsive ================= */
+/* Small laptops: the row drops "8 Hours Left" so the exam's name fits.
+   Narrower still (tablet, phone): the list goes under the green card. */
+@container (min-width: 561px) and (max-width: 640px) {
+  .admin-v2 .v2-later__left { display: none; }
+}
+@container (max-width: 560px) {
+  .admin-v2 .v2-upcoming__body { grid-template-columns: minmax(0, 1fr); }
+}
+
 @media (min-width: 1600px) {
   .admin-v2 .v2-dashboard,
   .admin-v2 .v2-dashboard__row,
@@ -747,21 +815,140 @@
   .admin-v2 .v2-dashboard__row--bottom { grid-template-columns: minmax(0, 1fr); }
 }
 
+/* ---- Phones ----
+   One column in this order: header, stat cards (swipe sideways), live exams,
+   insights, attendance chart, results, upcoming exams. The desktop rows and
+   columns are dissolved so every card can take its own place. */
 @media (max-width: 760px) {
-  .admin-v2 .v2-dashboard .v2-stats,
-  .admin-v2 .v2-dash-insights { grid-template-columns: minmax(0, 1fr); }
-  .admin-v2 .v2-upcoming__filters { justify-content: stretch; }
-  .admin-v2 .v2-search { flex: 1 1 auto; }
-  .admin-v2 .v2-upcoming__toolbar { flex-wrap: wrap; }
+  .admin-v2 .v2-dashboard { gap: var(--space-3); }
+  .admin-v2 .v2-dashboard__row,
+  .admin-v2 .v2-dashboard__col { display: contents; }
+  .admin-v2 .v2-dashboard .v2-dashboard__row > *,
+  .admin-v2 .v2-dashboard .v2-dashboard__col > * { flex: none; }
+  .admin-v2 .v2-dashboard .v2-live { order: 2; }
+  .admin-v2 .v2-dashboard .v2-dash-insights { order: 3; }
+  .admin-v2 .v2-dashboard .v2-attendance { order: 4; }
+  .admin-v2 .v2-dashboard .v2-results { order: 5; }
+  .admin-v2 .v2-dashboard .v2-upcoming { order: 6; }
+
+  .admin-v2 .v2-dashboard .v2-card { padding: var(--space-4); }
+  .admin-v2 .v2-dashboard .v2-card .h2 { font-size: var(--fs-h3); font-weight: var(--fw-semibold); line-height: 1.3; }
+
+  /* Header: the buttons are in the top bar */
   .admin-v2 .v2-dash-header .h1 { font-size: var(--fs-h2); }
+  .admin-v2 .v2-dash-header__actions { display: none; }
+
+  /* Stat cards: one row that scrolls to the edge of the screen */
+  .admin-v2 .v2-dashboard .v2-stats {
+    display: flex;
+    gap: var(--space-3);
+    margin: 0 calc(-1 * var(--space-3));
+    padding: 0 var(--space-3);
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scroll-padding: 0 var(--space-3);
+    scrollbar-width: none;
+  }
+  .admin-v2 .v2-dashboard .v2-stats::-webkit-scrollbar { display: none; }
+  .admin-v2 .v2-dashboard .v2-stat {
+    flex: 1 0 208px;
+    padding: var(--space-4);
+    scroll-snap-align: start;
+  }
+
+  /* Live exams */
+  .admin-v2 .v2-dashboard .v2-live { padding: var(--space-4) 0 var(--space-4) var(--space-4); }
+  .admin-v2 .v2-dashboard .v2-live .v2-card-head { padding-right: var(--space-4); }
+  .admin-v2 .v2-live__viewport { min-height: 236px; touch-action: pan-y; }
+  .admin-v2 .v2-live-card { height: 236px; padding: var(--space-4); }
+  .admin-v2 .v2-live__track > .v2-skeleton { height: 236px !important; }
+  .admin-v2 .v2-live-card__bottom { gap: var(--space-1); }
+  .admin-v2 .v2-live-card__meta { font-size: var(--fs-body-3); }
+
+  /* Insights */
+  .admin-v2 .v2-dash-insights { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+  .admin-v2 .v2-insight { min-height: 0; }
+
+  /* Chart: title, then average + period, then the legend */
+  .admin-v2 .v2-dashboard .v2-attendance {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-3) var(--space-2);
+  }
+  .admin-v2 .v2-attendance .v2-card-head,
+  .admin-v2 .v2-attendance__meta { display: contents; }
+  .admin-v2 .v2-attendance > *,
+  .admin-v2 .v2-attendance .h2,
+  .admin-v2 .v2-attendance .v2-legend { grid-column: 1 / -1; }
+  .admin-v2 .v2-attendance .h2 { grid-row: 1; }
+  .admin-v2 .v2-attendance__avg { grid-area: 2 / 1; font-size: var(--fs-body-2); }
+  .admin-v2 .v2-attendance .v2-select { grid-area: 2 / 2; }
+  .admin-v2 .v2-attendance .v2-legend { grid-row: 3; }
+  .admin-v2 .v2-attendance > .v2-skeleton { height: 240px !important; }
+  .admin-v2 .v2-dashboard .v2-attendance .v2-chart { margin-top: 0; }
+
+  /* Results */
+  .admin-v2 .v2-results__cgpa { flex-wrap: wrap; margin-top: var(--space-4); }
+  .admin-v2 .v2-results__change { margin-left: auto; }
+  .admin-v2 .v2-results__body { justify-content: space-around; }
+
+  /* Upcoming: title + Add Exam, search + range, types, exams, "View all" */
+  .admin-v2 .v2-upcoming {
+    display: grid;
+    grid-template-columns: auto auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--space-2);
+  }
+  .admin-v2 .v2-upcoming__head,
+  .admin-v2 .v2-upcoming__actions { display: contents; }
+  .admin-v2 .v2-upcoming > *:not(.v2-upcoming__head) { grid-column: 1 / -1; }
+  .admin-v2 .v2-upcoming__add { grid-column: 3; justify-self: end; }
+  .admin-v2 .v2-upcoming__all {
+    order: 1;
+    grid-column: 1 / -1;
+    justify-content: center;
+    height: 40px;
+    margin-top: var(--space-2);
+  }
+  .admin-v2 .v2-upcoming__toolbar { margin-top: var(--space-4); }
+  .admin-v2 .v2-upcoming__filters { order: -1; flex: 1 1 100%; }
+  .admin-v2 .v2-search { flex: 1 1 auto; min-width: 0; }
+  .admin-v2 .v2-search input { font-size: var(--fs-body-1); } /* below 16px, iPhones zoom in on tap */
+  .admin-v2 .v2-upcoming__types {
+    gap: 6px;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .admin-v2 .v2-upcoming__types::-webkit-scrollbar { display: none; }
+  .admin-v2 .v2-upcoming__types .v2-btn { flex: none; padding: 0 10px; }
+  .admin-v2 .v2-upcoming__body { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); min-height: 0; margin-top: var(--space-4); }
+  .admin-v2 .v2-later { gap: var(--space-2); }
+  /* The time left goes under the exam's name instead of beside it */
+  .admin-v2 .v2-later__row { grid-template-columns: 48px minmax(0, 1fr) auto; row-gap: 2px; }
+  .admin-v2 .v2-later__date { grid-area: 1 / 1 / 3; }
+  .admin-v2 .v2-later__text { grid-area: 1 / 2; }
+  .admin-v2 .v2-dashboard .v2-later__left { display: block; grid-area: 2 / 2; }
+  .admin-v2 .v2-later__row .v2-icon-btn { grid-area: 1 / 3 / 3; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .admin-v2 .v2-live__track,
   .admin-v2 .v2-live-card,
+  .admin-v2 .v2-live-card__icon,
+  .admin-v2 .v2-live-card .v2-icon-btn,
+  .admin-v2 .v2-live-card circle,
+  .admin-v2 .v2-chart__glide,
   .admin-v2 .v2-chart__tooltip,
-  .admin-v2 .v2-later__row,
-  .admin-v2 .v2-nextup__cta svg { transition: none; }
+  .admin-v2 .v2-chart__bar,
+  .admin-v2 .v2-chart__solid,
+  .admin-v2 .v2-chart__month,
+  .admin-v2 .v2-later__row { transition: none; }
+  .admin-v2 .v2-chart__grow,
+  .admin-v2 .v2-chart__reveal,
+  .admin-v2 .v2-chart__marker,
+  .admin-v2 .v2-chart__tooltip { animation: none; }
 }
 
 /* Real-data states */

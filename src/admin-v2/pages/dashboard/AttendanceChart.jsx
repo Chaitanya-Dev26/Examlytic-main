@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getAttendanceVsPass } from '../../data/dashboard';
 import { niceMax } from '../../data/mappers/dashboard';
 import { useData } from '../../data/useData';
@@ -12,8 +12,15 @@ const PERIODS = [
 ];
 
 const CHART_H = 300;
-const PAD = { top: 12, right: 8, bottom: 34, left: 40 };
-const BAR_W = 11;
+const PAD = { top: 12, right: 8, bottom: 34 };
+const AXIS_W = 40; // the numbers on the left; they stay put when the plot scrolls
+const BAR_W = 14;
+const TIP_W = 148;
+const TIP_H = 112;
+const TIP_GAP = 14; // between the selected bar and its tooltip
+// Phones: a shorter chart whose periods keep a readable width and scroll sideways.
+const PHONE_W = 420;
+const PHONE_H = 240;
 
 /** Smooth curve through points (Catmull-Rom converted to cubic Bézier). */
 function smoothPath(pts) {
@@ -33,6 +40,11 @@ function smoothPath(pts) {
   return d;
 }
 
+/**
+ * Attendance bars with the passed line over them (look based on EvilCharts'
+ * composed chart). The marker, tooltip and month underline are single elements
+ * that glide to the selected period; the bars only cross-fade.
+ */
 function Chart({ months }) {
   const [ref, width] = useElementWidth();
   // Start on the latest period; the y axis scales to the busiest one.
@@ -40,119 +52,164 @@ function Chart({ months }) {
   const yMax = niceMax(Math.max(0, ...months.map((m) => m.attended)));
   const yTicks = [0, 1, 2, 3, 4, 5].map((i) => Math.round((yMax * i) / 5));
 
-  const plotW = Math.max(0, width - PAD.left - PAD.right);
-  const plotH = CHART_H - PAD.top - PAD.bottom;
-  const step = months.length ? plotW / months.length : 0;
-  const x = (i) => PAD.left + step * i + step / 2;
+  const phone = width > 0 && width < PHONE_W;
+  const chartH = phone ? PHONE_H : CHART_H;
+  const minStep = phone ? (months.some((m) => m.label.length > 4) ? 48 : 36) : 0;
+  const viewW = Math.max(0, width - AXIS_W);
+  const svgW = Math.max(viewW, months.length * minStep + PAD.right);
+  const plotH = chartH - PAD.top - PAD.bottom;
+  const step = months.length ? (svgW - PAD.right) / months.length : 0;
+  const x = (i) => step * i + step / 2;
   const y = (v) => PAD.top + plotH * (1 - Math.min(v, yMax) / yMax);
   const points = months.map((m, i) => ({ x: x(i), y: y(m.passed) }));
+  const line = smoothPath(points);
   const current = months[active];
 
-  const tooltipW = 148;
-  const flip = current && x(active) + tooltipW > width;
+  // Start at the latest period, which is the selected one.
+  const scrollRef = useRef(null);
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (el) el.scrollLeft = el.scrollWidth;
+  }, [svgW]);
+
+  // The part of the plot on screen (phones scroll it), so the tooltip stays inside.
+  const [view, setView] = useState(null);
+  const select = (i) => {
+    const el = scrollRef.current;
+    if (el) setView({ left: el.scrollLeft, right: el.scrollLeft + el.clientWidth });
+    setActive(i);
+  };
+  const viewLeft = view ? view.left : svgW - viewW;
+  const viewRight = Math.min(view ? view.right : svgW, svgW);
+
+  let tipX = 0;
+  let tipY = 0;
+  if (current) {
+    const right = x(active) + TIP_GAP;
+    tipX = right + TIP_W <= viewRight ? right : Math.max(viewLeft, x(active) - TIP_GAP - TIP_W);
+    tipY = Math.max(0, Math.min(y(current.attended) - 24, PAD.top + plotH - TIP_H));
+  }
 
   return (
     <div ref={ref} className="v2-chart">
       {width > 0 && (
-        <svg width={width} height={CHART_H} role="img" aria-label="Finished and passed attempts per period">
-          <defs>
-            <linearGradient id="v2-bar-grad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--color-primary)" stopOpacity="0.22" />
-              <stop offset="100%" stopColor="var(--color-primary)" stopOpacity="0.05" />
-            </linearGradient>
-          </defs>
-
+        <svg className="v2-chart__y" width={AXIS_W} height={chartH} aria-hidden="true">
           {yTicks.map((t) => (
-            <g key={t}>
+            <text key={t} x={0} y={y(t) + 4} className="v2-chart__axis">
+              {t}
+            </text>
+          ))}
+        </svg>
+      )}
+      <div ref={scrollRef} className="v2-chart__scroll">
+        {width > 0 && (
+          <svg width={svgW} height={chartH} role="img" aria-label="Finished and passed attempts per period">
+            <defs>
+              <linearGradient id="v2-bar-grad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="var(--color-primary)" stopOpacity="0.34" />
+                <stop offset="100%" stopColor="var(--color-primary)" stopOpacity="0.06" />
+              </linearGradient>
+              {/* Uncovers the line from left to right */}
+              <clipPath id="v2-line-reveal">
+                <rect className="v2-chart__reveal" x={0} y={-12} width={svgW} height={chartH + 24} />
+              </clipPath>
+            </defs>
+
+            {yTicks.map((t) => (
               <line
-                x1={PAD.left}
-                x2={width - PAD.right}
+                key={t}
+                x1={0}
+                x2={svgW - PAD.right}
                 y1={y(t)}
                 y2={y(t)}
                 stroke="var(--color-gray-100)"
                 strokeDasharray="3 4"
               />
-              <text x={0} y={y(t) + 4} className="v2-chart__axis">
-                {t}
-              </text>
+            ))}
+
+            {months.map((m, i) => {
+              const bar = {
+                x: x(i) - BAR_W / 2,
+                y: y(m.attended),
+                width: BAR_W,
+                height: Math.max(0, y(0) - y(m.attended)),
+                rx: BAR_W / 2,
+              };
+              return (
+                <g key={m.label} className={`v2-chart__bar ${i === active ? 'is-active' : ''}`}>
+                  <g className="v2-chart__grow" style={{ animationDelay: `${i * 40}ms` }}>
+                    <rect {...bar} fill="url(#v2-bar-grad)" />
+                    <rect {...bar} className="v2-chart__solid" fill="var(--color-primary)" />
+                  </g>
+                </g>
+              );
+            })}
+
+            <g clipPath="url(#v2-line-reveal)" fill="none" stroke="var(--color-primary)" strokeLinecap="round">
+              <path d={line} strokeWidth="9" strokeOpacity="0.1" />
+              <path d={line} strokeWidth="2.5" />
+              {points.map((p, i) => (
+                <circle key={months[i].label} cx={p.x} cy={p.y} r={3.5} fill="var(--color-white)" strokeWidth="2" />
+              ))}
             </g>
-          ))}
 
-          {months.map((m, i) => (
-            <rect
-              key={m.label}
-              x={x(i) - BAR_W / 2}
-              y={y(m.attended)}
-              width={BAR_W}
-              height={Math.max(0, y(0) - y(m.attended))}
-              rx={BAR_W / 2}
-              fill={i === active ? 'var(--color-primary)' : 'url(#v2-bar-grad)'}
-            />
-          ))}
-
-          <path d={smoothPath(points)} fill="none" stroke="var(--color-primary)" strokeWidth="2" />
-
-          {points.map((p, i) => (
-            <circle
-              key={months[i].label}
-              cx={p.x}
-              cy={p.y}
-              r={i === active ? 5 : 4}
-              fill="var(--color-white)"
-              stroke="var(--color-primary)"
-              strokeWidth={i === active ? 3 : 2}
-            />
-          ))}
-
-          {months.map((m, i) => (
-            <g key={`x-${m.label}`}>
+            {months.map((m, i) => (
               <text
+                key={m.label}
                 x={x(i)}
-                y={CHART_H - 12}
+                y={chartH - 12}
                 textAnchor="middle"
                 className={`v2-chart__month ${i === active ? 'is-active' : ''}`}
               >
                 {m.label}
               </text>
-              {i === active && (
-                <line x1={x(i) - 12} x2={x(i) + 12} y1={CHART_H - 4} y2={CHART_H - 4} stroke="var(--color-primary)" strokeWidth="1.5" />
-              )}
-            </g>
-          ))}
+            ))}
 
-          {/* Hover targets */}
-          {months.map((m, i) => (
-            <rect
-              key={`hit-${m.label}`}
-              x={PAD.left + step * i}
-              y={0}
-              width={step}
-              height={CHART_H}
-              fill="transparent"
-              onMouseEnter={() => setActive(i)}
-              onClick={() => setActive(i)}
-            />
-          ))}
-        </svg>
-      )}
+            {current && (
+              <>
+                <g className="v2-chart__glide" style={{ transform: `translate(${x(active)}px, ${chartH - 4}px)` }}>
+                  <line x1={-12} x2={12} y1={0} y2={0} stroke="var(--color-primary)" strokeWidth="2" strokeLinecap="round" />
+                </g>
+                <g className="v2-chart__glide" style={{ transform: `translate(${x(active)}px, ${points[active].y}px)` }}>
+                  <g className="v2-chart__marker">
+                    <circle r={11} fill="var(--color-primary)" fillOpacity="0.16" />
+                    <circle r={6} fill="var(--color-white)" stroke="var(--color-primary)" strokeWidth="3" />
+                  </g>
+                </g>
+              </>
+            )}
 
-      {current && width > 0 && (
-        <div
-          className="v2-chart__tooltip"
-          style={{
-            left: flip ? x(active) - tooltipW : x(active),
-            top: Math.max(0, y(current.attended) - 72),
-            width: tooltipW,
-          }}
-        >
-          <div>
-            <span>Attend:</span> <strong>{current.attended}</strong>
+            {/* Hover / tap targets */}
+            {months.map((m, i) => (
+              <rect
+                key={`hit-${m.label}`}
+                x={step * i}
+                y={0}
+                width={step}
+                height={chartH}
+                fill="transparent"
+                onMouseEnter={() => select(i)}
+                onClick={() => select(i)}
+              />
+            ))}
+          </svg>
+        )}
+
+        {current && width > 0 && (
+          <div className="v2-chart__tooltip" style={{ width: TIP_W, transform: `translate(${tipX}px, ${tipY}px)` }}>
+            <p className="v2-chart__tip-title">{current.label}</p>
+            <p>
+              <span>Attended</span> <strong>{current.attended}</strong>
+            </p>
+            <p>
+              <span>Passed</span> <strong>{current.passed}</strong>
+            </p>
+            <p>
+              <span>Pass rate</span> <strong>{current.passRate == null ? '—' : `${current.passRate}%`}</strong>
+            </p>
           </div>
-          <div>
-            <span>Passed:</span> <strong>{current.passed}</strong>
-          </div>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }

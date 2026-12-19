@@ -6,6 +6,7 @@ import {
   dashboardStats,
   isLiveExam,
   liveExamCards,
+  liveExamSlots,
   niceMax,
   questionInsights,
   resultOverview,
@@ -53,6 +54,26 @@ describe('live exams', () => {
   });
 });
 
+describe('live exam slots', () => {
+  const live = (id, left) => exam({ id, start_at: iso(-5 * MIN), end_at: iso(left * MIN) });
+  const later = exam({ id: 'later', start_at: iso(2 * 60 * MIN), end_at: iso(3 * 60 * MIN) });
+  const ids = (list) => liveExamSlots(list, NOW).map((s) => [s.kind, s.id]);
+
+  it('two or more live: only the live ones', () => {
+    assert.deepEqual(ids([live('a', 50), live('b', 20), later]), [['live', 'b'], ['live', 'a']]);
+  });
+
+  it('fewer than two live: the next scheduled exam fills the second card', () => {
+    assert.deepEqual(ids([live('a', 50), later]), [['live', 'a'], ['next', 'later']]);
+    assert.deepEqual(ids([later]), [['none-live', 'none-live'], ['next', 'later']]);
+  });
+
+  it('still two cards when nothing is live or scheduled', () => {
+    assert.deepEqual(ids([]), [['none-live', 'none-live'], ['none-next', 'none-next']]);
+    assert.deepEqual(ids([live('a', 50)]), [['live', 'a'], ['none-next', 'none-next']]);
+  });
+});
+
 const row = (over) =>
   mapResultRow({ attempt_id: Math.random().toString(36), exam_id: 'e1', student_id: 's1', score: 70, pass_percentage: 50, grading_status: 'auto', started_at: iso(-DAY), submitted_at: iso(-DAY + 30 * MIN), ...over });
 
@@ -70,7 +91,8 @@ describe('stats + attendance', () => {
   it('attended vs passed per month, last 12 months', () => {
     const a = attendanceVsPass([row({ score: 90 }), row({ score: 30 }), row({ score: 60, submitted_at: iso(-400 * DAY) })], 'monthly', NOW);
     assert.equal(a.months.length, 12);
-    assert.deepEqual(a.months[11], { label: 'Nov', attended: 2, passed: 1 });
+    assert.deepEqual(a.months[11], { label: 'Nov', attended: 2, passed: 1, passRate: 50 });
+    assert.equal(a.months[0].passRate, null); // nothing that month
     assert.equal(a.avgPassingRate, 50);
     assert.equal(a.months.reduce((n, m) => n + m.attended, 0), 2); // the 400-day-old one is outside
   });

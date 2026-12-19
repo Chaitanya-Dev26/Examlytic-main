@@ -635,3 +635,37 @@
 .admin-v2 .v2-conn-badge--offline { color: var(--color-danger); }
 .admin-v2 .v2-conn-badge--offline .v2-conn-badge__dot { background: var(--color-danger); }
 .admin-v2 .v2-alert__repeats { margin-left: var(--space-1); font-size: 11px; font-weight: var(--fw-semibold); color: var(--text-secondary); }
+
+/* ================= Phone layout ================= */
+@media (max-width: 760px) {
+  .admin-v2 .v2-live-page__grid { gap: var(--space-3); }
+
+  /* Header: search, the exam, then the connection beside Pause alerts */
+  .admin-v2 .v2-live-page .v2-page-header .v2-select { flex: 1 1 100%; }
+  .admin-v2 .v2-live-page .v2-page-header .v2-select > span { flex: 1; }
+  .admin-v2 .v2-live-page .v2-conn-badge,
+  .admin-v2 .v2-live-page .v2-page-header .v2-btn { order: 1; }
+
+  /* Student wall: tabs, then the sort. The grid size does nothing at this width. */
+  .admin-v2 .v2-wall__controls { width: 100%; }
+  .admin-v2 .v2-wall__controls .v2-select { flex: 1; }
+  .admin-v2 .v2-wall__controls .v2-select > span { flex: 1; }
+  .admin-v2 .v2-wall__controls .v2-tabs { display: none; }
+  .admin-v2 .v2-wall__grid { gap: var(--space-3); margin-top: var(--space-4); }
+  .admin-v2 .v2-wall__empty { padding: var(--space-8) 0; }
+
+  /* Side panel (also the question editor): facts as label / value lines */
+  .admin-v2 .v2-focus__head,
+  .admin-v2 .v2-focus__foot { padding: var(--space-3) var(--space-4); }
+  .admin-v2 .v2-focus__body { padding: var(--space-4); }
+  .admin-v2 .v2-focus__foot .v2-btn { flex: 1; height: 40px; }
+  .admin-v2 .v2-focus__facts { gap: var(--space-2); margin-top: var(--space-4); }
+  .admin-v2 .v2-focus__facts div { padding: var(--space-3) var(--space-4); }
+  .admin-v2 .v2-focus__facts dd { font-size: var(--fs-body-2); }
+  .admin-v2 .v2-focus__actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: var(--space-4); }
+  .admin-v2 .v2-focus__actions .v2-btn { height: 40px; }
+}
+@media (max-width: 560px) {
+  .admin-v2 .v2-focus__facts div { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+  .admin-v2 .v2-focus__facts dd { margin: 0; }
+}

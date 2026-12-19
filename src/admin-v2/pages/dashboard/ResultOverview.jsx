@@ -43,8 +43,8 @@ function TickGauge({ top, average, total }) {
   });
 
   return (
-    <div className="v2-gauge" style={{ width: SIZE, height: SIZE }}>
-      <svg width={SIZE} height={SIZE} aria-hidden="true">
+    <div className="v2-gauge">
+      <svg viewBox={`0 0 ${SIZE} ${SIZE}`} aria-hidden="true">
         {ticks}
       </svg>
       <div className="v2-gauge__center">

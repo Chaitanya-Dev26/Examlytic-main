@@ -8,7 +8,7 @@ import NotificationBell from '../../components/notifications/NotificationBell';
 export default function ExamsHeader({ search, onSearch }) {
   const navigate = useNavigate();
   return (
-    <PageHeader title="Manage Exams" showDate search={search} onSearch={onSearch}>
+    <PageHeader title="Manage Exams" search={search} onSearch={onSearch}>
       <NotificationBell />
       <Button onClick={() => navigate(`${ADMIN_V2_BASE}/exams/new`)}>
         <LuPlus aria-hidden="true" /> Add New Exam

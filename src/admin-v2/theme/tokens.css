@@ -79,6 +79,7 @@
   /* ---- Grid system (1440px design width) ---- */
   --layout-max: 1440px;
   --sidebar-w: 252px;
+  --header-h: 111px; /* every page's header card, above phone width */
   --grid-cols: 12;
   --grid-col-w: 75px;
   --gutter: 24px;
@@ -105,4 +106,9 @@
 .admin-v2 select,
 .admin-v2 textarea {
   font-family: inherit;
+}
+
+/* Phones: headers are as tall as their content */
+@media (max-width: 760px) {
+  .admin-v2 { --header-h: 0px; }
 }

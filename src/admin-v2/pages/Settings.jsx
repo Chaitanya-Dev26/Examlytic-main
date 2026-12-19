@@ -4,6 +4,7 @@ import { LuBell, LuBuilding2, LuClipboardList, LuImagePlus, LuUsers } from 'reac
 import './settings/Settings.css';
 import { Button, Card, ErrorState, Skeleton } from '../components/ui';
 import Toggle from '../components/Toggle';
+import PageHeader from '../components/PageHeader';
 import NotificationBell from '../components/notifications/NotificationBell';
 import { useToast } from '../components/toast/toastContext';
 import { useData } from '../data/useData';
@@ -104,15 +105,9 @@ function SettingsForm({ initial }) {
 
   return (
     <div className="v2-settings-page">
-      <Card className="v2-page-header">
-        <div>
-          <h1 className="h1">Settings</h1>
-          <p className="v2-dateline">Manage your workspace, exam defaults, alerts and team.</p>
-        </div>
-        <div className="v2-page-header__actions">
-          <NotificationBell />
-        </div>
-      </Card>
+      <PageHeader title="Settings" subtitle="Manage your workspace, exam defaults, alerts and team.">
+        <NotificationBell />
+      </PageHeader>
 
       <div className="v2-settings-page__grid">
         <Card className="v2-settings-nav">

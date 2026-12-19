@@ -32,13 +32,13 @@ export default function ResultStats() {
         ) : (
           <>
             <span className="v2-stat__num">{averageScore.pct}%</span>
-            <span className="v2-stat__unit v2-stat__unit--sm">Marks</span>
+            <span className="v2-stat__unit v2-stat__unit--extra">Marks</span>
             <Change value={averageScore.changePct} />
           </>
         )}
       </StatCard>
 
-      <StatCard label="Highest Score Achieved" icon={LuWallet} tone="success">
+      <StatCard label="Highest Score" icon={LuWallet} tone="success">
         {highestScore.pct === null ? (
           NONE
         ) : (
@@ -46,18 +46,18 @@ export default function ResultStats() {
             <span className="v2-stat__num" title={`${highestScore.name} · ${highestScore.exam}`}>
               {highestScore.pct}%
             </span>
-            <span className="v2-stat__unit v2-stat__unit--sm">Marks</span>
+            <span className="v2-stat__unit v2-stat__unit--extra">Marks</span>
             <Change value={highestScore.changePct} />
           </>
         )}
       </StatCard>
 
-      <StatCard label="Total Exams Analyzed" icon={LuUserPlus} tone="warning">
+      <StatCard label="Exams Analyzed" icon={LuUserPlus} tone="warning">
         <span className="v2-stat__num">{examsAnalyzed.value}</span>
         <Change value={examsAnalyzed.changePct} />
       </StatCard>
 
-      <StatCard label="Average Time per Exam" icon={LuClock} tone="primary">
+      <StatCard label="Average Time" icon={LuClock} tone="primary">
         {averageTime.hours === null ? (
           NONE
         ) : (
@@ -80,11 +80,10 @@ export default function ResultStats() {
           NONE
         ) : (
           <>
-            <span className="v2-stat__num">
+            <span className="v2-stat__num" title="Average score">
               {topPerformer.score}/{topPerformer.outOf}
             </span>
-            <span className="v2-stat__unit">Avg</span>
-            <Link to={`${ADMIN_V2_BASE}/students/${topPerformer.id}`} className="v2-stat__name v2-stat__name--link" title="Open profile">
+            <Link to={`${ADMIN_V2_BASE}/students/${topPerformer.id}`} className="v2-stat__name v2-stat__name--link" title={`Open ${topPerformer.name}'s profile`}>
               {topPerformer.name}
             </Link>
           </>

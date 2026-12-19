@@ -79,21 +79,26 @@ export function dashboardStats(exams, studentStats, rows, now = Date.now()) {
 
 /**
  * Finished vs passed attempts for the last 12 months / weeks / years, and the
- * pass rate over the whole window (exams with a pass mark).
+ * pass rate (exams with a pass mark; null when none) per period and overall.
  */
 export function attendanceVsPass(rows, period = 'monthly', now = Date.now(), count = 12) {
   const periods = lastPeriods(period, now, count);
   const index = new Map(periods.map((p, i) => [p.start, i]));
-  const buckets = periods.map((p) => ({ label: p.label, attended: 0, passed: 0 }));
-  const inWindow = [];
+  const buckets = periods.map(() => []);
   for (const r of rows) {
     const i = index.get(bucketStart(takenAt(r), period));
     if (i === undefined) continue;
-    inWindow.push(r);
-    buckets[i].attended += 1;
-    if (r.result === 'passed') buckets[i].passed += 1;
+    buckets[i].push(r);
   }
-  return { avgPassingRate: passRate(inWindow), months: buckets };
+  return {
+    avgPassingRate: passRate(buckets.flat()),
+    months: buckets.map((list, i) => ({
+      label: periods[i].label,
+      attended: list.length,
+      passed: list.filter((r) => r.result === 'passed').length,
+      passRate: passRate(list),
+    })),
+  };
 }
 
 /** A round axis maximum just above `value` (5, 10, 20, 25, 50, 100, …). */
@@ -140,6 +145,23 @@ export function upcomingExams(exams, range = 'today', now = Date.now()) {
       duration: e.duration_minutes,
       timeLeft: timeUntil(ms(e.start_at), now),
     }));
+}
+
+/**
+ * The "Live Exams Monitoring" row. It always has at least two cards: every
+ * live exam, then (when fewer than two are live) the next scheduled exam of
+ * the coming 30 days. `none-live` / `none-next` stand in for a missing one.
+ */
+export function liveExamSlots(exams, now = Date.now()) {
+  const live = liveExamCards(exams, now).map((e) => ({ ...e, kind: 'live' }));
+  if (live.length >= 2) return live;
+  const [next] = upcomingExams(exams, 'month', now);
+  return [
+    live[0] || { id: 'none-live', kind: 'none-live' },
+    next
+      ? { id: next.id, kind: 'next', title: next.exam, subject: next.subject, start_at: next.start_at, duration: next.duration, timeLeft: next.timeLeft }
+      : { id: 'none-next', kind: 'none-next' },
+  ];
 }
 
 /* ---------- Insights ---------- */

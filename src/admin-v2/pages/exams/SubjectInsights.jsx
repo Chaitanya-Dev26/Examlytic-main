@@ -2,65 +2,97 @@ import { getQuestionPattern, getSubjectInterest } from '../../data/exams';
 import { useData } from '../../data/useData';
 import { Card, ErrorState, Skeleton } from '../../components/ui';
 
-// Segment colors in palette order: primary, warning, gray-400, gray-100.
-const SEGMENT_COLORS = ['var(--color-primary)', 'var(--color-warning)', 'var(--color-gray-400)', 'var(--color-gray-100)'];
+// Slice fills in order: solid, striped, dotted, solid (as in ReUI's c-chart-21, MIT).
+const SLICE_FILLS = ['var(--color-primary)', 'url(#v2-slice-stripes)', 'url(#v2-slice-dots)', 'var(--color-gray-400)'];
 const PATTERN_COLORS = ['var(--color-primary)', 'var(--color-warning)', 'var(--color-gray-100)'];
 
-// Arc geometry (SVG coords, degrees measured counter-clockwise from +x).
-const VB_W = 260;
-const VB_H = 170;
-const CX = 130;
-const CY = 140;
-const R_OUT = 118;
-const R_IN = 78;
-const START = 195;
-const END = -15;
-const GAP_DEG = 5;
+// Half pie around (0, 0); angles in degrees, counter-clockwise from +x (180 = left end).
+const R_OUT = 120;
+const R_IN = 70;
+const CORNER = 5;
+const GAP_DEG = 4;
 
-const pt = (r, deg) => {
-  const a = (deg * Math.PI) / 180;
-  return [CX + r * Math.cos(a), CY - r * Math.sin(a)];
-};
+const rad = (deg) => (deg * Math.PI) / 180;
+const pt = (r, a) => `${r * Math.cos(a)},${-r * Math.sin(a)}`;
 
-function sectorPath(fromDeg, toDeg) {
-  const large = Math.abs(fromDeg - toDeg) > 180 ? 1 : 0;
-  const [x1, y1] = pt(R_OUT, fromDeg);
-  const [x2, y2] = pt(R_OUT, toDeg);
-  const [x3, y3] = pt(R_IN, toDeg);
-  const [x4, y4] = pt(R_IN, fromDeg);
-  return `M${x1},${y1} A${R_OUT},${R_OUT} 0 ${large} 1 ${x2},${y2} L${x3},${y3} A${R_IN},${R_IN} 0 ${large} 0 ${x4},${y4} Z`;
+/** Ring slice from one angle to a smaller one, with rounded corners. */
+function slicePath(fromDeg, toDeg) {
+  const a = rad(fromDeg);
+  const b = rad(toDeg);
+  const s = Math.sin((a - b) / 2);
+  const c = s < 1 ? Math.min(CORNER, (R_IN * s) / (1 - s)) : CORNER; // thin slices get smaller corners
+  const dOut = Math.asin(c / (R_OUT - c));
+  const dIn = Math.asin(c / (R_IN + c));
+  const edgeOut = Math.sqrt((R_OUT - c) ** 2 - c ** 2);
+  const edgeIn = Math.sqrt((R_IN + c) ** 2 - c ** 2);
+  const corner = `A${c},${c} 0 0 1`;
+  return [
+    `M${pt(edgeIn, a)} L${pt(edgeOut, a)}`,
+    `${corner} ${pt(R_OUT, a - dOut)}`,
+    `A${R_OUT},${R_OUT} 0 0 1 ${pt(R_OUT, b + dOut)}`,
+    `${corner} ${pt(edgeOut, b)}`,
+    `L${pt(edgeIn, b)}`,
+    `${corner} ${pt(R_IN, b + dIn)}`,
+    `A${R_IN},${R_IN} 0 0 0 ${pt(R_IN, a - dIn)}`,
+    `${corner} ${pt(edgeIn, a)} Z`,
+  ].join(' ');
 }
 
 function InterestGauge({ subjects, total }) {
-  const span = START - END - GAP_DEG * (subjects.length - 1);
-  let cursor = START;
-  const segments = subjects.map((s, i) => {
-    const sweep = (s.pct / 100) * span;
+  const shown = subjects.map((s, i) => ({ ...s, fill: SLICE_FILLS[i] })).filter((s) => s.pct > 0);
+  const sum = shown.reduce((n, s) => n + s.pct, 0);
+  const span = 180 - GAP_DEG * (shown.length - 1);
+  let cursor = 180;
+  const slices = shown.map((s) => {
     const from = cursor;
-    const to = cursor - sweep;
+    const to = from - (s.pct / sum) * span;
     cursor = to - GAP_DEG;
-    return (
-      <path
-        key={s.label}
-        d={sectorPath(from, to)}
-        fill={SEGMENT_COLORS[i]}
-        stroke={SEGMENT_COLORS[i]}
-        strokeWidth="8"
-        strokeLinejoin="round"
-      />
-    );
+    return { ...s, d: slicePath(from, to) };
   });
 
   return (
     <div className="v2-interest__gauge">
-      <svg viewBox={`-6 -6 ${VB_W + 12} ${VB_H + 12}`} role="img" aria-label="Most interested subjects">
-        {segments}
+      <svg
+        viewBox="-122 -122 244 126"
+        role="img"
+        aria-label={`Most interested subjects: ${subjects.map((s) => `${s.label} ${s.pct}%`).join(', ')}`}
+      >
+        <defs>
+          <pattern id="v2-slice-stripes" patternUnits="userSpaceOnUse" width="6" height="6">
+            <rect width="6" height="6" fill="var(--color-warning)" opacity="0.3" />
+            <path d="M0,6 L6,0 M-2,2 L2,-2 M4,8 L8,4" stroke="var(--color-warning)" strokeWidth="1.8" />
+          </pattern>
+          <pattern id="v2-slice-dots" patternUnits="userSpaceOnUse" width="5" height="5">
+            <rect width="5" height="5" fill="var(--color-primary)" opacity="0.2" />
+            <circle cx="2.5" cy="2.5" r="1.2" fill="var(--color-primary)" opacity="0.7" />
+          </pattern>
+          {/* Turns from left to right and uncovers the slices */}
+          <clipPath id="v2-slice-reveal">
+            <rect className="v2-interest__reveal" x="-122" y="-122" width="244" height="123" />
+          </clipPath>
+        </defs>
+        <g clipPath="url(#v2-slice-reveal)">
+          {slices.map((s) => (
+            <path key={s.label} d={s.d} fill={s.fill}>
+              <title>{`${s.label}: ${s.pct}%`}</title>
+            </path>
+          ))}
+        </g>
       </svg>
       <div className="v2-interest__center">
         <span className="v2-interest__center-label">Total Enroll</span>
         <span className="v2-interest__center-num">{total}</span>
       </div>
     </div>
+  );
+}
+
+/** Legend square with the slice's own fill, pattern included. */
+function SliceSwatch({ fill }) {
+  return (
+    <svg className="v2-interest__swatch" viewBox="0 0 12 12" aria-hidden="true">
+      <rect width="12" height="12" rx="3" fill={fill} />
+    </svg>
   );
 }
 
@@ -111,7 +143,7 @@ export function SubjectInterestCard() {
           <ul className="v2-interest__legend">
             {interest.data.subjects.map((s, i) => (
               <li key={s.label} title={`${s.label}: ${s.pct}%`}>
-                <span className="v2-swatch" style={{ background: SEGMENT_COLORS[i] }} />
+                <SliceSwatch fill={SLICE_FILLS[i]} />
                 <span className="v2-interest__legend-label">{s.label}</span>
                 <span className="v2-interest__legend-value">{s.pct}%</span>
               </li>

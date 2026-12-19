@@ -1,0 +1,58 @@
+/* Radar adapted from Bklit UI (MIT, see LICENSE-bklit-ui.txt), in the admin's
+   palette and without its Tailwind / Motion dependencies. */
+
+/* Charts that play once they scroll into view: held at their first frame until then */
+.admin-v2 .v2-play:not(.is-in) * { animation-play-state: paused !important; }
+
+@keyframes v2-grow-in { from { opacity: 0; transform: scale(0); } }
+
+/* ---- Radar chart ---- */
+.admin-v2 .v2-rad { display: block; overflow: visible; }
+.admin-v2 .v2-rad__grid {
+  fill: none;
+  stroke: var(--color-gray-100);
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  animation: v2-grow-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+/* The shape and its points leave the centre together (same time and curve) */
+.admin-v2 .v2-rad__area {
+  fill: var(--color-primary);
+  fill-opacity: 0.55;
+  stroke: var(--color-primary);
+  stroke-width: 2px;
+  stroke-linejoin: round;
+  transition: fill-opacity 0.2s ease;
+  animation: v2-rad-scale 0.8s 0.1s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.admin-v2 .v2-rad.has-active .v2-rad__area { fill-opacity: 0.7; }
+.admin-v2 .v2-rad__point { animation: v2-rad-move 0.8s 0.1s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.admin-v2 .v2-rad__point circle {
+  fill: var(--color-primary);
+  stroke: var(--color-white);
+  stroke-width: 2px;
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.admin-v2 .v2-rad__point circle.is-active { transform: scale(1.6); }
+@keyframes v2-rad-scale { from { transform: scale(0); } }
+@keyframes v2-rad-move { from { transform: translate(0, 0); } }
+
+.admin-v2 .v2-rad__label {
+  font-size: var(--fs-body-3);
+  font-weight: var(--fw-regular);
+  fill: var(--text-secondary);
+  transition: fill 0.15s ease;
+  animation: v2-rad-fade 0.3s ease both;
+}
+.admin-v2 .v2-rad__value { font-weight: var(--fw-medium); fill: var(--color-black); }
+.admin-v2 .v2-rad__label.is-active,
+.admin-v2 .v2-rad__label.is-active .v2-rad__value { fill: var(--color-primary); }
+@keyframes v2-rad-fade { from { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-v2 .v2-rad__grid,
+  .admin-v2 .v2-rad__area,
+  .admin-v2 .v2-rad__point,
+  .admin-v2 .v2-rad__label { animation: none; }
+  .admin-v2 .v2-rad__point circle { transition: none; }
+}

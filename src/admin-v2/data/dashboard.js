@@ -11,6 +11,7 @@
  *  - reviews    listReviewCases     (admin_review_cases_v2, v1 on an older database)
  *  - access     getExamAccess       (assigned exams' candidates)
  */
+import { demoCandidates, withDemoAttendance, withDemoExams } from './demoExams';
 import { listExams } from './exams';
 import { getStudentStats, listStudents } from './students';
 import { listQuestionStats, listResultRows } from './results';
@@ -33,14 +34,14 @@ const allRows = () => fetchCached(listResultRows, null);
 export const getDashboardStats = defineQuery(
   async function getDashboardStats() {
     const [exams, studentStats, rows] = await Promise.all([fetchCached(listExams), fetchCached(getStudentStats), allRows()]);
-    return dashboardStats(exams, studentStats, rows);
+    return dashboardStats(withDemoExams(exams), studentStats, rows);
   },
   { tags: TAGS },
 );
 
 export const getAttendanceVsPass = defineQuery(
   async function getAttendanceVsPass(period = 'monthly') {
-    return attendanceVsPass(await allRows(), period);
+    return withDemoAttendance(attendanceVsPass(await allRows(), period));
   },
   { tags: TAGS },
 );
@@ -57,10 +58,15 @@ export const getInsights = defineQuery(
 export const getUpcomingExams = defineQuery(
   async function getUpcomingExams(range = 'today') {
     const [exams, students] = await Promise.all([fetchCached(listExams), fetchCached(listStudents)]);
-    const list = upcomingExams(exams, range);
+    const list = upcomingExams(withDemoExams(exams), range);
     const candidates = new Map();
     await Promise.all(
       list.map(async (row) => {
+        const mock = demoCandidates(row.id);
+        if (mock !== null) {
+          candidates.set(row.id, mock);
+          return;
+        }
         const access = await fetchCached(getExamAccess, row.id);
         candidates.set(row.id, access?.mode === 'assigned' ? accessPreview(access, students).count : students.length);
       }),

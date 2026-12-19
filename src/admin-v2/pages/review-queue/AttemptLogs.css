@@ -150,3 +150,8 @@
   .admin-v2 .v2-logs__row,
   .admin-v2 .v2-logs__chevron { transition: none; }
 }
+
+@media (max-width: 760px) {
+  .admin-v2 .v2-logs__head { padding: var(--space-4); }
+  .admin-v2 .v2-logs__body { padding: var(--space-4) var(--space-4) var(--space-8); }
+}

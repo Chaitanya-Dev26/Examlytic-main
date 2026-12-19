@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   LuArrowUpRight,
   LuAtom,
   LuBookOpen,
   LuCalculator,
+  LuCalendar,
+  LuCalendarPlus,
   LuChevronLeft,
   LuChevronRight,
   LuClock,
@@ -15,16 +17,19 @@ import {
   LuUserRound,
 } from 'react-icons/lu';
 import { listExams } from '../../data/exams';
-import { liveExamCards } from '../../data/mappers/dashboard';
+import { liveExamSlots } from '../../data/mappers/dashboard';
+import { withDemoExams } from '../../data/demoExams';
 import { useData } from '../../data/useData';
 import { useNow } from '../../components/useNow';
 import { Card, ErrorState, IconButton, ProgressRing, Skeleton } from '../../components/ui';
 import { useElementWidth } from '../../components/useElementWidth';
 import { ADMIN_V2_BASE } from '../../layout/navItems';
+import { formatWhen } from '../../utils/examStatus';
 
-const MIN_CARD_W = 292;
+const CARD_W = 304; // one card in front, the next one showing beside it
 const MAX_CARD_W = 420;
-const GAP = 16;
+const GAP = 8; // the cards behind are scaled down, which adds to the gap you see
+const EDGE = 24; // space after the last card
 const REFRESH_MS = 60_000; // students in the exam
 
 const SUBJECT_ICONS = [
@@ -44,9 +49,49 @@ function clock(iso) {
   return `${((h + 11) % 12) + 1}.${String(d.getMinutes()).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
 }
 
-function LiveExamCard({ exam, active, onSelect, onOpen, width }) {
-  const Icon = iconFor(exam.subject);
-  const windowed = exam.minutesLeft !== null;
+/** What each kind of card shows (see liveExamSlots). */
+function cardContent(slot) {
+  if (slot.kind === 'live') {
+    const windowed = slot.minutesLeft !== null;
+    return {
+      icon: iconFor(slot.subject),
+      title: slot.title,
+      dot: 'live',
+      status: 'Live Now',
+      action: `Open ${slot.title} in the Live Monitor`,
+      meta: [
+        { icon: LuClock, text: windowed ? `${clock(slot.start_at)} - ${clock(slot.end_at)}` : 'Open anytime' },
+        { icon: LuUserRound, text: `${slot.students} ${slot.students === 1 ? 'Student' : 'Students'}` },
+      ],
+      ring: windowed
+        ? { value: slot.minutesLeft / slot.totalMinutes, num: slot.minutesLeft, unit: 'min', label: 'Left' }
+        : { value: 1, label: 'Open' },
+    };
+  }
+  if (slot.kind === 'next') {
+    const { value, unit } = slot.timeLeft;
+    return {
+      icon: iconFor(slot.subject.toLowerCase()),
+      title: slot.title,
+      dot: 'next',
+      status: 'Up next',
+      action: `Edit ${slot.title}`,
+      meta: [
+        { icon: LuCalendar, text: formatWhen(slot.start_at) },
+        { icon: LuClock, text: `${slot.duration} Min` },
+      ],
+      ring: { value: 0, num: value, label: `${value === 1 ? unit.slice(0, -1) : unit} left` },
+    };
+  }
+  if (slot.kind === 'none-live') {
+    return { icon: LuTv, title: 'No exam is live', dot: 'off', status: 'Live exams show up here', action: 'Open the Live Monitor' };
+  }
+  return { icon: LuCalendarPlus, title: 'Nothing scheduled', dot: 'off', status: 'No exams in the next 30 days', action: 'Add an exam' };
+}
+
+function LiveExamCard({ slot, active, onSelect, onOpen, width }) {
+  const c = cardContent(slot);
+  const Icon = c.icon;
   return (
     <article className={`v2-live-card ${active ? 'is-active' : ''}`} style={{ width }} onClick={onSelect}>
       <div className="v2-live-card__top">
@@ -54,7 +99,7 @@ function LiveExamCard({ exam, active, onSelect, onOpen, width }) {
           <Icon aria-hidden="true" />
         </span>
         <IconButton
-          label={`Open ${exam.title} in the Live Monitor`}
+          label={c.action}
           variant={active ? 'white' : undefined}
           onClick={(e) => {
             e.stopPropagation();
@@ -65,87 +110,109 @@ function LiveExamCard({ exam, active, onSelect, onOpen, width }) {
         </IconButton>
       </div>
 
-      <h3 className="v2-live-card__title">{exam.title}</h3>
+      <h3 className="v2-live-card__title" title={c.title}>
+        {c.title}
+      </h3>
       <p className="v2-live-card__status">
-        <span className="v2-dot" /> Live Now
+        <span className={`v2-dot v2-live-card__dot--${c.dot}`} /> {c.status}
       </p>
 
-      <div className="v2-live-card__bottom">
-        <ul className="v2-live-card__meta">
-          <li>
-            <LuClock aria-hidden="true" /> {windowed ? `${clock(exam.start_at)} - ${clock(exam.end_at)}` : 'Open anytime'}
-          </li>
-          <li>
-            <LuUserRound aria-hidden="true" /> {exam.students} {exam.students === 1 ? 'Student' : 'Students'} in exam
-          </li>
-        </ul>
-        <ProgressRing
-          size={width >= 330 ? 104 : 96}
-          stroke={7}
-          value={windowed ? exam.minutesLeft / exam.totalMinutes : 1}
-          trackColor={active ? 'var(--color-white)' : 'var(--color-primary)'}
-          color="var(--color-success)"
-        >
-          {windowed ? (
-            <>
+      {c.ring && (
+        <div className="v2-live-card__bottom">
+          <ul className="v2-live-card__meta">
+            {c.meta.map((row) => {
+              const RowIcon = row.icon;
+              return (
+                <li key={row.text}>
+                  <RowIcon aria-hidden="true" /> <span>{row.text}</span>
+                </li>
+              );
+            })}
+          </ul>
+          <ProgressRing
+            size={width < 300 ? 76 : 88}
+            stroke={width < 300 ? 6 : 7}
+            value={c.ring.value}
+            trackColor={active ? 'var(--color-white)' : 'var(--color-primary)'}
+            color={c.ring.value > 0 ? 'var(--color-success)' : 'transparent'}
+          >
+            {c.ring.num !== undefined && (
               <span className="v2-live-card__ring-num">
-                {exam.minutesLeft} <small>min</small>
+                {c.ring.num} {c.ring.unit && <small>{c.ring.unit}</small>}
               </span>
-              <span className="v2-live-card__ring-label">Left</span>
-            </>
-          ) : (
-            <span className="v2-live-card__ring-label">Open</span>
-          )}
-        </ProgressRing>
-      </div>
+            )}
+            <span className="v2-live-card__ring-label">{c.ring.label}</span>
+          </ProgressRing>
+        </div>
+      )}
     </article>
   );
 }
 
-/** Exams live right now: scheduled windows covering now, or anytime exams with students in them. */
+/**
+ * Exams live right now (scheduled windows covering now, or anytime exams with
+ * students in them): the picked one in front, the next one beside it. Always at
+ * least two cards, see liveExamSlots.
+ */
 export default function LiveExams() {
   const navigate = useNavigate();
   const { data, loading, error, refetch } = useData(listExams);
   const now = useNow(30_000);
-  const cards = useMemo(() => liveExamCards(data || [], now), [data, now]);
+  const cards = useMemo(() => liveExamSlots(withDemoExams(data || []), now), [data, now]);
   const [picked, setIndex] = useState(0);
   const count = cards.length;
   const index = Math.min(picked, Math.max(0, count - 1));
   const [viewportRef, viewportW] = useElementWidth();
-  // As many whole cards as fit share the row (none cut off at the edge).
-  const visible = Math.max(1, Math.floor((viewportW + GAP) / (MIN_CARD_W + GAP)));
-  const cardW = viewportW > 0 ? Math.min(MAX_CARD_W, (viewportW - GAP * (visible - 1)) / visible) : MIN_CARD_W;
-  // Slide a page at a time so the picked card is always in view.
-  const start = Math.max(0, Math.min(Math.floor(index / visible) * visible, count - visible));
+  // Two or more whole cards when the row has room for them; otherwise one card
+  // and the start of the next, cut off at the edge.
+  const room = viewportW - EDGE;
+  const whole = Math.min(count, Math.floor((room + GAP) / (CARD_W + GAP)));
+  const cardW = whole >= 2 ? Math.min(MAX_CARD_W, (room - GAP * (whole - 1)) / whole) : Math.min(CARD_W, (viewportW || Infinity) * 0.85);
+  // The picked card moves to the front; the row stops at the last card.
+  const maxShift = Math.max(0, count * (cardW + GAP) - GAP + EDGE - viewportW);
+  const shift = viewportW > 0 ? Math.min(index * (cardW + GAP), maxShift) : 0;
 
   useEffect(() => {
     const t = setInterval(() => refetch(), REFRESH_MS);
     return () => clearInterval(t);
   }, [refetch]);
 
-  const openMonitor = (id) => navigate(`${ADMIN_V2_BASE}/live-monitor?exam=${id}`);
+  // Touch: swipe sideways to the next / previous card.
+  const touchX = useRef(null);
+  const onTouchEnd = (e) => {
+    if (touchX.current === null) return;
+    const moved = e.changedTouches[0].clientX - touchX.current;
+    touchX.current = null;
+    if (Math.abs(moved) > 40) setIndex(Math.max(0, Math.min(count - 1, index + (moved < 0 ? 1 : -1))));
+  };
+
+  const open = (slot) => {
+    if (slot.kind === 'live') navigate(`${ADMIN_V2_BASE}/live-monitor?exam=${slot.id}`);
+    else if (slot.kind === 'next') navigate(`${ADMIN_V2_BASE}/exams/${slot.id}/edit`);
+    else if (slot.kind === 'none-live') navigate(`${ADMIN_V2_BASE}/live-monitor`);
+    else navigate(`${ADMIN_V2_BASE}/exams/new`);
+  };
 
   let body;
   if (error && !data) body = <ErrorState error={error} onRetry={refetch} />;
-  else if (loading) body = <Skeleton height={257} width={MIN_CARD_W} style={{ borderRadius: 20 }} />;
-  else if (!count) {
+  else if (loading) {
     body = (
-      <div className="v2-dash-empty" role="status">
-        <LuTv aria-hidden="true" />
-        <span>No exams are live right now.</span>
+      <div className="v2-live__track" style={{ gap: GAP * 2 }}>
+        {[0, 1].map((i) => (
+          <Skeleton key={i} height={272} width={cardW} style={{ borderRadius: 20, flex: 'none' }} />
+        ))}
       </div>
     );
-  }
-  else {
+  } else {
     body = (
-      <div className="v2-live__track" style={{ gap: GAP, transform: `translateX(-${start * (cardW + GAP)}px)` }}>
-        {cards.map((exam, i) => (
+      <div className="v2-live__track" style={{ gap: GAP, transform: `translateX(-${shift}px)` }}>
+        {cards.map((slot, i) => (
           <LiveExamCard
-            key={exam.id}
-            exam={exam}
+            key={slot.id}
+            slot={slot}
             active={i === index}
             onSelect={() => setIndex(i)}
-            onOpen={() => openMonitor(exam.id)}
+            onOpen={() => open(slot)}
             width={cardW}
           />
         ))}
@@ -172,7 +239,14 @@ export default function LiveExams() {
         </div>
       </div>
 
-      <div className="v2-live__viewport" ref={viewportRef}>
+      <div
+        className="v2-live__viewport"
+        ref={viewportRef}
+        onTouchStart={(e) => {
+          touchX.current = e.touches[0].clientX;
+        }}
+        onTouchEnd={onTouchEnd}
+      >
         {body}
       </div>
     </Card>

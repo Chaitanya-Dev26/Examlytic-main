@@ -17,7 +17,7 @@ export default function QuestionAnalysis({ onOpen }) {
   else if (!data.length) body = <p className="v2-results__empty">No graded answers yet.</p>;
   else {
     body = (
-      <div className="v2-qla__levels" style={{ gridTemplateColumns: data.map((l) => `minmax(120px, ${l.pct}fr)`).join(' ') }}>
+      <div className="v2-qla__levels" style={{ gridTemplateColumns: data.map((l) => `minmax(var(--qla-min), ${l.pct}fr)`).join(' ') }}>
         {data.map((level) => (
           <div key={level.key} className={`v2-qla__level v2-qla__level--${level.key}`}>
             <div className="v2-qla__head">

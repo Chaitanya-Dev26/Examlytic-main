@@ -21,7 +21,7 @@ export default function Exams() {
         <div className="v2-exams__main">
           <ExamStats />
           <HeroBanner />
-          <ManageExams search={search} />
+          <ManageExams search={search} onSearch={setSearch} />
         </div>
         <aside className="v2-exams__side" aria-label="Subject insights">
           <SubjectInterestCard />

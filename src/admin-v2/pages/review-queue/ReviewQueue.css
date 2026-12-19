@@ -320,3 +320,47 @@
 @media (max-width: 640px) {
   .admin-v2 .v2-risk__kind { grid-template-columns: 1fr; gap: var(--space-1); }
 }
+
+/* ================= Phone layout ================= */
+@media (max-width: 760px) {
+  .admin-v2 .v2-reviews-page { min-height: 0; }
+  .admin-v2 .v2-reviews-page .v2-page-header { padding: var(--space-4); }
+  .admin-v2 .v2-reviews__bar { padding: var(--space-3) var(--space-4); }
+
+  /* Cases: one row that scrolls sideways, the chosen case below it */
+  .admin-v2 .v2-reviews__list {
+    display: flex;
+    gap: var(--space-2);
+    max-height: none;
+    padding: var(--space-3) var(--space-4);
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scroll-padding: 0 var(--space-4);
+    scrollbar-width: none;
+  }
+  .admin-v2 .v2-reviews__list::-webkit-scrollbar { display: none; }
+  .admin-v2 .v2-reviews__list > li { flex: 0 0 264px; min-width: 0; margin: 0; scroll-snap-align: start; }
+  .admin-v2 .v2-reviews__list > .v2-reviews__empty { flex: 1; padding: var(--space-8) var(--space-4); }
+  .admin-v2 .v2-reviews__list button.v2-case-item { height: 100%; border: 1px solid var(--border); background: var(--bg-surface); }
+  .admin-v2 .v2-reviews__list button.v2-case-item.is-active { border-color: var(--color-primary); box-shadow: none; }
+  .admin-v2 .v2-reviews__placeholder { padding: var(--space-8) var(--space-4); }
+
+  /* The case */
+  .admin-v2 .v2-case__head { gap: var(--space-3); padding: var(--space-4) var(--space-4) 0; }
+  .admin-v2 .v2-case__head .v2-person { flex: 1 1 100%; min-width: 0; }
+  .admin-v2 .v2-case__head-right { flex: 1; justify-content: space-between; }
+  .admin-v2 .v2-case__head-right .v2-btn { height: 36px; }
+  .admin-v2 .v2-case__exam,
+  .admin-v2 .v2-case .v2-reports,
+  .admin-v2 .v2-case .v2-insights,
+  .admin-v2 .v2-case .v2-risk { margin-left: var(--space-4); margin-right: var(--space-4); }
+  .admin-v2 .v2-case__evidence { padding: var(--space-4); }
+  .admin-v2 .v2-case__decide { padding: var(--space-4); }
+  .admin-v2 .v2-case__decided { flex-wrap: wrap; }
+
+  /* The three decisions stay side by side; the key hints go */
+  .admin-v2 .v2-case__actions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .admin-v2 .v2-case__btn { padding: 0 var(--space-1); line-height: 1.2; }
+  .admin-v2 .v2-case__btn.is-current { font-size: var(--fs-body-3); }
+  .admin-v2 .v2-case__btn .v2-kbd { display: none; }
+}

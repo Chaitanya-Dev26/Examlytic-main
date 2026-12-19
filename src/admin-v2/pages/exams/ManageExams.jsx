@@ -25,6 +25,7 @@ import {
   LuPencil,
   LuPenLine,
   LuPenTool,
+  LuSearch,
   LuTrash2,
   LuTv,
   LuUserPlus,
@@ -36,6 +37,7 @@ import { Button, Card, ErrorState, IconButton, SelectPill, Skeleton } from '../.
 import Modal from '../../components/Modal';
 import RowMenu from '../../components/RowMenu';
 import { useElementWidth } from '../../components/useElementWidth';
+import { useIsPhone } from '../../components/useIsPhone';
 import { useToast } from '../../components/toast/toastContext';
 import { ADMIN_V2_BASE } from '../../layout/navItems';
 import { STATUS_META, examStatus, formatWhen } from '../../utils/examStatus';
@@ -76,6 +78,7 @@ const SUBJECT_ICONS = {
 const LIST_PAGE_SIZE = 5; // exams per page in list view
 const CARD_W = 270; // smallest card width; cards stretch to fill the row
 const GAP = 16;
+const PHONE_CARDS = 2; // cards shown on a phone before "See all"
 
 function ExamCover({ exam, status }) {
   const meta = STATUS_META[status];
@@ -135,7 +138,7 @@ function ExamCard({ exam, width, highlighted, onOpen, menuItems }) {
   );
 }
 
-export default function ManageExams({ search = '' }) {
+export default function ManageExams({ search = '', onSearch }) {
   const navigate = useNavigate();
   const toast = useToast();
   const { data, loading, error, refetch } = useData(listExams);
@@ -153,6 +156,8 @@ export default function ManageExams({ search = '' }) {
   // The exam stays set while the dialog fades out.
   const [accessFor, setAccessFor] = useState({ open: false, exam: null });
   const [viewportRef, viewportW] = useElementWidth();
+  const isPhone = useIsPhone();
+  const [showAll, setShowAll] = useState(false);
 
   const all = useMemo(() => (overlay.base === data && overlay.list ? overlay.list : data ?? []), [overlay, data]);
   const update = (fn) => setOverlay({ base: data, list: fn(all) });
@@ -283,6 +288,17 @@ export default function ManageExams({ search = '' }) {
       </div>
 
       <div className="v2-manage__toolbar">
+        {/* Phones only: the header's search, next to the list it filters */}
+        <label className="v2-page-search v2-manage__search">
+          <LuSearch aria-hidden="true" />
+          <input
+            type="search"
+            placeholder="Search exams"
+            value={search}
+            onChange={(e) => onSearch?.(e.target.value)}
+            aria-label="Search exams"
+          />
+        </label>
         <div className="v2-manage__filters">
           <span className="v2-manage__sort-label">Sort</span>
           <label className="v2-icon-select" title="Sort exams">
@@ -341,7 +357,7 @@ export default function ManageExams({ search = '' }) {
               <LuList aria-hidden="true" />
             </button>
           </div>
-          {view === 'cards' && (
+          {view === 'cards' && !isPhone && (
             <>
               <IconButton
                 label="Previous exams"
@@ -366,10 +382,14 @@ export default function ManageExams({ search = '' }) {
       </div>
 
       {error && !data ? (
-        <ErrorState error={error} onRetry={refetch} style={{ margin: '16px 24px 24px 0' }} />
+        <div className="v2-manage__fill">
+          <ErrorState error={error} onRetry={refetch} />
+        </div>
       ) : view === 'list' ? (
         loading ? (
-          <Skeleton height={320} style={{ marginTop: 16, marginRight: 24 }} />
+          <div className="v2-manage__fill">
+            <Skeleton height={320} />
+          </div>
         ) : exams.length === 0 ? (
           <p className="v2-manage__empty">No exams match your filters.</p>
         ) : (
@@ -385,11 +405,24 @@ export default function ManageExams({ search = '' }) {
           {loading ? (
             <div className="v2-manage__track" style={{ gap: GAP }}>
               {Array.from({ length: visible }, (_, i) => (
-                <Skeleton key={i} width={cardW} height={330} style={{ borderRadius: 16, flex: 'none' }} />
+                <Skeleton key={i} width={cardW} height={304} style={{ borderRadius: 16, flex: 'none' }} />
               ))}
             </div>
           ) : exams.length === 0 ? (
             <p className="v2-manage__empty">No exams match your filters.</p>
+          ) : isPhone ? (
+            <>
+              <div className="v2-manage__stack">
+                {(showAll ? exams : exams.slice(0, PHONE_CARDS)).map((exam) => (
+                  <ExamCard key={exam.id} exam={exam} highlighted onOpen={() => openEditor(exam)} menuItems={menuItemsFor(exam)} />
+                ))}
+              </div>
+              {exams.length > PHONE_CARDS && (
+                <button type="button" className="v2-manage__all" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>
+                  {showAll ? 'Show less' : `See all (${exams.length})`}
+                </button>
+              )}
+            </>
           ) : (
             <div className="v2-manage__track" style={{ gap: GAP, transform: `translateX(-${current * (cardW + GAP)}px)` }}>
               {exams.map((exam, i) => (

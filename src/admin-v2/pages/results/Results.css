@@ -6,7 +6,21 @@
 }
 
 .admin-v2 .v2-results-page .v2-card { padding: var(--space-6); }
-.admin-v2 .v2-results-page .v2-stat { padding: var(--space-4) var(--space-5) var(--space-5); }
+/* Stat cards: as on the Dashboard. Five share the row, so a narrower card uses
+   the smaller unit text, and the narrowest drops the word "Marks" after the %. */
+.admin-v2 .v2-results-page .v2-stat {
+  container-type: inline-size;
+  padding: var(--space-4) var(--space-4) var(--space-5) var(--space-5);
+}
+.admin-v2 .v2-results-page .v2-stat__label { white-space: nowrap; }
+/* The widths are the card's inside, without its padding */
+@container (max-width: 205px) {
+  .admin-v2 .v2-results-page .v2-stat__value { gap: var(--space-1); }
+  .admin-v2 .v2-results-page .v2-stat__unit { margin-left: 0; font-size: var(--fs-body-3); }
+}
+@container (max-width: 175px) {
+  .admin-v2 .v2-results-page .v2-stat__unit--extra { display: none; }
+}
 .admin-v2 .v2-results-page .v2-page-header { padding: var(--space-5) var(--space-6); }
 .admin-v2 .v2-results-page .v2-page-header .v2-btn svg { width: 18px; height: 18px; }
 
@@ -171,6 +185,7 @@
  * so a label that wraps in a narrow column can't push its bars out of line.
  */
 .admin-v2 .v2-qla__levels {
+  --qla-min: 120px; /* narrowest column */
   display: grid;
   grid-template-rows: auto auto auto;
   margin-top: var(--space-6);
@@ -413,14 +428,6 @@
   .admin-v2 .v2-results-page__grid { grid-template-columns: minmax(0, 1fr); }
 }
 
-@media (max-width: 760px) {
-  .admin-v2 .v2-results-page__pair { grid-template-columns: minmax(0, 1fr); }
-  .admin-v2 .v2-heatmap__body { flex-direction: column; }
-  .admin-v2 .v2-heatmap__legend { flex-direction: row; flex-wrap: wrap; }
-  .admin-v2 .v2-heatmap__grid th { width: 76px; }
-  .admin-v2 .v2-qla__pct { font-size: var(--fs-h2); }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .admin-v2 .v2-heatmap__cell,
   .admin-v2 .v2-growth__focus,
@@ -539,8 +546,91 @@
 }
 .admin-v2 .v2-xres__type { display: block; font-size: 11px; color: var(--text-secondary); }
 
+/* ================= Phones ================= */
 @media (max-width: 760px) {
-  .admin-v2 .v2-xres__tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .admin-v2 .v2-xres__release { flex-direction: column; align-items: flex-start; }
-}
+  /* One column: questions, conversion, recommendations, heatmap, growth,
+     then the subjects table */
+  .admin-v2 .v2-results-page,
+  .admin-v2 .v2-results-page__grid { gap: var(--space-3); }
+  .admin-v2 .v2-results-page__col,
+  .admin-v2 .v2-results-page__pair { display: contents; }
+  .admin-v2 .v2-results-page .v2-heatmap { order: 1; }
+  .admin-v2 .v2-results-page__grow { order: 2; }
+  .admin-v2 .v2-results-page .v2-accel { order: 3; }
 
+  .admin-v2 .v2-results-page .v2-card { padding: var(--space-4); }
+  .admin-v2 .v2-results-page .v2-card .h2,
+  .admin-v2 .v2-growth__title { font-size: var(--fs-h3); font-weight: var(--fw-semibold); line-height: 1.3; }
+  .admin-v2 .v2-results-page .v2-card-head .v2-select { flex: none; }
+
+  /* Header: title and date, search, then both buttons side by side */
+  .admin-v2 .v2-results-page .v2-page-header { gap: var(--space-4); }
+  .admin-v2 .v2-results-page .v2-page-header__actions { flex: 1 1 100%; gap: var(--space-3); }
+  .admin-v2 .v2-results-page .v2-page-search input { font-size: var(--fs-body-1); } /* below 16px, iPhones zoom in on tap */
+  .admin-v2 .v2-results-page .v2-page-header .v2-btn { flex: 1; padding: 0 var(--space-2); font-size: var(--fs-body-2); }
+
+  /* Stat cards: one row that scrolls to the edge of the screen */
+  .admin-v2 .v2-results-page .v2-stats {
+    display: flex;
+    gap: var(--space-3);
+    margin: 0 calc(-1 * var(--space-3));
+    padding: 0 var(--space-3);
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scroll-padding: 0 var(--space-3);
+    scrollbar-width: none;
+  }
+  .admin-v2 .v2-results-page .v2-stats::-webkit-scrollbar { display: none; }
+  .admin-v2 .v2-results-page .v2-stat { flex: 1 0 212px; padding: var(--space-4); scroll-snap-align: start; }
+
+  /* Questions: the three levels stay side by side */
+  .admin-v2 .v2-qla__levels { --qla-min: 84px; margin-top: var(--space-5); }
+  .admin-v2 .v2-qla__head,
+  .admin-v2 .v2-qla__tickwrap { padding-left: var(--space-2); }
+  .admin-v2 .v2-qla__head { padding-right: var(--space-1); }
+  .admin-v2 .v2-qla__pct { font-size: var(--fs-h2); }
+  .admin-v2 .v2-qla__label { font-size: var(--fs-body-3); line-height: 1.3; }
+  .admin-v2 .v2-qla__tickwrap { padding-top: var(--space-4); }
+  .admin-v2 .v2-qla__ticks { height: 56px; }
+  .admin-v2 .v2-qla__foot { margin-top: var(--space-3); padding: 0 var(--space-1) 0 var(--space-2); }
+  .admin-v2 .v2-qla__foot-num { font-size: var(--fs-body-2); }
+
+  .admin-v2 .v2-conversion__total,
+  .admin-v2 .v2-reco__rows { margin-top: var(--space-4); }
+
+  /* Heatmap: the grid fills the card, its key goes below in two columns */
+  .admin-v2 .v2-heatmap__body { flex-direction: column; align-items: stretch; gap: var(--space-4); margin-top: var(--space-4); }
+  .admin-v2 .v2-heatmap__grid { flex: none; width: calc(100% + 6px); margin: -3px; border-spacing: 3px; }
+  .admin-v2 .v2-heatmap__grid th { width: 80px; overflow: hidden; text-overflow: ellipsis; }
+  /* "12 Oct" takes two lines in the narrow columns */
+  .admin-v2 .v2-heatmap__grid th.v2-heatmap__col { font-size: 10px; line-height: 1.2; white-space: normal; vertical-align: bottom; }
+  .admin-v2 .v2-heatmap__cell { height: 24px; }
+  .admin-v2 .v2-heatmap__legend {
+    display: grid;
+    grid-template: repeat(2, auto) / repeat(2, minmax(0, 1fr));
+    grid-auto-flow: column;
+    gap: var(--space-3);
+  }
+
+  /* Subjects table: full height, swiped sideways up to the card's edge */
+  .admin-v2 .v2-accel__wrap {
+    height: auto;
+    margin: var(--space-3) calc(-1 * var(--space-4)) 0;
+    padding: 0 var(--space-4);
+    overscroll-behavior: auto;
+  }
+  .admin-v2 .v2-accel__table { min-width: 620px; font-size: var(--fs-body-3); }
+  .admin-v2 .v2-accel__table th { padding-bottom: var(--space-3); }
+  .admin-v2 .v2-accel__table td { padding: var(--space-3) var(--space-2); }
+  .admin-v2 .v2-accel__table :is(th, td):first-child { padding-left: 0; text-align: left; }
+  .admin-v2 .v2-accel__table :is(th, td):last-child { width: 200px; text-align: left; }
+
+  /* Exam results panel */
+  .admin-v2 .v2-xres__head { padding: var(--space-4); }
+  .admin-v2 .v2-xres__body { padding: var(--space-4) var(--space-4) var(--space-8); }
+  .admin-v2 .v2-xres__tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admin-v2 .v2-xres__tile:last-child { grid-column: 1 / -1; }
+  .admin-v2 .v2-xres__release { flex-direction: column; align-items: flex-start; }
+  .admin-v2 .v2-xres__bars { gap: var(--space-1); }
+  .admin-v2 .v2-xres__question { max-width: 200px; }
+}

@@ -13,6 +13,7 @@
  * Migration: supabase/migrations/20261129000200_exams_lifecycle_and_codes.sql
  */
 import { DataError, currentUserId, db, rpc, run } from './db';
+import { withDemoInterest, withDemoScores } from './demoExams';
 import { defineQuery, fetchCached, invalidate } from './useData';
 import { mapExamCard, mapOverview, questionStats } from './mappers/exams';
 
@@ -33,9 +34,9 @@ const getExamsOverview = defineQuery(
 
 // The four widgets share one overview request through the cache.
 export const getExamStats = defineQuery(async () => (await fetchCached(getExamsOverview)).stats, { tags: ['exams', 'attempts'] });
-export const getSubjectInterest = defineQuery(async () => (await fetchCached(getExamsOverview)).interest, { tags: ['exams', 'attempts'] });
+export const getSubjectInterest = defineQuery(async () => withDemoInterest((await fetchCached(getExamsOverview)).interest), { tags: ['exams', 'attempts'] });
 export const getQuestionPattern = defineQuery(async () => (await fetchCached(getExamsOverview)).pattern, { tags: ['exams'] });
-export const getSubjectScores = defineQuery(async () => (await fetchCached(getExamsOverview)).scores, { tags: ['exams', 'attempts'] });
+export const getSubjectScores = defineQuery(async () => withDemoScores((await fetchCached(getExamsOverview)).scores), { tags: ['exams', 'attempts'] });
 
 /* ---- Mutations ---- */
 

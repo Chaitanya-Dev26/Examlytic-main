@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Card } from '../../components/ui';
 import { useElementWidth } from '../../components/useElementWidth';
+import { useIsPhone } from '../../components/useIsPhone';
 
 const H = 260;
 const PAD = { top: 20, right: 40, bottom: 34, left: 36 };
@@ -24,6 +25,7 @@ function smoothPath(pts) {
 export default function ScoreIntegrityChart({ attempts: allAttempts }) {
   const attempts = allAttempts.slice(-MAX_EXAMS);
   const [ref, width] = useElementWidth();
+  const isPhone = useIsPhone();
   const [picked, setActive] = useState(() => {
     // Start on the exam with the most flags: the one a reviewer should look at.
     let best = 0;
@@ -43,6 +45,8 @@ export default function ScoreIntegrityChart({ attempts: allAttempts }) {
   const yFlags = (v) => PAD.top + plotH * (1 - v / maxFlags);
   const pts = attempts.map((a, i) => ({ x: x(i), y: yScore(scoreOf(a)) }));
   const barW = Math.min(36, step * 0.4);
+  const onlyActiveLabel = isPhone && step < 80; // no room for every subject name
+  const tipHalf = isPhone ? 120 : 90;
   const a = attempts[active];
 
   return (
@@ -110,7 +114,7 @@ export default function ScoreIntegrityChart({ attempts: allAttempts }) {
                   textAnchor="middle"
                   className={`v2-chart__month ${i === active ? 'is-active' : ''}`}
                 >
-                  {att.subject}
+                  {onlyActiveLabel && i !== active ? '' : att.subject}
                 </text>
               ))}
 
@@ -130,7 +134,7 @@ export default function ScoreIntegrityChart({ attempts: allAttempts }) {
 
             <div
               className="v2-score-chart__tip"
-              style={{ transform: `translate(calc(${Math.min(Math.max(x(active), 90), width - 90)}px - 50%), ${Math.max(0, yScore(scoreOf(a)) - 86)}px)` }}
+              style={{ transform: `translate(calc(${Math.min(Math.max(x(active), tipHalf), width - tipHalf)}px - 50%), ${Math.max(0, yScore(scoreOf(a)) - 86)}px)` }}
             >
               <strong>{a.exam_title}</strong>
               <span>

@@ -56,7 +56,8 @@ function integrityTone(score) {
   return 'danger';
 }
 
-export default function StudentsTable({ search = '' }) {
+/** tools: the page's buttons for the whole list, beside the status tabs. */
+export default function StudentsTable({ search = '', tools }) {
   const navigate = useNavigate();
   const toast = useToast();
   const { data, loading, error, refetch } = useData(listStudents);
@@ -237,6 +238,10 @@ export default function StudentsTable({ search = '' }) {
               <div className="v2-xlist__body" id={`student-row-${s.id}`}>
                 <div>
                   <div className="v2-xlist__details" inert={!open}>
+                    <div className="v2-xlist__fact v2-students__score-fact">
+                      <span>Average score</span>
+                      <strong>{s.avg_score === null ? '—' : `${s.avg_score}%`}</strong>
+                    </div>
                     <div className="v2-xlist__fact">
                       <span>Exams</span>
                       <strong>{s.exams_taken}</strong>
@@ -328,6 +333,7 @@ export default function StudentsTable({ search = '' }) {
             </button>
           ))}
         </div>
+        {tools && <div className="v2-students__tools">{tools}</div>}
       </div>
 
       <div className="v2-students__list">{body}</div>

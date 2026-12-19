@@ -185,3 +185,23 @@
   .admin-v2 .v2-help-faq__item summary,
   .admin-v2 .v2-help-faq__item summary svg { transition: none; }
 }
+
+/* ================= Phone layout ================= */
+@media (max-width: 760px) {
+  .admin-v2 .v2-help-grid,
+  .admin-v2 .v2-help-side { gap: var(--space-3); }
+  .admin-v2 .v2-help-page .v2-page-header__actions { display: none; } /* only the bell, which is in the top bar */
+
+  /* Steps: icon on the left, text beside it */
+  .admin-v2 .v2-help-steps { gap: var(--space-2); margin-top: var(--space-4); }
+  .admin-v2 .v2-help-step { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 2px var(--space-3); padding: var(--space-3); }
+  .admin-v2 .v2-help-step > * { grid-column: 2; }
+  .admin-v2 .v2-help-step__icon { grid-area: 1 / 1 / span 3; margin: 0; }
+  .admin-v2 .v2-help-link { flex-wrap: nowrap; margin-top: var(--space-3); }
+
+  .admin-v2 .v2-help-reqs { margin-top: var(--space-2); }
+  .admin-v2 .v2-help-reqs li:last-child { padding-bottom: 0; }
+  .admin-v2 .v2-help-mail { max-width: 100%; overflow-wrap: anywhere; }
+  .admin-v2 .v2-help-mail svg { flex: none; }
+  .admin-v2 .v2-help__faq-title { margin-bottom: var(--space-1); }
+}

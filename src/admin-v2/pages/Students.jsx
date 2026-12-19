@@ -36,29 +36,11 @@ export default function Students() {
 
   return (
     <div className="v2-students-page">
-      <PageHeader
-        title="Students"
-        showDate
-        search={search}
-        onSearch={setSearch}
-        searchPlaceholder="Search by name, email or roll no..."
-      >
+      <PageHeader title="Students" search={search} onSearch={setSearch} searchPlaceholder="Search by name, email or roll no...">
         <NotificationBell />
-        {/* Second line of the header: the page's buttons. */}
-        <div className="v2-students-page__tools">
-          <Button variant="outline" onClick={() => setModal('faces')} className="v2-students-page__export">
-            <LuScanFace aria-hidden="true" /> Face photos
-          </Button>
-          <Button variant="outline" onClick={() => setModal('import')} className="v2-students-page__export">
-            <LuFileUp aria-hidden="true" /> Import CSV
-          </Button>
-          <Button variant="outline" onClick={exportAll} className="v2-students-page__export">
-            <LuDownload aria-hidden="true" /> Export CSV
-          </Button>
-          <Button onClick={() => setModal('invite')} className="v2-students-page__invite">
-            Invite Students <LuUserPlus aria-hidden="true" />
-          </Button>
-        </div>
+        <Button onClick={() => setModal('invite')}>
+          Invite Students <LuUserPlus aria-hidden="true" />
+        </Button>
       </PageHeader>
 
       {/* Like the original page: stats across the top, then the student list
@@ -66,7 +48,22 @@ export default function Students() {
       <StudentStats />
 
       <div className="v2-students-page__layout">
-        <StudentsTable search={search} />
+        <StudentsTable
+          search={search}
+          tools={
+            <>
+              <Button variant="outline" size="sm" onClick={() => setModal('faces')}>
+                <LuScanFace aria-hidden="true" /> Face photos
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => setModal('import')}>
+                <LuFileUp aria-hidden="true" /> Import CSV
+              </Button>
+              <Button variant="outline" size="sm" onClick={exportAll}>
+                <LuDownload aria-hidden="true" /> Export CSV
+              </Button>
+            </>
+          }
+        />
         <aside className="v2-students-page__side" aria-label="Integrity and top performers">
           <IntegrityOverview />
           <TopPerformers />
